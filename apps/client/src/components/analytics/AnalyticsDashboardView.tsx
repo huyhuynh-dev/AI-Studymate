@@ -33,6 +33,8 @@ const AdvancedAnalyticsSection = dynamic(
 
 export interface AnalyticsDashboardViewProps {
   mode: 'conversation' | 'subject';
+  /** Ẩn tiêu đề <h1> trùng lặp khi nhúng trong tab Phân tích của Không gian môn học */
+  hideHeaderTitle?: boolean;
   data: ConversationAnalyticsResponse | SubjectAnalyticsResponse | null;
   isLoading: boolean;
   isValidating?: boolean;
@@ -68,6 +70,7 @@ export interface AnalyticsDashboardViewProps {
 
 export default function AnalyticsDashboardView({
   mode,
+  hideHeaderTitle = false,
   data,
   isLoading,
   isValidating = false,
@@ -134,20 +137,26 @@ export default function AnalyticsDashboardView({
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6">
-      {/* Header tối giản, thân thiện */}
+      {/* Header tối giản, tránh lặp <h1> khi đặt dưới tiêu đề môn học */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-neutral-900 dark:text-[#EFF0F6] leading-[1.2]">
-            {isSubjectMode
-              ? `Tổng quan môn: ${subjData?.subjectName ?? ''}`
-              : firstName
-                ? `Xin chào, ${firstName}`
-                : 'Tiến độ học tập'}
-          </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-neutral-500 dark:text-[#9DA3AF]">
+        {hideHeaderTitle ? (
+          <p className="text-xs sm:text-[13px] text-[#5E5C6E] dark:text-[#9DA3AF]">
             Cập nhật theo hoạt động ôn thẻ và làm bài kiểm tra của bạn.
           </p>
-        </div>
+        ) : (
+          <div>
+            <h1 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2] text-balance">
+              {isSubjectMode
+                ? `Tổng quan môn: ${subjData?.subjectName ?? ''}`
+                : firstName
+                  ? `Xin chào, ${firstName}`
+                  : 'Tiến độ học tập'}
+            </h1>
+            <p className="mt-1 text-xs sm:text-[13px] text-[#5E5C6E] dark:text-[#9DA3AF]">
+              Cập nhật theo hoạt động ôn thẻ và làm bài kiểm tra của bạn.
+            </p>
+          </div>
+        )}
 
         <button
           type="button"
@@ -155,9 +164,10 @@ export default function AnalyticsDashboardView({
           disabled={isValidating}
           title="Cập nhật số liệu mới nhất"
           aria-label="Cập nhật số liệu mới nhất"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-600 dark:text-[#EFF0F6] hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all cursor-pointer"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#464555] dark:text-[#EFF0F6] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.1] active:scale-[0.97] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
         >
           <RefreshCw
+            aria-hidden="true"
             className={`h-3.5 w-3.5 ${isValidating ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
           <span>Cập nhật</span>
@@ -223,25 +233,25 @@ export default function AnalyticsDashboardView({
               type="button"
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((prev) => !prev)}
-              className="flex w-full items-center justify-between rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#161922] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] px-5 py-3.5 text-left hover:bg-neutral-50 dark:hover:bg-[#1D212B] active:scale-[0.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all cursor-pointer"
+              className="flex w-full items-center justify-between rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#161922] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] px-5 py-3.5 text-left hover:bg-[#F8F9FF] dark:hover:bg-[#1D212B] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
             >
               <div>
-                <span className="text-sm font-semibold text-neutral-800 dark:text-[#EFF0F6]">
+                <span className="text-sm font-semibold text-[#0B1C30] dark:text-[#EFF0F6]">
                   Chi tiết nâng cao
                 </span>
-                <span className="ml-2 hidden sm:inline text-xs text-neutral-500 dark:text-[#9DA3AF]">
+                <span className="ml-2 hidden sm:inline text-xs text-[#5E5C6E] dark:text-[#9DA3AF]">
                   Kho thẻ · Phân bố đánh giá · Kiểu câu hỏi · Lịch ôn tuần tới · Thẻ hay quên
                 </span>
               </div>
               {advancedOpen ? (
-                <ChevronUp className="h-4 w-4 shrink-0 text-neutral-500 dark:text-[#9DA3AF]" />
+                <ChevronUp aria-hidden="true" className="h-4 w-4 shrink-0 text-[#5E5C6E] dark:text-[#9DA3AF]" />
               ) : (
-                <ChevronDown className="h-4 w-4 shrink-0 text-neutral-500 dark:text-[#9DA3AF]" />
+                <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[#5E5C6E] dark:text-[#9DA3AF]" />
               )}
             </button>
 
-            {advancedOpen && (
-              <div className="mt-4">
+            {advancedOpen ? (
+              <div className="mt-4 animate-in fade-in duration-150 motion-reduce:animate-none">
                 <AdvancedAnalyticsSection
                   advanced={data.advanced}
                   bloomMastery={data.bloomMastery}
@@ -252,7 +262,7 @@ export default function AnalyticsDashboardView({
                   onOpenDeck={onOpenDeck}
                 />
               </div>
-            )}
+            ) : null}
           </div>
         </>
       )}

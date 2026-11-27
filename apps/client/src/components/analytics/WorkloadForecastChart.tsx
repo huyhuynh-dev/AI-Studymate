@@ -84,27 +84,33 @@ export default function WorkloadForecastChart({
             <button
               key={day.date || idx}
               type="button"
+              aria-label={`${day.label} (${day.date}): ${day.dueCount} thẻ đến hạn${
+                day.estimatedMinutes > 0
+                  ? `, khoảng ${day.estimatedMinutes} phút`
+                  : ''
+              }`}
+              aria-pressed={isSelected}
               onClick={() => setSelectedIdxSafe(idx, setSelectedIndex)}
               onMouseEnter={() => setSelectedIdxSafe(idx, setSelectedIndex)}
-              className="group flex h-full flex-col items-center justify-end gap-1.5 rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+              className="group flex h-full flex-col items-center justify-end gap-1.5 rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               <span
-                className={`text-[11px] font-semibold tabular-nums transition-colors ${
+                className={`text-[11px] font-semibold tabular-nums transition-colors duration-150 ${
                   day.dueCount > 0
                     ? isSelected
-                      ? 'text-neutral-900 dark:text-[#EFF0F6]'
-                      : 'text-neutral-500 dark:text-[#9DA3AF]'
-                    : 'text-neutral-300 dark:text-neutral-600'
+                      ? 'text-[#0B1C30] dark:text-[#EFF0F6]'
+                      : 'text-[#5E5C6E] dark:text-[#9DA3AF]'
+                    : 'text-[#5E5C6E] dark:text-[#9DA3AF]'
                 }`}
               >
                 {day.dueCount}
               </span>
 
-              <div className="flex w-full max-w-[34px] flex-1 items-end justify-center rounded-lg bg-neutral-100/80 dark:bg-white/[0.04] p-0.5 overflow-hidden">
+              <div className="flex w-full max-w-[34px] flex-1 items-end justify-center rounded-lg bg-[#EFF4FF] dark:bg-white/[0.04] p-0.5 overflow-hidden">
                 <div
-                  className={`w-full rounded-[6px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  className={`w-full rounded-[6px] transition-[background-color,opacity] duration-150 motion-reduce:transition-none ${
                     day.dueCount === 0
-                      ? 'h-1 bg-neutral-200/70 dark:bg-white/[0.08]'
+                      ? 'h-1 bg-[#C7C4D8]/80 dark:bg-white/[0.08]'
                       : day.isToday
                         ? 'bg-[#4F46E5] dark:bg-[#6366F1]'
                         : isSelected
@@ -116,12 +122,12 @@ export default function WorkloadForecastChart({
               </div>
 
               <span
-                className={`w-full truncate text-center text-[10.5px] font-medium tabular-nums ${
+                className={`w-full truncate text-center text-[11px] font-medium tabular-nums ${
                   day.isToday
                     ? 'font-semibold text-[#4F46E5] dark:text-[#818CF8]'
                     : isSelected
-                      ? 'text-neutral-900 dark:text-[#EFF0F6]'
-                      : 'text-neutral-500 dark:text-[#9DA3AF]'
+                      ? 'text-[#0B1C30] dark:text-[#EFF0F6]'
+                      : 'text-[#5E5C6E] dark:text-[#9DA3AF]'
                 }`}
               >
                 {day.isToday ? 'H.nay' : formatDayShortLabel(day.date)}

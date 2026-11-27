@@ -117,7 +117,7 @@ export default function AdvancedAnalyticsSection({
                     <div
                       key={seg.key}
                       title={`${seg.label}: ${seg.count} thẻ`}
-                      className={`h-full transition-all duration-300 motion-reduce:transition-none ${seg.barClass}`}
+                      className={`h-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${seg.barClass}`}
                       style={{ width: `${Math.max(2, pct)}%` }}
                     />
                   );
@@ -261,7 +261,7 @@ export default function AdvancedAnalyticsSection({
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.06]">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${meta.barClass}`}
+                        className={`h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none ${meta.barClass}`}
                         style={{
                           width:
                             item.totalAnswered === 0 || pct === 0

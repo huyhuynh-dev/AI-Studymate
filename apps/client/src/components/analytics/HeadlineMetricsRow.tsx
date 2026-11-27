@@ -23,7 +23,18 @@ import {
   formatPercent,
 } from '@/components/analytics/analytics-helpers';
 
-const WEEK_DAY_FALLBACK = ['T-6', 'T-5', 'T-4', 'T-3', 'T-2', 'H.qua', 'H.nay'];
+const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+
+function getLast7DayLabels(): string[] {
+  const now = new Date();
+  return Array.from({ length: 7 }, (_, idx) => {
+    const offset = 6 - idx;
+    if (offset === 0) return 'H.nay';
+    const d = new Date(now);
+    d.setDate(now.getDate() - offset);
+    return WEEKDAY_LABELS[d.getDay()] ?? '';
+  });
+}
 
 export interface HeadlineMetricsRowProps {
   headline: HeadlineMetrics;
@@ -119,29 +130,37 @@ export default function HeadlineMetricsRow({
 
           {examEditorOpen && onUpdateExamGoal ? (
             <form onSubmit={(e) => void handleSaveExam(e)} className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-neutral-500 dark:text-[#9DA3AF] mb-1">
+                  <label
+                    htmlFor="exam-date-input"
+                    className="block text-[11px] font-medium text-[#5E5C6E] dark:text-[#9DA3AF] mb-1"
+                  >
                     Ngày thi
                   </label>
                   <input
+                    id="exam-date-input"
                     type="date"
                     value={draftDate}
                     onChange={(e) => setDraftDate(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-black/[0.1] dark:border-white/[0.14] bg-neutral-50 dark:bg-[#1D212B] px-2.5 text-xs text-neutral-900 dark:text-[#EFF0F6] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    className="h-9 w-full rounded-xl border border-[#C7C4D8] dark:border-white/[0.14] bg-[#F8F9FF] dark:bg-[#1D212B] px-2.5 text-xs text-[#0B1C30] dark:text-[#EFF0F6] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-neutral-500 dark:text-[#9DA3AF] mb-1">
+                  <label
+                    htmlFor="exam-target-input"
+                    className="block text-[11px] font-medium text-[#5E5C6E] dark:text-[#9DA3AF] mb-1"
+                  >
                     Mục tiêu (%)
                   </label>
                   <input
+                    id="exam-target-input"
                     type="number"
                     min={50}
                     max={100}
                     value={draftTarget}
                     onChange={(e) => setDraftTarget(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-black/[0.1] dark:border-white/[0.14] bg-neutral-50 dark:bg-[#1D212B] px-2.5 text-xs tabular-nums text-neutral-900 dark:text-[#EFF0F6] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    className="h-9 w-full rounded-xl border border-[#C7C4D8] dark:border-white/[0.14] bg-[#F8F9FF] dark:bg-[#1D212B] px-2.5 text-xs tabular-nums text-[#0B1C30] dark:text-[#EFF0F6] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30"
                   />
                 </div>
               </div>
@@ -151,7 +170,7 @@ export default function HeadlineMetricsRow({
                     type="button"
                     disabled={savingExam}
                     onClick={() => void handleClearExam()}
-                    className="text-xs font-medium text-neutral-500 hover:text-rose-600 dark:text-[#9DA3AF] dark:hover:text-rose-400 cursor-pointer"
+                    className="text-xs font-medium text-[#5E5C6E] hover:text-[#BA1A1A] dark:text-[#9DA3AF] dark:hover:text-[#F87171] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded cursor-pointer"
                   >
                     Xóa ngày thi
                   </button>
@@ -163,16 +182,16 @@ export default function HeadlineMetricsRow({
                     type="button"
                     disabled={savingExam}
                     onClick={() => setExamEditorOpen(false)}
-                    className="h-8 rounded-lg px-2.5 text-xs font-medium text-neutral-600 dark:text-[#9DA3AF] hover:bg-neutral-100 dark:hover:bg-white/[0.08] cursor-pointer"
+                    className="h-8 rounded-lg px-2.5 text-xs font-medium text-[#464555] dark:text-[#9DA3AF] hover:bg-[#EFF4FF] dark:hover:bg-white/[0.08] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
                   >
                     Hủy
                   </button>
                   <button
                     type="submit"
                     disabled={savingExam}
-                    className="h-8 rounded-lg bg-primary hover:bg-primary-hover px-3 text-xs font-semibold text-white disabled:opacity-40 cursor-pointer"
+                    className="h-8 rounded-lg bg-primary hover:bg-primary-hover px-3 text-xs font-semibold text-white disabled:opacity-40 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
                   >
-                    {savingExam ? 'Đang lưu...' : 'Lưu'}
+                    {savingExam ? 'Đang lưu…' : 'Lưu'}
                   </button>
                 </div>
               </div>
@@ -336,23 +355,26 @@ export default function HeadlineMetricsRow({
               className="grid grid-cols-7 gap-1.5"
               aria-label={`Hoạt động ${habit.daysStudiedThisWeek} trên 7 ngày gần nhất`}
             >
-              {habit.weekDaysMask.map((active, idx) => (
-                <div key={WEEK_DAY_FALLBACK[idx]} className="space-y-1 text-center">
-                  <div
-                    className={`h-2 w-full rounded-full transition-colors ${
-                      active
-                        ? 'bg-[#4F46E5] dark:bg-[#6366F1]'
-                        : 'bg-neutral-200/80 dark:bg-white/[0.08]'
-                    }`}
-                  />
-                  <span className="block text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
-                    {WEEK_DAY_FALLBACK[idx]}
-                  </span>
-                </div>
-              ))}
+              {(() => {
+                const dayLabels = getLast7DayLabels();
+                return habit.weekDaysMask.map((active, idx) => (
+                  <div key={`${idx}-${dayLabels[idx]}`} className="space-y-1 text-center">
+                    <div
+                      className={`h-2 w-full rounded-full transition-colors duration-150 ${
+                        active
+                          ? 'bg-[#4F46E5] dark:bg-[#6366F1]'
+                          : 'bg-[#E5EEFF] dark:bg-white/[0.08]'
+                      }`}
+                    />
+                    <span className="block text-[11px] font-medium text-[#5E5C6E] dark:text-[#9DA3AF]">
+                      {dayLabels[idx]}
+                    </span>
+                  </div>
+                ));
+              })()}
             </div>
 
-            <p className="text-xs text-neutral-500 dark:text-[#9DA3AF] tabular-nums">
+            <p className="text-xs text-[#5E5C6E] dark:text-[#9DA3AF] tabular-nums">
               {habit.minutesLastWeek > 0
                 ? `Tuần này: ${formatMinutes(habit.minutesThisWeek)} · Tuần trước: ${formatMinutes(
                     habit.minutesLastWeek
