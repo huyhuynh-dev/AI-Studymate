@@ -140,7 +140,12 @@ export default function LeftSidebar({
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? "")
+      .map((part) => {
+        const chars = Array.from(part);
+        const firstLetterOrDigit =
+          chars.find((ch) => /[\p{L}\p{N}]/u.test(ch)) ?? chars[0] ?? "";
+        return firstLetterOrDigit.toUpperCase();
+      })
       .join("") || "U";
 
   // SWR hook quản lý danh sách và CRUD Không gian học tập

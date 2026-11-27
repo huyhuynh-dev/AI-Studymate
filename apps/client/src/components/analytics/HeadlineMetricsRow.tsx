@@ -18,6 +18,7 @@ import {
 } from '@/components/analytics/AnalyticsPrimitives';
 import {
   METRIC_LABEL_META,
+  formatCount,
   formatDeltaPct,
   formatMinutes,
   formatPercent,
@@ -58,6 +59,7 @@ export default function HeadlineMetricsRow({
   const [draftDate, setDraftDate] = useState(examDate ?? '');
   const [draftTarget, setDraftTarget] = useState(String(targetScore ?? 85));
   const [savingExam, setSavingExam] = useState(false);
+  const [examError, setExamError] = useState<string | null>(null);
 
   const readiness = headline.readiness;
   const retention = headline.retention;
@@ -71,17 +73,40 @@ export default function HeadlineMetricsRow({
   const handleSaveExam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!onUpdateExamGoal) return;
+    setExamError(null);
+
+    const trimmedDate = draftDate.trim();
+    if (trimmedDate && (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate) || Number.isNaN(Date.parse(trimmedDate)))) {
+      setExamError('Ngày thi không hợp lệ');
+      return;
+    }
+
+    const trimmedTarget = draftTarget.trim();
+    const parsedTarget = Number(trimmedTarget);
+    if (
+      !trimmedTarget ||
+      !Number.isFinite(parsedTarget) ||
+      !Number.isInteger(parsedTarget) ||
+      parsedTarget < 50 ||
+      parsedTarget > 100
+    ) {
+      setExamError('Mục tiêu điểm cần là số nguyên từ 50% đến 100%');
+      return;
+    }
+
     setSavingExam(true);
     try {
-      const parsedTarget = Number(draftTarget);
       await onUpdateExamGoal({
-        examDate: draftDate.trim() ? draftDate.trim() : null,
-        targetScore:
-          Number.isFinite(parsedTarget) && parsedTarget >= 50 && parsedTarget <= 100
-            ? Math.round(parsedTarget)
-            : 85,
+        examDate: trimmedDate || null,
+        targetScore: parsedTarget,
       });
       setExamEditorOpen(false);
+    } catch (err: unknown) {
+      setExamError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể lưu mục tiêu thi. Vui lòng thử lại.'
+      );
     } finally {
       setSavingExam(false);
     }
@@ -89,11 +114,18 @@ export default function HeadlineMetricsRow({
 
   const handleClearExam = async () => {
     if (!onUpdateExamGoal) return;
+    setExamError(null);
     setSavingExam(true);
     try {
       await onUpdateExamGoal({ examDate: null, targetScore: null });
       setDraftDate('');
       setExamEditorOpen(false);
+    } catch (err: unknown) {
+      setExamError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể xóa ngày thi. Vui lòng thử lại.'
+      );
     } finally {
       setSavingExam(false);
     }
@@ -142,7 +174,10 @@ export default function HeadlineMetricsRow({
                     id="exam-date-input"
                     type="date"
                     value={draftDate}
-                    onChange={(e) => setDraftDate(e.target.value)}
+                    onChange={(e) => {
+                      setDraftDate(e.target.value);
+                      if (examError) setExamError(null);
+                    }}
                     className="h-9 w-full rounded-xl border border-[#C7C4D8] dark:border-white/[0.14] bg-[#F8F9FF] dark:bg-[#1D212B] px-2.5 text-xs text-[#0B1C30] dark:text-[#EFF0F6] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30"
                   />
                 </div>
@@ -159,18 +194,30 @@ export default function HeadlineMetricsRow({
                     min={50}
                     max={100}
                     value={draftTarget}
-                    onChange={(e) => setDraftTarget(e.target.value)}
+                    onChange={(e) => {
+                      setDraftTarget(e.target.value);
+                      if (examError) setExamError(null);
+                    }}
+                    aria-invalid={Boolean(examError)}
                     className="h-9 w-full rounded-xl border border-[#C7C4D8] dark:border-white/[0.14] bg-[#F8F9FF] dark:bg-[#1D212B] px-2.5 text-xs tabular-nums text-[#0B1C30] dark:text-[#EFF0F6] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30"
                   />
                 </div>
               </div>
+              {examError ? (
+                <p
+                  role="alert"
+                  className="text-[11px] font-medium text-[#BA1A1A] dark:text-[#F87171]"
+                >
+                  {examError}
+                </p>
+              ) : null}
               <div className="flex items-center justify-between gap-2">
                 {examDate ? (
                   <button
                     type="button"
                     disabled={savingExam}
                     onClick={() => void handleClearExam()}
-                    className="text-xs font-medium text-[#5E5C6E] hover:text-[#BA1A1A] dark:text-[#9DA3AF] dark:hover:text-[#F87171] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded cursor-pointer"
+                    className="inline-flex min-h-9 sm:min-h-0 items-center text-xs font-medium text-[#5E5C6E] hover:text-[#BA1A1A] dark:text-[#9DA3AF] dark:hover:text-[#F87171] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded cursor-pointer"
                   >
                     Xóa ngày thi
                   </button>
@@ -181,15 +228,18 @@ export default function HeadlineMetricsRow({
                   <button
                     type="button"
                     disabled={savingExam}
-                    onClick={() => setExamEditorOpen(false)}
-                    className="h-8 rounded-lg px-2.5 text-xs font-medium text-[#464555] dark:text-[#9DA3AF] hover:bg-[#EFF4FF] dark:hover:bg-white/[0.08] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
+                    onClick={() => {
+                      setExamError(null);
+                      setExamEditorOpen(false);
+                    }}
+                    className="min-h-9 sm:h-8 rounded-lg px-2.5 text-xs font-medium text-[#464555] dark:text-[#9DA3AF] hover:bg-[#EFF4FF] dark:hover:bg-white/[0.08] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
                   >
                     Hủy
                   </button>
                   <button
                     type="submit"
                     disabled={savingExam}
-                    className="h-8 rounded-lg bg-primary hover:bg-primary-hover px-3 text-xs font-semibold text-white disabled:opacity-40 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
+                    className="min-h-9 sm:h-8 rounded-lg bg-primary hover:bg-primary-hover px-3 text-xs font-semibold text-white disabled:opacity-40 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
                   >
                     {savingExam ? 'Đang lưu…' : 'Lưu'}
                   </button>
@@ -208,7 +258,7 @@ export default function HeadlineMetricsRow({
                   {readiness && (
                     <span className="text-xs font-semibold text-neutral-500 dark:text-[#9DA3AF] tabular-nums">
                       {readiness.daysLeft > 0
-                        ? `· còn ${readiness.daysLeft} ngày`
+                        ? `· còn ${formatCount(readiness.daysLeft)} ngày`
                         : readiness.daysLeft === 0
                           ? '· Hôm nay thi'
                           : '· Đã qua ngày thi'}
@@ -244,7 +294,7 @@ export default function HeadlineMetricsRow({
                       ? `Dự phóng ~${readiness.projectedScore}% (mục tiêu ${readiness.targetScore}%)`
                       : `Độ phủ nội dung ${readiness.coverageRate}%`
                     : headline.mastery.sectionsTotal > 0
-                      ? `${headline.mastery.sectionsMastered}/${headline.mastery.sectionsTotal} mục đã vững`
+                      ? `${formatCount(headline.mastery.sectionsMastered)}/${formatCount(headline.mastery.sectionsTotal)} mục đã vững`
                       : 'Chưa có dữ liệu mục tài liệu'}
                 </span>
                 {onUpdateExamGoal && (
@@ -253,9 +303,10 @@ export default function HeadlineMetricsRow({
                     onClick={() => {
                       setDraftDate(examDate ?? '');
                       setDraftTarget(String(targetScore ?? 85));
+                      setExamError(null);
                       setExamEditorOpen(true);
                     }}
-                    className="shrink-0 font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xs cursor-pointer"
+                    className="inline-flex min-h-9 sm:min-h-0 items-center shrink-0 font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xs cursor-pointer"
                   >
                     {examDate ? 'Sửa ngày thi' : '+ Đặt ngày thi'}
                   </button>
@@ -288,8 +339,8 @@ export default function HeadlineMetricsRow({
                 Chưa đủ dữ liệu
               </p>
               <p className="text-xs text-neutral-500 dark:text-[#9DA3AF] tabular-nums leading-relaxed">
-                Đã ôn {retention.sampleSize}/{retention.minSampleSize} lượt thẻ đã học (cần thêm{' '}
-                {Math.max(0, retention.minSampleSize - retention.sampleSize)} lượt).
+                Đã ôn {formatCount(retention.sampleSize)}/{formatCount(retention.minSampleSize)} lượt thẻ đã học (cần thêm{' '}
+                {formatCount(Math.max(0, retention.minSampleSize - retention.sampleSize))} lượt).
               </p>
             </div>
           ) : (
@@ -321,7 +372,7 @@ export default function HeadlineMetricsRow({
               </div>
 
               <p className="text-xs text-neutral-500 dark:text-[#9DA3AF] tabular-nums">
-                Bạn nhớ đúng {formatPercent(retention.value)} trên {retention.sampleSize} lượt ôn (mục tiêu ~85%)
+                Bạn nhớ đúng {formatPercent(retention.value)} trên {formatCount(retention.sampleSize)} lượt ôn (mục tiêu ~85%)
               </p>
             </div>
           )}

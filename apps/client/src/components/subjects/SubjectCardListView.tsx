@@ -30,6 +30,8 @@ import WelcomeComponent from "./WelcomeComponent";
 
 type SortOrder = "recent" | "name";
 
+const NUMBER_FORMATTER = new Intl.NumberFormat("vi-VN");
+
 const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
@@ -113,10 +115,10 @@ function SubjectCard({ subject, isMenuOpen, onOpenMenu }: SubjectCardProps) {
       : "Không gian môn học";
 
   return (
-    <div className="relative group">
+    <div className="relative group [content-visibility:auto] [contain-intrinsic-size:auto_184px]">
       <Link
         href={`/home/${subject.id}`}
-        className="relative flex flex-col justify-between min-h-[184px] rounded-[20px] p-5 bg-white dark:bg-[#12151C] border border-[#E5EEFF] dark:border-white/[0.1] shadow-[0_4px_20px_-4px_rgba(11,28,48,0.05),0_1px_3px_-1px_rgba(11,28,48,0.03)] hover:border-[#C7C4D8] dark:hover:border-white/[0.22] hover:shadow-[0_16px_32px_-8px_rgba(79,70,229,0.12),0_4px_12px_-2px_rgba(11,28,48,0.04)] dark:hover:shadow-[0_16px_32px_-8px_rgba(0,0,0,0.5)] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none text-left"
+        className="relative flex flex-col justify-between min-h-[184px] rounded-[20px] p-5 bg-white dark:bg-[#12151C] border border-[#E5EEFF] dark:border-white/[0.1] shadow-[0_4px_20px_-4px_rgba(11,28,48,0.05),0_1px_3px_-1px_rgba(11,28,48,0.03)] hover:border-[#C7C4D8] dark:hover:border-white/[0.22] hover:shadow-[0_16px_32px_-8px_rgba(79,70,229,0.12),0_4px_12px_-2px_rgba(11,28,48,0.04)] dark:hover:shadow-[0_16px_32px_-8px_rgba(0,0,0,0.5)] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none text-left select-none [-webkit-touch-callout:none]"
       >
         {/* Ambient radial tint layer (isolated overflow so focus ring & shadow remain crisp) */}
         <div
@@ -140,7 +142,7 @@ function SubjectCard({ subject, isMenuOpen, onOpenMenu }: SubjectCardProps) {
         <div className="relative space-y-1.5 my-3 min-w-0">
           <h2
             title={subject.name}
-            className="font-bold font-heading text-[#0B1C30] dark:text-[#EFF0F6] text-base sm:text-lg line-clamp-2 leading-snug tracking-tight group-hover:text-[#4F46E5] dark:group-hover:text-[#818CF8] transition-colors duration-150"
+            className="font-bold font-heading text-[#0B1C30] dark:text-[#EFF0F6] text-base sm:text-lg line-clamp-2 [overflow-wrap:anywhere] leading-snug tracking-tight group-hover:text-[#4F46E5] dark:group-hover:text-[#818CF8] transition-colors duration-150"
           >
             {subject.name}
           </h2>
@@ -343,7 +345,7 @@ export default function SubjectCardListView() {
               Không gian học tập
             </h1>
             <span className="tabular-nums text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 border border-[#C7D2FE] dark:border-[#4F46E5]/30 px-2.5 py-0.5 rounded-full shadow-2xs">
-              {subjects.length} không gian
+              {NUMBER_FORMATTER.format(subjects.length)} không gian
             </span>
           </div>
           <p className="text-sm text-[#464555] dark:text-[#9DA3AF] mt-1">

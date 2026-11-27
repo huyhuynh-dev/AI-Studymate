@@ -27,6 +27,7 @@ import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 function MainLayoutContent({ children }: { children: React.ReactNode }) {
     const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+    const mobileDrawerRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
     const { user: currentUser } = useCurrentUser();
     const { setTheme } = useThemePreference();
@@ -173,13 +174,46 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         if (!isMobileNavOpen) return;
+        const previousFocus = document.activeElement as HTMLElement | null;
+        const focusTimer = window.requestAnimationFrame(() => {
+            const container = mobileDrawerRef.current;
+            if (!container) return;
+            const firstFocusable = container.querySelector<HTMLElement>(
+                'button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+            );
+            (firstFocusable ?? container).focus();
+        });
+
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
                 setIsMobileNavOpen(false);
+                return;
+            }
+            if (event.key === "Tab" && mobileDrawerRef.current) {
+                const focusables = mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+                    'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+                );
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                const active = document.activeElement as HTMLElement | null;
+                if (event.shiftKey) {
+                    if (!active || active === first || !mobileDrawerRef.current.contains(active)) {
+                        event.preventDefault();
+                        last.focus();
+                    }
+                } else if (!active || active === last || !mobileDrawerRef.current.contains(active)) {
+                    event.preventDefault();
+                    first.focus();
+                }
             }
         };
         window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
+        return () => {
+            window.cancelAnimationFrame(focusTimer);
+            window.removeEventListener("keydown", handleKeyDown);
+            previousFocus?.focus?.();
+        };
     }, [isMobileNavOpen]);
 
     const effectiveRightCollapsed = sidePanelTarget
@@ -195,7 +229,7 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
         : undefined;
 
     return (
-        <div className="flex h-screen w-full flex-col overflow-hidden bg-[#F8F9FF] dark:bg-[#090B10] text-[#0B1C30] dark:text-[#EFF0F6]">
+        <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F8F9FF] dark:bg-[#090B10] text-[#0B1C30] dark:text-[#EFF0F6]">
             {/* Mobile Header Bar (< md) */}
             {!isFocusMode ? (
                 <header className="flex md:hidden items-center justify-between gap-3 border-b border-[#E5EEFF] dark:border-white/[0.08] bg-white/95 dark:bg-[#12151C]/95 backdrop-blur-md px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] shrink-0 z-30">
@@ -241,10 +275,12 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                         onClick={() => setIsMobileNavOpen(false)}
                     />
                     <div
+                        ref={mobileDrawerRef}
+                        tabIndex={-1}
                         role="dialog"
                         aria-modal="true"
                         aria-label="Menu điều hướng"
-                        className="relative z-10 h-full w-[min(20rem,86vw)] shadow-2xl overscroll-contain animate-in slide-in-from-left duration-200 motion-reduce:animate-none"
+                        className="relative z-10 h-full w-[min(20rem,86vw)] pb-[env(safe-area-inset-bottom)] shadow-2xl overscroll-contain outline-none animate-in slide-in-from-left duration-200 motion-reduce:animate-none"
                     >
                         <React.Suspense
                             fallback={
@@ -298,10 +334,10 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                         isFocusMode
                             ? "p-0 overflow-hidden bg-white dark:bg-[#090B10]"
                             : isViewingDocument
-                              ? "p-2 sm:p-3 overflow-y-auto"
+                              ? "p-2 sm:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto"
                               : showRightSidebar
-                                ? "p-3 sm:p-4 lg:p-5 overflow-y-auto"
-                                : "px-4 py-5 sm:px-8 sm:py-8 lg:px-10 lg:py-10 overflow-y-auto"
+                                ? "p-3 sm:p-4 lg:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto"
+                                : "px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8 lg:px-10 lg:py-10 overflow-y-auto"
                     }`}
                 >
                     {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && (

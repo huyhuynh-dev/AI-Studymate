@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateConversationDto {
     @IsUUID()
@@ -7,5 +7,6 @@ export class CreateConversationDto {
 
     @IsString()
     @IsNotEmpty()
+    @MaxLength(255)
     title: string;
 }

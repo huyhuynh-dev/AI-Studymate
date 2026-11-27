@@ -115,7 +115,7 @@ export function ConfirmDialog({
           type="button"
           disabled={isPending}
           onClick={handleClose}
-          className="rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+          className="min-h-11 sm:min-h-9 rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
         >
           {cancelLabel}
         </button>
@@ -123,7 +123,7 @@ export function ConfirmDialog({
           type="button"
           disabled={isPending}
           onClick={() => void handleConfirm()}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer ${confirmButtonClass}`}
+          className={`inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer ${confirmButtonClass}`}
         >
           {isPending ? (
             <>

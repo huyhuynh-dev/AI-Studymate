@@ -15,7 +15,7 @@ import type {
   TodayStudyPlan,
 } from '@/types';
 import { BentoCard } from '@/components/analytics/AnalyticsPrimitives';
-import { formatMinutes } from '@/components/analytics/analytics-helpers';
+import { formatCount, formatMinutes } from '@/components/analytics/analytics-helpers';
 
 const GOAL_PRESETS = [10, 15, 20, 30, 45] as const;
 
@@ -120,7 +120,7 @@ export default function TodayCoachHero({
               <button
                 type="button"
                 onClick={onGoToDocuments}
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-3.5 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
+                className="inline-flex min-h-10 sm:h-9 shrink-0 items-center gap-1 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-3.5 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
               >
                 <span>Mở tài liệu</span>
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -175,7 +175,7 @@ export default function TodayCoachHero({
                   <button
                     type="button"
                     onClick={() => onExecuteTask(toRecommendationFromTask(task))}
-                    className="inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-indigo-500/10 dark:hover:bg-indigo-500/[0.14] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[color,background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
+                    className="inline-flex min-h-10 sm:h-8 items-center gap-0.5 rounded-lg px-2.5 sm:px-2 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-indigo-500/10 dark:hover:bg-indigo-500/[0.14] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[color,background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
                   >
                     <span>{task.actionLabel}</span>
                     <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
@@ -206,7 +206,7 @@ export default function TodayCoachHero({
               aria-expanded={goalPickerOpen}
               onClick={() => setGoalPickerOpen((prev) => !prev)}
               disabled={savingGoal}
-              className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#5E5C6E] hover:bg-[#EFF4FF] hover:text-[#0B1C30] dark:text-[#9DA3AF] dark:hover:bg-white/[0.08] dark:hover:text-[#EFF0F6] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-colors duration-150 cursor-pointer"
+              className="inline-flex min-h-9 sm:h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#5E5C6E] hover:bg-[#EFF4FF] hover:text-[#0B1C30] dark:text-[#9DA3AF] dark:hover:bg-white/[0.08] dark:hover:text-[#EFF0F6] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-colors duration-150 cursor-pointer"
             >
               <SlidersHorizontal aria-hidden="true" className="h-3 w-3" />
               <span>Đổi mục tiêu</span>
@@ -276,10 +276,10 @@ export default function TodayCoachHero({
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
                 <span className="text-lg font-bold font-heading leading-none text-[#0B1C30] dark:text-[#EFF0F6]">
-                  {doneMinutes}
+                  {formatCount(doneMinutes)}
                 </span>
                 <span className="mt-0.5 text-[11px] font-medium text-[#5E5C6E] dark:text-[#9DA3AF]">
-                  / {goalMinutes} phút
+                  / {formatCount(goalMinutes)} phút
                 </span>
               </div>
             </div>
@@ -288,7 +288,7 @@ export default function TodayCoachHero({
               <p className="text-sm font-semibold text-[#0B1C30] dark:text-[#EFF0F6]">
                 {isGoalCompleted
                   ? 'Đạt mục tiêu hôm nay!'
-                  : `Còn ${Math.max(0, goalMinutes - doneMinutes)} phút nữa`}
+                  : `Còn ${formatCount(Math.max(0, goalMinutes - doneMinutes))} phút nữa`}
               </p>
               <p className="text-xs text-[#5E5C6E] dark:text-[#9DA3AF] leading-relaxed">
                 {isGoalCompleted
@@ -313,7 +313,7 @@ export default function TodayCoachHero({
             </span>
             <span className="truncate text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] tabular-nums">
               {streakDays > 0
-                ? `${streakDays} ngày liên tục`
+                ? `${formatCount(streakDays)} ngày liên tục`
                 : 'Bắt đầu nhịp học hôm nay'}
             </span>
           </div>

@@ -190,7 +190,7 @@ export function FloatingActionMenu({
         left: `${position.left}px`,
       }}
       onClick={(event) => event.stopPropagation()}
-      className={`apple-liquid-glass z-[70] ${widthClass} ${
+      className={`apple-liquid-glass bg-white/95 dark:bg-[#161922]/95 z-[70] ${widthClass} ${
         position.originClass ?? "origin-top-right"
       } rounded-xl p-1 shadow-xl shadow-[#0B1C30]/10 dark:shadow-black/50 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none select-none`}
     >

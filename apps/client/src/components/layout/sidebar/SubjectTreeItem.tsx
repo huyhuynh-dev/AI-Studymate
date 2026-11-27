@@ -143,7 +143,7 @@ export default function SubjectTreeItem({
         </div>
 
         {/* Right: Quick Create Conversation (+) & Subject 3-dots Menu */}
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="flex items-center gap-1.5 [@media(pointer:fine)]:gap-0.5 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -152,7 +152,7 @@ export default function SubjectTreeItem({
             }}
             aria-label={`Tạo phiên học mới trong ${subject.name}`}
             title="Tạo phiên học mới"
-            className="relative flex h-6 w-6 items-center justify-center rounded-md text-[#5E5C6E] dark:text-[#9DA3AF] opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-95 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-[color,background-color,opacity,transform] duration-150 motion-reduce:transition-none cursor-pointer after:content-[''] after:absolute after:-inset-1.5 [@media(pointer:fine)]:after:hidden"
+            className="relative flex h-6 w-6 items-center justify-center rounded-md text-[#5E5C6E] dark:text-[#9DA3AF] opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-95 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-[color,background-color,opacity,transform] duration-150 motion-reduce:transition-none cursor-pointer after:content-[''] after:absolute after:-inset-1 [@media(pointer:fine)]:after:hidden"
           >
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
@@ -163,10 +163,10 @@ export default function SubjectTreeItem({
             aria-label={`Tùy chọn cho ${subject.name}`}
             title="Tùy chọn môn học"
             onClick={(e) => onToggleSubjectMenu(subject, e)}
-            className={`relative flex h-6 w-6 items-center justify-center rounded-md transition-[color,background-color,opacity,transform] duration-150 motion-reduce:transition-none active:scale-95 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#4F46E5] cursor-pointer after:content-[''] after:absolute after:-inset-1.5 [@media(pointer:fine)]:after:hidden ${
+            className={`relative flex h-6 w-6 items-center justify-center rounded-md transition-[color,background-color,opacity,transform] duration-150 motion-reduce:transition-none active:scale-95 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#4F46E5] cursor-pointer after:content-[''] after:absolute after:-inset-1 [@media(pointer:fine)]:after:hidden ${
               isSubjectMenuOpen
                 ? "bg-[#E5EEFF] dark:bg-white/[0.12] text-[#0B1C30] dark:text-white opacity-100"
-                : "text-[#5E5C6E] dark:text-[#9DA3AF] opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] hover:text-[#0B1C30] dark:hover:text-white"
+                : "text-[#5E5C6E] dark:text-[#9DA3AF] opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] hover:text-[#0B1C30] dark:hover:text-white"
             }`}
           >
             <MoreVertical aria-hidden="true" className="h-3.5 w-3.5" />

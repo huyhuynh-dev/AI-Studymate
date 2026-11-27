@@ -49,6 +49,12 @@ function ConversationDialog({
       return;
     }
 
+    if (trimmed.length > 255) {
+      setError("Tên phiên học không được vượt quá 255 ký tự");
+      inputRef.current?.focus();
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setError("");
@@ -107,6 +113,7 @@ function ConversationDialog({
             id="session-title"
             name="sessionTitle"
             type="text"
+            maxLength={255}
             autoComplete="off"
             disabled={isSubmitting}
             value={title}
@@ -139,14 +146,14 @@ function ConversationDialog({
             type="button"
             disabled={isSubmitting}
             onClick={handleClose}
-            className="rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+            className="min-h-11 sm:min-h-9 rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={!title.trim() || isSubmitting}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#3525CD] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#4F46E5]/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#3525CD] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#4F46E5]/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
           >
             {isSubmitting ? (
               <>

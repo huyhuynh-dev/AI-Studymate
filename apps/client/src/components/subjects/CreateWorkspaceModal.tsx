@@ -232,7 +232,7 @@ function WorkspaceDialog({
                   aria-label={`Chọn màu ${color.name}`}
                   aria-pressed={isSelected}
                   title={`${color.name} (${color.hex})`}
-                  className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-150 motion-reduce:transition-none cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] ${
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-150 motion-reduce:transition-none cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] after:content-[''] after:absolute after:-inset-1.5 [@media(pointer:fine)]:after:hidden ${
                     isSelected
                       ? "ring-2 ring-offset-2 ring-[#4F46E5] dark:ring-offset-[#12151C] scale-105 shadow-xs"
                       : "hover:scale-105 active:scale-95"
@@ -283,14 +283,14 @@ function WorkspaceDialog({
             type="button"
             disabled={isSubmitting}
             onClick={handleClose}
-            className="rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+            className="min-h-11 sm:min-h-9 rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={!name.trim() || isSubmitting}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#3525CD] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#4F46E5]/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#3525CD] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#4F46E5]/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
           >
             {isSubmitting ? (
               <>

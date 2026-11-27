@@ -128,7 +128,7 @@ export default function UserProfileMenu({
         aria-label="Menu tài khoản và cài đặt"
         aria-hidden={!isOpen}
         inert={!isOpen}
-        className={`apple-liquid-glass absolute bottom-full left-0 right-0 mb-2 z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5 shadow-xl shadow-[#0B1C30]/10 dark:shadow-black/40 select-none origin-bottom transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+        className={`apple-liquid-glass bg-white/95 dark:bg-[#161922]/95 text-[#0B1C30] dark:text-[#EFF0F6] absolute bottom-full left-0 right-0 mb-2 z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5 shadow-xl shadow-[#0B1C30]/10 dark:shadow-black/40 select-none origin-bottom transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
           isOpen
             ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
             : "opacity-0 translate-y-1.5 scale-[0.98] pointer-events-none"

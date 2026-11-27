@@ -9,6 +9,8 @@ import type {
 import { BentoCard } from '@/components/analytics/AnalyticsPrimitives';
 import {
   MASTERY_STATUS_META,
+  clampPercent,
+  formatCount,
   formatPercent,
 } from '@/components/analytics/analytics-helpers';
 
@@ -100,7 +102,7 @@ export default function KnowledgeMapSection({
               return (
                 <div
                   key={doc.documentId}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.035] p-4"
+                  className="min-w-0 flex flex-col justify-between gap-3 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.035] p-4 [content-visibility:auto] [contain-intrinsic-size:auto_180px]"
                 >
                   <button
                     type="button"
@@ -112,7 +114,7 @@ export default function KnowledgeMapSection({
                         doc.conversationId
                       )
                     }
-                    className="group flex items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-lg cursor-pointer"
+                    className="group flex w-full min-w-0 items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-lg cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
@@ -126,9 +128,9 @@ export default function KnowledgeMapSection({
                           {doc.fileName}
                         </p>
                         <p className="text-xs text-[#5E5C6E] dark:text-[#9DA3AF] tabular-nums">
-                          {doc.studiedSectionsCount}/{doc.totalSections} mục đã học
+                          {formatCount(doc.studiedSectionsCount)}/{formatCount(doc.totalSections)} mục đã học
                           {doc.weakSectionsCount > 0
-                            ? ` · ${doc.weakSectionsCount} mục cần ôn`
+                            ? ` · ${formatCount(doc.weakSectionsCount)} mục cần ôn`
                             : ''}
                         </p>
                       </div>
@@ -168,7 +170,7 @@ export default function KnowledgeMapSection({
                                 doc.conversationId
                               )
                             }
-                            className={`inline-flex h-7 min-w-[30px] flex-1 max-w-[44px] items-center justify-center rounded-md text-[11px] font-bold leading-none transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${tileMeta.tileClass}`}
+                            className={`inline-flex h-9 min-w-[36px] sm:h-7 sm:min-w-[30px] flex-1 max-w-[44px] items-center justify-center rounded-md text-[11px] font-bold leading-none transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:scale-105 active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${tileMeta.tileClass}`}
                           >
                             <span aria-hidden="true">{tileMeta.symbol}</span>
                           </button>
@@ -179,9 +181,9 @@ export default function KnowledgeMapSection({
                         <button
                           type="button"
                           onClick={() => toggleDocExpand(doc.documentId)}
-                          className="inline-flex h-7 items-center justify-center rounded-md border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-2.5 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.12] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
+                          className="inline-flex h-9 sm:h-7 items-center justify-center rounded-md border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-white/[0.06] px-2.5 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.12] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
                         >
-                          {isExpanded ? 'Thu gọn' : `+${hiddenCount} mục`}
+                          {isExpanded ? 'Thu gọn' : `+${formatCount(hiddenCount)} mục`}
                         </button>
                       ) : null}
                     </div>
@@ -189,7 +191,7 @@ export default function KnowledgeMapSection({
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5EEFF] dark:bg-white/[0.08]">
                       <div
                         className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${statusMeta.barClass}`}
-                        style={{ width: `${doc.overallMasteryScore ?? 0}%` }}
+                        style={{ width: `${clampPercent(doc.overallMasteryScore)}%` }}
                       />
                     </div>
                   )}
@@ -205,7 +207,7 @@ export default function KnowledgeMapSection({
         <BentoCard className="p-5 sm:p-6 space-y-4">
           <div>
             <h2 className="text-lg sm:text-[20px] font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2]">
-              Các phiên học ({conversationSummaries.length})
+              Các phiên học ({formatCount(conversationSummaries.length)})
             </h2>
             <p className="mt-1 text-xs sm:text-[13px] text-[#5E5C6E] dark:text-[#9DA3AF]">
               Ưu tiên xếp các phiên học có mục cần ôn hoặc thẻ đến hạn lên đầu.
@@ -218,7 +220,7 @@ export default function KnowledgeMapSection({
                 key={conv.conversationId}
                 type="button"
                 onClick={() => onOpenConversation?.(conv.conversationId)}
-                className="group flex w-full flex-col gap-2 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.035] px-4 py-3.5 text-left hover:border-indigo-500/30 dark:hover:border-indigo-400/30 hover:bg-white dark:hover:bg-[#1D212B] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,border-color,transform] duration-150 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between cursor-pointer"
+                className="group flex w-full flex-col gap-2 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.035] px-4 py-3.5 text-left hover:border-indigo-500/30 dark:hover:border-indigo-400/30 hover:bg-white dark:hover:bg-[#1D212B] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,border-color,transform] duration-150 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between cursor-pointer [content-visibility:auto] [contain-intrinsic-size:auto_72px]"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
@@ -233,11 +235,11 @@ export default function KnowledgeMapSection({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums text-[#464555] dark:text-[#9DA3AF]">
-                  <span>Thẻ cần ôn: {conv.dueNowCount}/{conv.totalCards}</span>
+                  <span>Thẻ cần ôn: {formatCount(conv.dueNowCount)}/{formatCount(conv.totalCards)}</span>
                   <span>Kiểm tra: {formatPercent(conv.avgQuizScorePct)}</span>
                   {conv.weakSectionsCount > 0 && (
                     <span className="rounded-full bg-amber-500/12 dark:bg-amber-500/[0.14] px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
-                      {conv.weakSectionsCount} mục cần ôn
+                      {formatCount(conv.weakSectionsCount)} mục cần ôn
                     </span>
                   )}
                   <ArrowUpRight aria-hidden="true" className="h-4 w-4 text-[#5E5C6E] dark:text-[#9DA3AF] group-hover:text-[#4F46E5] dark:group-hover:text-[#818CF8] transition-colors duration-150" />

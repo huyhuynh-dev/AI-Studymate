@@ -47,19 +47,35 @@ function getSystemTheme(): "light" | "dark" {
     : "light";
 }
 
+const THEME_COLORS: Record<"light" | "dark", string> = {
+  light: "#f8f9ff",
+  dark: "#090b10",
+};
+
+function syncThemeColorMeta(resolved: "light" | "dark"): void {
+  if (typeof document === "undefined") return;
+  const color = THEME_COLORS[resolved];
+  const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+  if (metas.length === 0) {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = color;
+    document.head.appendChild(meta);
+    return;
+  }
+  metas.forEach((meta) => {
+    meta.content = color;
+  });
+}
+
 function applyThemeToDom(theme: UserThemePreference): "light" | "dark" {
   const resolved = theme === "system" ? getSystemTheme() : theme;
   if (typeof document !== "undefined") {
     const root = document.documentElement;
     root.classList.remove("light", "dark");
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else if (theme === "light") {
-      root.classList.add("light");
-    } else if (resolved === "dark") {
-      root.classList.add("dark");
-    }
+    root.classList.add(resolved);
     root.style.colorScheme = resolved;
+    syncThemeColorMeta(resolved);
   }
   return resolved;
 }

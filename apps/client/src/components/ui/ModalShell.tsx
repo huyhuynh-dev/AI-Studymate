@@ -123,7 +123,7 @@ export function ModalShell({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 overflow-y-auto overscroll-contain"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !disableDismiss) {
           onClose();
@@ -147,7 +147,7 @@ export function ModalShell({
         aria-labelledby={resolvedLabelledBy}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-[20px] bg-white dark:bg-[#12151C] p-6 shadow-2xl border border-[#E5EEFF] dark:border-white/[0.12] overscroll-contain outline-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${className}`.trim()}
+        className={`relative z-10 my-auto w-full ${SIZE_CLASSES[size]} rounded-[20px] bg-white dark:bg-[#12151C] p-6 shadow-2xl border border-[#E5EEFF] dark:border-white/[0.12] overscroll-contain outline-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${className}`.trim()}
       >
         {children}
       </div>

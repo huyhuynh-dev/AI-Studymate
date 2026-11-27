@@ -72,7 +72,7 @@ export function InfoPopoverTip({
       {open ? (
         <div
           role="tooltip"
-          className="apple-liquid-glass absolute right-0 top-7 z-30 w-64 origin-top-right rounded-2xl p-3 text-xs leading-relaxed text-[#464555] dark:text-[#EFF0F6] shadow-lg dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+          className="apple-liquid-glass bg-white/95 dark:bg-[#161922]/95 absolute right-0 top-7 z-30 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl p-3 text-xs leading-relaxed text-[#464555] dark:text-[#EFF0F6] shadow-lg dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
         >
           {content}
         </div>

@@ -124,6 +124,22 @@ export const BLOOM_META_LABELS: Record<
   },
 };
 
+const COUNT_FORMATTER = new Intl.NumberFormat('vi-VN');
+
+export function formatCount(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '0';
+  }
+  return COUNT_FORMATTER.format(Math.round(value));
+}
+
+export function clampPercent(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, value));
+}
+
 export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return '—';
@@ -136,7 +152,7 @@ export function formatMinutes(minutes: number | null | undefined): string {
     return '0 phút';
   }
   const rounded = Math.max(0, Math.round(minutes));
-  return `${rounded} phút`;
+  return `${COUNT_FORMATTER.format(rounded)} phút`;
 }
 
 export function formatDeltaPct(delta: number | null | undefined): string | null {

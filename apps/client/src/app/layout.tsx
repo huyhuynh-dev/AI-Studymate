@@ -15,6 +15,8 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
   // Cho phép env(safe-area-inset-*) có giá trị trên iPhone (tai thỏ, home indicator)
   viewportFit: "cover",
+  // Tránh bàn phím ảo che phủ nội dung khi nhập liệu trên di động
+  interactiveWidget: "resizes-content",
   // Màu thanh trạng thái của trình duyệt di động, khớp với --background
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f8f9ff" },
@@ -32,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col font-sans">
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('studymate:theme')||'system';var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.classList.remove('light','dark');if(t==='dark'){r.classList.add('dark');r.style.colorScheme='dark';}else if(t==='light'){r.classList.add('light');r.style.colorScheme='light';}else if(d){r.classList.add('dark');r.style.colorScheme='dark';}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('studymate:theme')||'system';var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;var dark=(t==='dark')||(t==='system'&&d);r.classList.remove('light','dark');r.classList.add(dark?'dark':'light');r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`,
           }}
         />
         <ThemePreferenceProvider>

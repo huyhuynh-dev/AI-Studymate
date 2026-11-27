@@ -4,7 +4,10 @@ import React, { useMemo, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import type { WorkloadForecastDay } from '@/types';
 import { BentoCard } from '@/components/analytics/AnalyticsPrimitives';
-import { formatDayShortLabel } from '@/components/analytics/analytics-helpers';
+import {
+  formatCount,
+  formatDayShortLabel,
+} from '@/components/analytics/analytics-helpers';
 
 export interface WorkloadForecastChartProps {
   forecast: WorkloadForecastDay[];
@@ -40,7 +43,7 @@ export default function WorkloadForecastChart({
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-neutral-700 dark:text-[#EFF0F6]">
           <CalendarDays className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#818CF8]" />
-          <span>{total7Days} thẻ</span>
+          <span>{formatCount(total7Days)} thẻ</span>
         </span>
       </div>
 
@@ -56,10 +59,10 @@ export default function WorkloadForecastChart({
           </div>
           <div className="text-right tabular-nums">
             <p className="text-base font-bold font-heading text-neutral-900 dark:text-[#EFF0F6]">
-              {selectedDay.dueCount} thẻ
+              {formatCount(selectedDay.dueCount)} thẻ
               {selectedDay.newCount > 0 && (
                 <span className="ml-1.5 text-xs font-medium text-[#4F46E5] dark:text-[#818CF8]">
-                  ({selectedDay.newCount} mới)
+                  ({formatCount(selectedDay.newCount)} mới)
                 </span>
               )}
             </p>
@@ -103,7 +106,7 @@ export default function WorkloadForecastChart({
                     : 'text-[#5E5C6E] dark:text-[#9DA3AF]'
                 }`}
               >
-                {day.dueCount}
+                {formatCount(day.dueCount)}
               </span>
 
               <div className="flex w-full max-w-[34px] flex-1 items-end justify-center rounded-lg bg-[#EFF4FF] dark:bg-white/[0.04] p-0.5 overflow-hidden">

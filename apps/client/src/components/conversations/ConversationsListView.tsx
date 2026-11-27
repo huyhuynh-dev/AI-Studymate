@@ -67,6 +67,8 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
   year: "numeric",
 });
 
+const NUMBER_FORMATTER = new Intl.NumberFormat("vi-VN");
+
 function formatConversationDate(isoDate?: string): string {
   if (!isoDate) return "Phiên hội thoại AI & tài liệu";
   const time = Date.parse(isoDate);
@@ -124,7 +126,11 @@ function ConversationRow({
   const subtitle = formatConversationDate(conversation.updatedAt);
 
   return (
-    <div className="group relative" data-conversation-item="true" data-session-item="true">
+    <div
+      className="group relative [content-visibility:auto] [contain-intrinsic-size:auto_76px]"
+      data-conversation-item="true"
+      data-session-item="true"
+    >
       <Link
         href={href}
         onClick={(e) => {
@@ -132,7 +138,7 @@ function ConversationRow({
           onSelect(conversation);
         }}
         onContextMenu={(e) => onOpenMenu(e, conversation)}
-        className={`relative flex items-center justify-between p-4 sm:p-4.5 pr-24 rounded-2xl border shadow-xs [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+        className={`relative flex items-center justify-between p-4 sm:p-4.5 pr-24 rounded-2xl border shadow-xs [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none select-none [-webkit-touch-callout:none] ${
           isFocused
             ? "bg-[#EEF2FF] dark:bg-white/[0.08] border-[#4F46E5] ring-2 ring-[#4F46E5]/20 shadow-sm"
             : "bg-white dark:bg-[#12151C] border-[#E5EEFF] dark:border-white/[0.08] hover:border-[#C7C4D8] dark:hover:border-white/[0.18] hover:shadow-[0_8px_20px_-4px_rgba(79,70,229,0.08)]"
@@ -154,7 +160,7 @@ function ConversationRow({
           <div className="min-w-0">
             <h2
               title={conversation.title}
-              className={`text-[15px] font-bold font-heading truncate tracking-tight transition-colors duration-150 ${
+              className={`text-[15px] font-bold font-heading line-clamp-2 [overflow-wrap:anywhere] tracking-tight transition-colors duration-150 ${
                 isFocused
                   ? "text-[#4F46E5] dark:text-[#818CF8]"
                   : "text-[#0B1C30] dark:text-[#EFF0F6] group-hover:text-[#4F46E5] dark:group-hover:text-[#818CF8]"
@@ -243,6 +249,40 @@ export default function ConversationsListView({
   const sessionsTabRef = useRef<HTMLButtonElement>(null);
   const analyticsTabRef = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = params.get("tab") === "analytics" ? "analytics" : "sessions";
+      const urlQuery = params.get("q") ?? "";
+      setViewMode(urlTab);
+      setSearchQuery(urlQuery);
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+
+  const syncUrlParams = (nextMode: "sessions" | "analytics", nextQuery: string) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextMode === "analytics") {
+      url.searchParams.set("tab", "analytics");
+    } else {
+      url.searchParams.delete("tab");
+    }
+    const trimmed = nextQuery.trim();
+    if (trimmed) {
+      url.searchParams.set("q", nextQuery);
+    } else {
+      url.searchParams.delete("q");
+    }
+    const nextHref = `${url.pathname}${url.search}${url.hash}`;
+    const currentHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextHref !== currentHref) {
+      window.history.replaceState(window.history.state, "", nextHref);
+    }
+  };
+
   const {
     analytics: subjectAnalytics,
     isLoading: isSubjectAnalyticsLoading,
@@ -257,6 +297,7 @@ export default function ConversationsListView({
 
   const handleSwitchMode = (nextMode: "sessions" | "analytics") => {
     if (nextMode === viewMode) return;
+    syncUrlParams(nextMode, searchQuery);
     startTransition(() => {
       setViewMode(nextMode);
     });
@@ -389,6 +430,7 @@ export default function ConversationsListView({
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setSearchQuery(value);
+    syncUrlParams(viewMode, value);
     onSearchChange?.(value);
   };
 
@@ -488,7 +530,7 @@ export default function ConversationsListView({
       <div className="mb-4">
         <Link
           href="/home"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5E5C6E] hover:text-[#4F46E5] dark:text-[#9DA3AF] dark:hover:text-[#818CF8] rounded-md px-1 py-0.5 -ml-1 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-colors duration-150 cursor-pointer group"
+          className="inline-flex min-h-9 sm:min-h-0 items-center gap-1.5 text-xs font-semibold text-[#5E5C6E] hover:text-[#4F46E5] dark:text-[#9DA3AF] dark:hover:text-[#818CF8] rounded-md px-1 py-1.5 sm:py-0.5 -ml-1 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-colors duration-150 cursor-pointer group"
         >
           <ArrowLeft aria-hidden="true" className="w-3.5 h-3.5 transition-transform duration-150 group-hover:-translate-x-0.5 motion-reduce:transform-none" />
           <span>Tất cả không gian học tập</span>
@@ -505,11 +547,11 @@ export default function ConversationsListView({
           />
           <div className="text-left min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0B1C30] dark:text-[#EFF0F6] tracking-tight leading-tight text-balance">
+              <h1 className="text-2xl sm:text-3xl font-bold font-heading text-[#0B1C30] dark:text-[#EFF0F6] tracking-tight leading-tight text-balance [overflow-wrap:anywhere]">
                 {displayTitle}
               </h1>
               <span className="tabular-nums text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 border border-[#C7D2FE] dark:border-[#4F46E5]/30 px-2.5 py-0.5 rounded-full shadow-2xs">
-                {displayCount} phiên học
+                {NUMBER_FORMATTER.format(displayCount)} phiên học
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#464555] dark:text-[#9DA3AF] font-normal mt-0.5">
@@ -696,7 +738,10 @@ export default function ConversationsListView({
                   surface="card"
                   icon={<AlertCircle className="h-6 w-6" />}
                   title="Không thể tải danh sách phiên học"
-                  description="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                  description={extractApiErrorMessage(
+                    conversationsError,
+                    "Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+                  )}
                   action={
                     <button
                       type="button"
@@ -752,6 +797,7 @@ export default function ConversationsListView({
                         type="button"
                         onClick={() => {
                           setSearchQuery("");
+                          syncUrlParams(viewMode, "");
                           onSearchChange?.("");
                         }}
                         className="rounded-xl border border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] px-4 py-2 text-xs font-semibold text-[#464555] dark:text-[#EFF0F6] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
