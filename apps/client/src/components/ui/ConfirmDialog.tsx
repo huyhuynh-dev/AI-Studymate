@@ -13,6 +13,8 @@ export interface ConfirmDialogProps {
   pendingLabel?: string;
   cancelLabel?: string;
   tone?: "danger" | "primary";
+  /** Biểu tượng trên nút xác nhận (mặc định: thùng rác). */
+  confirmIcon?: React.ReactNode;
   onClose: () => void;
   onConfirm: () => Promise<void> | void;
 }
@@ -30,6 +32,7 @@ export function ConfirmDialog({
   pendingLabel = "Đang xóa…",
   cancelLabel = "Hủy",
   tone = "danger",
+  confirmIcon = <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />,
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -132,7 +135,7 @@ export function ConfirmDialog({
             </>
           ) : (
             <>
-              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+              {confirmIcon}
               <span>{error ? "Thử lại" : confirmLabel}</span>
             </>
           )}

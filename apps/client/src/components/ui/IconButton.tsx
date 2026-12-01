@@ -32,7 +32,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={`relative flex shrink-0 cursor-pointer items-center justify-center transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] after:content-[''] after:absolute after:-inset-2 [@media(pointer:fine)]:after:hidden ${SIZE_CLASSES[size]} ${
+      className={`relative flex shrink-0 cursor-pointer items-center justify-center transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] dark:focus-visible:outline-[#A5B4FC] after:content-[''] after:absolute after:-inset-2 [@media(pointer:fine)]:after:hidden ${SIZE_CLASSES[size]} ${
         isActive
           ? "bg-[#E5EEFF] text-[#0B1C30] dark:bg-white/[0.14] dark:text-white shadow-2xs"
           : "text-[#5E5C6E] hover:bg-[#E5EEFF]/70 hover:text-[#0B1C30] dark:text-[#9DA3AF] dark:hover:bg-white/[0.1] dark:hover:text-white"

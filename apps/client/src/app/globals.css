@@ -240,6 +240,86 @@ samp,
   --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   ACTION / CONTROL / STATUS TOKENS
+   Bổ sung cho trang Hồ sơ và các bề mặt cài đặt.
+   Mục tiêu: chữ ≥ 4,5:1 · viền control ≥ 3:1 · focus ring ≥ 3:1 (WCAG 2.2 AA).
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Hành động — luôn đạt ≥ 4,5:1 khi đặt chữ trắng lên trên */
+  --action-primary: #4f46e5;
+  /* 6,25:1 trên nền trắng */
+  --action-primary-hover: #3525cd;
+  --action-danger: #ba1a1a;
+  /* 6,6:1 trên nền trắng */
+  --action-danger-hover: #991b1b;
+  /* Ranh giới control (WCAG 2.2 – 1.4.11) */
+  --border-control: #8b8a9c;
+  /* 3,4:1 trên thẻ trắng */
+  /* Cặp trạng thái: chữ + nền mềm, không dùng màu tuỳ ý tại chỗ */
+  --status-success-fg: #006c49;
+  --status-success-bg: #e6f5ee;
+  --status-warning-fg: #8a4b0f;
+  --status-warning-bg: #fdf1e0;
+  --status-danger-fg: #ba1a1a;
+  --status-danger-bg: #fdecec;
+  --status-info-fg: #4f46e5;
+  --status-info-bg: #eceafd;
+}
+
+:root.dark {
+  --action-primary: #5b54f0;
+  /* 5,33:1 với chữ trắng */
+  --action-primary-hover: #4a43e0;
+  --action-danger: #dc2626;
+  /* 4,84:1 với chữ trắng */
+  --action-danger-hover: #b91c1c;
+  --border-control: rgba(255, 255, 255, 0.34);
+  --status-success-fg: #34d399;
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-warning-fg: #fbbf24;
+  --status-warning-bg: rgba(251, 191, 36, 0.14);
+  --status-danger-fg: #fca5a5;
+  --status-danger-bg: rgba(239, 68, 68, 0.14);
+  --status-info-fg: #a5b4fc;
+  --status-info-bg: rgba(99, 102, 241, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --action-primary: #5b54f0;
+    --action-primary-hover: #4a43e0;
+    --action-danger: #dc2626;
+    --action-danger-hover: #b91c1c;
+    --border-control: rgba(255, 255, 255, 0.34);
+    --status-success-fg: #34d399;
+    --status-success-bg: rgba(16, 185, 129, 0.14);
+    --status-warning-fg: #fbbf24;
+    --status-warning-bg: rgba(251, 191, 36, 0.14);
+    --status-danger-fg: #fca5a5;
+    --status-danger-bg: rgba(239, 68, 68, 0.14);
+    --status-info-fg: #a5b4fc;
+    --status-info-bg: rgba(99, 102, 241, 0.16);
+  }
+}
+
+@theme inline {
+  --color-action: var(--action-primary);
+  --color-action-hover: var(--action-primary-hover);
+  --color-action-danger: var(--action-danger);
+  --color-action-danger-hover: var(--action-danger-hover);
+  --color-control-line: var(--border-control);
+  --color-success: var(--status-success-fg);
+  --color-success-soft: var(--status-success-bg);
+  --color-warning: var(--status-warning-fg);
+  --color-warning-soft: var(--status-warning-bg);
+  --color-danger: var(--status-danger-fg);
+  --color-danger-soft: var(--status-danger-bg);
+  --color-info: var(--status-info-fg);
+  --color-info-soft: var(--status-info-bg);
+}
+
 html {
   scroll-behavior: smooth;
 }
