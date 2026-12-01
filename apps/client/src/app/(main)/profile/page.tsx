@@ -146,8 +146,8 @@ export default function ProfilePage() {
         <ProfileSkeleton />
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[290px_minmax(0,1fr)]">
-          {/* Cột trái: thẻ danh tính. Mobile/tablet: căn giữa, không dính. */}
-          <div className="w-full sm:mx-auto sm:max-w-sm lg:mx-0 lg:max-w-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain">
+          {/* Cột trái: thẻ danh tính. Mobile/tablet: căn giữa. Cuộn theo trang (không thanh cuộn riêng). */}
+          <div className="w-full sm:mx-auto sm:max-w-sm lg:mx-0 lg:max-w-none">
             <ProfileSidebar
               user={user}
               isUploadingAvatar={isUploadingAvatar}
