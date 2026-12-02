@@ -1659,7 +1659,7 @@ function DocumentWordWorkspace({
                     ? "Thu gọn thanh định dạng để mở rộng không gian"
                     : "Mở thanh định dạng Word"
                 }
-                className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   isWordToolbarOpen
                     ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
                     : "border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1]"
@@ -1677,7 +1677,7 @@ function DocumentWordWorkspace({
                 aria-pressed={showTocSidebar}
                 aria-label="Mục lục và tiến độ nắm vững"
                 title="Mục lục & Tiến độ nắm vững"
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   showTocSidebar
                     ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
                     : "border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1]"
@@ -1735,18 +1735,18 @@ function DocumentWordWorkspace({
           role="alert"
           className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-500/[0.1] px-4 py-2 text-xs text-amber-800 dark:text-amber-200"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <AlertTriangle
               className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
               aria-hidden="true"
             />
-            <span>{conflictMessage}</span>
+            <span className="[overflow-wrap:anywhere]">{conflictMessage}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={reloadDocument}
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-600 px-3 text-[11px] font-semibold text-white hover:bg-amber-700 cursor-pointer"
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-600 px-3 text-[11px] font-semibold text-white hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               <RefreshCw className="h-3 w-3" aria-hidden="true" />
               Tải lại bản mới nhất
@@ -1754,7 +1754,7 @@ function DocumentWordWorkspace({
             <button
               type="button"
               onClick={clearSaveFeedback}
-              className="text-amber-700 dark:text-amber-300 hover:opacity-80 cursor-pointer"
+              className="text-amber-700 dark:text-amber-300 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-md cursor-pointer"
               aria-label="Đóng thông báo xung đột"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1768,17 +1768,17 @@ function DocumentWordWorkspace({
           role="alert"
           className="flex items-center justify-between gap-2 border-b border-rose-500/20 bg-rose-500/[0.08] px-4 py-2 text-xs text-rose-700 dark:text-rose-300"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <AlertCircle
               className="h-4 w-4 shrink-0 text-rose-500"
               aria-hidden="true"
             />
-            <span>{saveError}</span>
+            <span className="[overflow-wrap:anywhere]">{saveError}</span>
           </div>
           <button
             type="button"
             onClick={clearSaveFeedback}
-            className="text-rose-500 hover:opacity-80 cursor-pointer"
+            className="text-rose-500 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-md cursor-pointer"
             aria-label="Đóng thông báo lỗi lưu"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1792,12 +1792,12 @@ function DocumentWordWorkspace({
           aria-live="polite"
           className="flex items-center justify-between gap-2 border-b border-blue-500/20 bg-blue-500/[0.08] px-4 py-1.5 text-xs text-blue-800 dark:text-blue-200"
         >
-          <span>{transientNotice}</span>
+          <span className="[overflow-wrap:anywhere]">{transientNotice}</span>
           <button
             type="button"
             aria-label="Đóng thông báo"
             onClick={() => setTransientNotice(null)}
-            className="opacity-70 hover:opacity-100 cursor-pointer"
+            className="opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded-md cursor-pointer"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -1827,7 +1827,7 @@ function DocumentWordWorkspace({
         {isLoadingBlob ? (
           <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 text-neutral-500 dark:text-neutral-400">
             <Loader2
-              className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400"
+              className="h-7 w-7 animate-spin motion-reduce:animate-none text-blue-600 dark:text-blue-400"
               aria-hidden="true"
             />
             <p className="text-xs font-medium">
@@ -1844,14 +1844,14 @@ function DocumentWordWorkspace({
               <h4 className="text-sm font-semibold text-neutral-900 dark:text-white">
                 Không thể mở tệp DOCX trong SuperDoc
               </h4>
-              <p className="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+              <p className="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400 [overflow-wrap:anywhere]">
                 {loadError || fatalEditorError}
               </p>
               <div className="mt-1 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={reloadDocument}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   Thử tải lại
@@ -1928,7 +1928,7 @@ function DocumentWordWorkspace({
             {!isEditorReady && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-white/95 dark:bg-[#141720]/95 text-neutral-500 dark:text-neutral-400">
                 <Loader2
-                  className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400"
+                  className="h-7 w-7 animate-spin motion-reduce:animate-none text-blue-600 dark:text-blue-400"
                   aria-hidden="true"
                 />
                 <p className="text-xs font-medium">

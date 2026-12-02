@@ -193,14 +193,21 @@ export const WordSelectionAiPill = React.memo(function WordSelectionAiPill({
               type="text"
               value={customInstruction}
               onChange={(e) => setCustomInstruction(e.target.value)}
-              placeholder="Yêu cầu AI cho đoạn đang chọn..."
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsMenuOpen(false);
+                }
+              }}
+              placeholder="Yêu cầu AI cho đoạn đang chọn…"
               className="flex-1 min-w-0 rounded-lg border border-black/[0.08] dark:border-white/[0.12] bg-black/[0.025] dark:bg-white/[0.05] px-2.5 py-1.5 text-[12px] text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             />
             <button
               type="submit"
               disabled={!customInstruction.trim()}
               aria-label="Gửi yêu cầu cho AI"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 cursor-pointer shrink-0"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] disabled:opacity-40 cursor-pointer shrink-0"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -214,7 +221,7 @@ export const WordSelectionAiPill = React.memo(function WordSelectionAiPill({
                   key={item.action}
                   type="button"
                   onClick={() => handleQuickAction(item.action)}
-                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 dark:text-neutral-200 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 hover:text-indigo-700 dark:hover:text-indigo-200 transition-colors cursor-pointer"
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-neutral-700 dark:text-neutral-200 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 hover:text-indigo-700 dark:hover:text-indigo-200 transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0 text-indigo-500" aria-hidden="true" />
                   <span>{item.label}</span>

@@ -100,7 +100,7 @@ export default function DocumentViewerHeader({
           onClick={onBack}
           aria-label={backAriaLabel ?? backLabel}
           title={backTitle ?? backAriaLabel ?? backLabel}
-          className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-2.5 sm:px-3 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
+          className="relative inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-2.5 sm:px-3 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap after:content-[''] after:absolute after:-inset-1 [@media(pointer:fine)]:after:hidden"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span className="hidden min-[420px]:inline">{backLabel}</span>
@@ -140,7 +140,7 @@ export default function DocumentViewerHeader({
               aria-expanded={Boolean(menuPosition)}
               aria-label={overflowMenuLabel}
               title={overflowMenuLabel}
-              className="flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] text-[#464555] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              className="relative flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] text-[#464555] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer after:content-[''] after:absolute after:-inset-1 [@media(pointer:fine)]:after:hidden"
             >
               <MoreVertical aria-hidden="true" className="h-4 w-4" />
             </button>

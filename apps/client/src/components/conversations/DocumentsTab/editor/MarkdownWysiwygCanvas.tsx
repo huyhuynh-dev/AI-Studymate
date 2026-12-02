@@ -99,7 +99,7 @@ function ToolbarBtn({
       title={title}
       aria-label={title}
       aria-pressed={active}
-      className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg border text-xs transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-95 ${
+      className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg border text-xs transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
         active
           ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 shadow-2xs'
           : 'border-transparent text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white'
@@ -298,7 +298,7 @@ export function MarkdownWysiwygCanvas({
           underline: false,
         }),
         Placeholder.configure({
-          placeholder: 'Nhập văn bản thuần...',
+          placeholder: 'Nhập văn bản thuần…',
         }),
         citationHighlightExt,
       ];
@@ -321,7 +321,7 @@ export function MarkdownWysiwygCanvas({
         allowBase64: true,
       }),
       Placeholder.configure({
-        placeholder: 'Bắt đầu gõ nội dung hoặc sử dụng thanh công cụ định dạng phía trên...',
+        placeholder: 'Bắt đầu gõ nội dung hoặc sử dụng thanh công cụ định dạng phía trên…',
       }),
       citationHighlightExt,
     ];
@@ -806,7 +806,7 @@ export function MarkdownWysiwygCanvas({
               type="button"
               onClick={() => setIsOutlineOpen((prev) => !prev)}
               title="Bật/tắt mục lục tiêu đề"
-              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 isOutlineOpen
                   ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                   : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -822,7 +822,7 @@ export function MarkdownWysiwygCanvas({
               type="button"
               onClick={() => setIsFindOpen((prev) => !prev)}
               title="Tìm kiếm trong tài liệu (Ctrl+F)"
-              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 isFindOpen
                   ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                   : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -842,7 +842,7 @@ export function MarkdownWysiwygCanvas({
                   ? 'Chuyển lại chế độ xem & sửa trực quan (WYSIWYG)'
                   : 'Xem mã nguồn gốc (tùy chọn nâng cao)'
               }
-              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 isSourceView
                   ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                   : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -961,15 +961,19 @@ export function MarkdownWysiwygCanvas({
               if (e.key === 'Enter') {
                 e.preventDefault();
                 handleFindNext();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsFindOpen(false);
               }
             }}
             placeholder="Tìm trong văn bản…"
-            className="h-7 w-40 sm:w-52 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+            className="h-7 w-40 sm:w-52 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
           />
           <button
             type="button"
             onClick={handleFindNext}
-            className="h-7 rounded-lg bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+            className="h-7 rounded-lg bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             Tìm tiếp
           </button>
@@ -979,13 +983,20 @@ export function MarkdownWysiwygCanvas({
                 type="text"
                 value={replaceQuery}
                 onChange={(e) => setReplaceQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsFindOpen(false);
+                  }
+                }}
                 placeholder="Thay thế…"
-                className="h-7 w-32 sm:w-40 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                className="h-7 w-32 sm:w-40 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
               />
               <button
                 type="button"
                 onClick={handleReplaceMatch}
-                className="h-7 rounded-lg bg-neutral-100 dark:bg-white/[0.08] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/[0.14] cursor-pointer"
+                className="h-7 rounded-lg bg-neutral-100 dark:bg-white/[0.08] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
                 Thay thế
               </button>
@@ -995,7 +1006,7 @@ export function MarkdownWysiwygCanvas({
             type="button"
             onClick={() => setIsFindOpen(false)}
             aria-label="Đóng thanh tìm kiếm"
-            className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+            className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1025,7 +1036,7 @@ export function MarkdownWysiwygCanvas({
               type="button"
               aria-label="Đóng mục lục"
               onClick={() => setIsOutlineOpen(false)}
-              className="flex-1 bg-black/25 backdrop-blur-[1px] sm:hidden"
+              className="flex-1 bg-black/25 backdrop-blur-[1px] sm:hidden cursor-pointer"
             />
           </div>
         )}
@@ -1037,7 +1048,7 @@ export function MarkdownWysiwygCanvas({
             onChange={(e) => onChange(e.target.value)}
             spellCheck={false}
             aria-label="Mã nguồn Markdown hoặc HTML"
-            className="h-full w-full flex-1 resize-none overflow-auto bg-transparent p-5 sm:p-8 font-mono text-[13px] leading-6 text-neutral-900 dark:text-neutral-100 outline-none"
+            className="h-full w-full flex-1 resize-none overflow-auto bg-transparent p-5 pb-24 sm:p-8 sm:pb-24 font-mono text-[13px] leading-6 text-neutral-900 dark:text-neutral-100 outline-none"
           />
         ) : (
           <div

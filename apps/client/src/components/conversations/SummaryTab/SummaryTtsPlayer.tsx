@@ -397,7 +397,7 @@ export default function SummaryTtsPlayer({
 
   return (
     <div
-      className="apple-liquid-glass absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap sm:flex-nowrap items-center justify-center gap-1.5 sm:gap-2 rounded-2xl px-3 py-2 text-text-primary shadow-2xl"
+      className="apple-liquid-glass absolute bottom-[calc(max(1.125rem,env(safe-area-inset-bottom))+3.5rem)] xl:bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] xl:max-w-[calc(100%-22rem)] -translate-x-1/2 flex-wrap sm:flex-nowrap items-center justify-center gap-1.5 sm:gap-2 rounded-2xl px-3 py-2 text-text-primary shadow-2xl"
       role="region"
       aria-label="Trình đọc nội dung ghi chú"
     >

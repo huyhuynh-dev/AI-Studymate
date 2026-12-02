@@ -14,7 +14,7 @@ export default function SummarySkeleton({
 
   return (
     <div
-      className="relative flex w-full flex-1 flex-col items-center justify-start rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white/50 dark:bg-[#12151C]/50 backdrop-blur-xs p-6 sm:p-10 overflow-hidden select-none"
+      className="relative flex w-full flex-1 flex-col items-center justify-start p-6 sm:p-10 overflow-hidden select-none"
       aria-busy="true"
       aria-label={isGenerating ? "AI đang xây dựng bản tóm tắt" : "Đang tải ghi chú"}
     >
@@ -25,10 +25,12 @@ export default function SummarySkeleton({
             {/* Outer Pulsing Glow */}
             <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-indigo-500/30 to-purple-600/30 blur-lg animate-pulse motion-reduce:animate-none" />
 
-            <StudyMateAiIcon
-              variant="full"
-              className="relative h-16 w-16 sm:h-20 sm:w-20 animate-pulse motion-reduce:animate-none"
-            />
+            <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-[22px] bg-gradient-to-br from-[#4F46E5] via-[#5B4CEB] to-[#7C3AED] text-white shadow-lg shadow-indigo-500/25 border border-white/25 animate-pulse motion-reduce:animate-none">
+              <StudyMateAiIcon
+                variant="simple"
+                className="h-8 w-8 sm:h-10 sm:w-10"
+              />
+            </div>
           </div>
 
           <h3 className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 dark:text-neutral-100">

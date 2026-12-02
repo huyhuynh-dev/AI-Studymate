@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import {
   Files,
   FileText,
@@ -53,7 +53,10 @@ export default function SummaryConfigModal({
   const instructionId = useId();
 
   // Lọc các tài liệu đã xử lý thành công (ocr_status === 'done')
-  const readyDocs = documents.filter((d) => d.ocr_status === "done");
+  const readyDocs = useMemo(
+    () => documents.filter((d) => d.ocr_status === "done"),
+    [documents],
+  );
 
   const [scope, setScope] = useState<SummaryScope>(
     readyDocs.length > 1 ? "conversation" : "document",
@@ -67,11 +70,42 @@ export default function SummaryConfigModal({
   const [mode, setMode] = useState<SummaryMode>("study_guide");
   const [length, setLength] = useState<SummaryLength>("standard");
   const [customInstruction, setCustomInstruction] = useState<string>("");
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  // Đồng bộ lựa chọn tài liệu & dọn lỗi cũ mỗi khi mở modal hoặc danh sách tài liệu sẵn sàng thay đổi
+  useEffect(() => {
+    if (!isOpen) return;
+    setValidationError(null);
+    if (readyDocs.length === 0) {
+      setSelectedDocId("");
+      return;
+    }
+    setSelectedDocId((prev) =>
+      readyDocs.some((d) => d.id === prev) ? prev : readyDocs[0].id,
+    );
+  }, [isOpen, readyDocs]);
+
+  const effectiveSelectedDocId = readyDocs.some((d) => d.id === selectedDocId)
+    ? selectedDocId
+    : readyDocs[0]?.id || "";
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || readyDocs.length === 0) return;
 
+    const parsedFrom = fromPage ? parseInt(fromPage, 10) : undefined;
+    const parsedTo = toPage ? parseInt(toPage, 10) : undefined;
+    if (
+      scope === "section" &&
+      parsedFrom !== undefined &&
+      parsedTo !== undefined &&
+      parsedFrom > parsedTo
+    ) {
+      setValidationError("Số trang bắt đầu không thể lớn hơn số trang kết thúc.");
+      return;
+    }
+
+    setValidationError(null);
     const request: CreateSummaryRequest = {
       scope,
       mode,
@@ -80,12 +114,12 @@ export default function SummaryConfigModal({
     };
 
     if (scope === "document") {
-      request.documentId = selectedDocId || readyDocs[0]?.id;
+      request.documentId = effectiveSelectedDocId;
     } else if (scope === "section") {
-      request.documentId = selectedDocId || undefined;
+      request.documentId = effectiveSelectedDocId || undefined;
       request.sectionRange = {
-        fromPage: fromPage ? parseInt(fromPage, 10) : undefined,
-        toPage: toPage ? parseInt(toPage, 10) : undefined,
+        fromPage: parsedFrom,
+        toPage: parsedTo,
         customText: customText.trim() || undefined,
       };
     }
@@ -107,8 +141,8 @@ export default function SummaryConfigModal({
     >
       <ModalHeader
         titleId={titleId}
-        icon={<StudyMateAiIcon variant="full" className="h-9 w-9" />}
-        iconClassName="bg-transparent"
+        icon={<StudyMateAiIcon variant="simple" className="h-5 w-5" />}
+        iconClassName="bg-gradient-to-br from-[#4F46E5] via-[#5B4CEB] to-[#7C3AED] text-white shadow-xs"
         title="Thiết lập Tóm tắt Tài liệu AI"
         subtitle="Tối ưu hóa nội dung theo mục tiêu và phong cách học tập của bạn"
         onClose={onClose}
@@ -130,7 +164,7 @@ export default function SummaryConfigModal({
                 type="button"
                 aria-pressed={scope === "conversation"}
                 onClick={() => setScope("conversation")}
-                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   scope === "conversation"
                     ? "border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs"
                     : "border-border-default hover:border-indigo-300/60 bg-bg-subtle/40"
@@ -153,7 +187,7 @@ export default function SummaryConfigModal({
                 <span className="font-semibold text-xs sm:text-sm text-text-primary">
                   Toàn bộ tài liệu
                 </span>
-                <span className="text-[11px] text-text-muted mt-0.5">
+                <span className="text-[11px] text-text-muted mt-0.5 tabular-nums">
                   Tổng hợp {readyDocs.length} tệp đã xử lý
                 </span>
               </button>
@@ -163,7 +197,7 @@ export default function SummaryConfigModal({
                 type="button"
                 aria-pressed={scope === "document"}
                 onClick={() => setScope("document")}
-                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   scope === "document"
                     ? "border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs"
                     : "border-border-default hover:border-indigo-300/60 bg-bg-subtle/40"
@@ -196,7 +230,7 @@ export default function SummaryConfigModal({
                 type="button"
                 aria-pressed={scope === "section"}
                 onClick={() => setScope("section")}
-                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   scope === "section"
                     ? "border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs"
                     : "border-border-default hover:border-indigo-300/60 bg-bg-subtle/40"
@@ -237,9 +271,10 @@ export default function SummaryConfigModal({
                 <div className="relative">
                   <select
                     id={docSelectId}
-                    value={selectedDocId}
+                    value={effectiveSelectedDocId}
                     onChange={(e) => setSelectedDocId(e.target.value)}
-                    className="w-full appearance-none rounded-xl border border-border-default bg-surface-card px-3.5 py-2.5 pr-10 text-xs sm:text-sm font-medium text-text-primary shadow-2xs transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-hidden"
+                    disabled={readyDocs.length === 0}
+                    className="w-full appearance-none rounded-xl border border-border-default bg-surface-card px-3.5 py-2.5 pr-10 text-xs sm:text-sm font-medium text-text-primary shadow-2xs transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-hidden disabled:opacity-50"
                   >
                     {readyDocs.map((doc) => (
                       <option
@@ -276,8 +311,11 @@ export default function SummaryConfigModal({
                       min={1}
                       placeholder="Ví dụ: 10"
                       value={fromPage}
-                      onChange={(e) => setFromPage(e.target.value)}
-                      className="w-full rounded-xl border border-border-default bg-surface-card px-3 py-2 text-xs sm:text-sm text-text-primary shadow-2xs focus:border-indigo-500 outline-hidden"
+                      onChange={(e) => {
+                        setFromPage(e.target.value);
+                        if (validationError) setValidationError(null);
+                      }}
+                      className="w-full rounded-xl border border-border-default bg-surface-card px-3 py-2 text-xs sm:text-sm text-text-primary shadow-2xs transition-[border-color,box-shadow] duration-150 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-hidden"
                     />
                   </div>
                   <div>
@@ -293,11 +331,19 @@ export default function SummaryConfigModal({
                       min={1}
                       placeholder="Ví dụ: 15"
                       value={toPage}
-                      onChange={(e) => setToPage(e.target.value)}
-                      className="w-full rounded-xl border border-border-default bg-surface-card px-3 py-2 text-xs sm:text-sm text-text-primary shadow-2xs focus:border-indigo-500 outline-hidden"
+                      onChange={(e) => {
+                        setToPage(e.target.value);
+                        if (validationError) setValidationError(null);
+                      }}
+                      className="w-full rounded-xl border border-border-default bg-surface-card px-3 py-2 text-xs sm:text-sm text-text-primary shadow-2xs transition-[border-color,box-shadow] duration-150 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-hidden"
                     />
                   </div>
                 </div>
+                {validationError && (
+                  <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                    {validationError}
+                  </p>
+                )}
                 <div>
                   <label
                     htmlFor={customTextId}
@@ -311,7 +357,7 @@ export default function SummaryConfigModal({
                     placeholder="Dán đoạn văn bản hoặc nội dung bạn vừa bôi đen vào đây…"
                     value={customText}
                     onChange={(e) => setCustomText(e.target.value)}
-                    className="w-full rounded-xl border border-border-default bg-surface-card p-3 text-xs text-text-primary shadow-2xs focus:border-indigo-500 outline-hidden resize-none"
+                    className="w-full rounded-xl border border-border-default bg-surface-card p-3 text-xs text-text-primary shadow-2xs transition-[border-color,box-shadow] duration-150 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-hidden resize-none"
                   />
                 </div>
               </div>
@@ -329,7 +375,7 @@ export default function SummaryConfigModal({
                 type="button"
                 aria-pressed={mode === "key_takeaways"}
                 onClick={() => setMode("key_takeaways")}
-                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   mode === "key_takeaways"
                     ? "border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs"
                     : "border-border-default hover:border-indigo-300/60 bg-bg-subtle/40"
@@ -362,7 +408,7 @@ export default function SummaryConfigModal({
                 type="button"
                 aria-pressed={mode === "study_guide"}
                 onClick={() => setMode("study_guide")}
-                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   mode === "study_guide"
                     ? "border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs"
                     : "border-border-default hover:border-indigo-300/60 bg-bg-subtle/40"
@@ -395,7 +441,7 @@ export default function SummaryConfigModal({
                 type="button"
                 aria-pressed={mode === "qa_style"}
                 onClick={() => setMode("qa_style")}
-                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`relative flex flex-col items-start p-3.5 rounded-[16px] border text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   mode === "qa_style"
                     ? "border-indigo-600 dark:border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs"
                     : "border-border-default hover:border-indigo-300/60 bg-bg-subtle/40"
@@ -430,42 +476,45 @@ export default function SummaryConfigModal({
             <span className="block text-xs font-bold font-heading tracking-wider text-text-muted uppercase">
               3. Độ dài mong muốn (Length)
             </span>
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-bg-subtle/80 p-1 border border-border-default">
+            <div className="grid grid-cols-1 min-[440px]:grid-cols-3 gap-1 rounded-2xl bg-bg-subtle/80 p-1 border border-border-default">
               <button
                 type="button"
                 aria-pressed={length === "short"}
                 onClick={() => setLength("short")}
-                className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`flex flex-col items-center justify-center py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold leading-tight transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   length === "short"
                     ? "bg-surface-card text-[#4F46E5] dark:text-[#818CF8] shadow-xs"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                Ngắn gọn (1 trang)
+                <span>Ngắn gọn</span>
+                <span className="mt-0.5 text-[10.5px] font-medium opacity-75">1 trang</span>
               </button>
               <button
                 type="button"
                 aria-pressed={length === "standard"}
                 onClick={() => setLength("standard")}
-                className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`flex flex-col items-center justify-center py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold leading-tight transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   length === "standard"
                     ? "bg-surface-card text-[#4F46E5] dark:text-[#818CF8] shadow-xs"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                Tiêu chuẩn (2–3 trang)
+                <span>Tiêu chuẩn</span>
+                <span className="mt-0.5 text-[10.5px] font-medium opacity-75">2–3 trang</span>
               </button>
               <button
                 type="button"
                 aria-pressed={length === "detailed"}
                 onClick={() => setLength("detailed")}
-                className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
+                className={`flex flex-col items-center justify-center py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold leading-tight transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   length === "detailed"
                     ? "bg-surface-card text-[#4F46E5] dark:text-[#818CF8] shadow-xs"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                Chi tiết
+                <span>Chi tiết</span>
+                <span className="mt-0.5 text-[10.5px] font-medium opacity-75">Đầy đủ ý</span>
               </button>
             </div>
           </div>
@@ -494,14 +543,14 @@ export default function SummaryConfigModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-full px-4 py-2 text-xs sm:text-sm font-semibold text-text-secondary hover:bg-bg-subtle hover:text-text-primary active:scale-95 transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+            className="h-10 sm:h-9 rounded-full px-4 text-xs sm:text-sm font-semibold text-text-secondary hover:bg-bg-subtle hover:text-text-primary active:scale-95 transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-50"
           >
             Hủy
           </button>
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-md shadow-indigo-500/25 active:scale-95 disabled:opacity-50 transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
+            disabled={isSubmitting || readyDocs.length === 0}
+            className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-xs sm:text-sm font-semibold text-white shadow-md shadow-indigo-500/25 active:scale-95 disabled:opacity-50 transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer"
           >
             {isSubmitting ? (
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />

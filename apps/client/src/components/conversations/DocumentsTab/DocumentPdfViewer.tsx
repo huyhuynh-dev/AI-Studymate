@@ -279,14 +279,14 @@ function PdfToolbar({
     });
   }, [applySmartPdfZoom, documentId, viewport, zoom]);
 
-  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình hoặc đóng/mở AI Agent nếu chưa khóa Zoom thủ công
+  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình, đóng/mở AI Agent hoặc Mục lục nếu chưa khóa Zoom thủ công
   useEffect(() => {
     if (!initialZoomAppliedRef.current || userLockedZoomRef.current) return;
     const timer = window.setTimeout(() => {
       applySmartPdfZoom();
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [effectiveFullscreen, isRightSidebarCollapsed, applySmartPdfZoom]);
+  }, [effectiveFullscreen, isRightSidebarCollapsed, isTocOpen, applySmartPdfZoom]);
 
   const handleCopySelection = useCallback(() => {
     if (!selectionCapability || !hasSelection) return;
@@ -595,6 +595,37 @@ function PdfToolbar({
           },
         ]
       : []),
+    ...(zoom && !compactReaderMode
+      ? [
+          {
+            id: "zoom-in",
+            label: `Phóng to (${zoomPercentage}%)`,
+            icon: <ZoomIn className="h-4 w-4" />,
+            onSelect: () => {
+              userLockedZoomRef.current = true;
+              zoom.zoomIn();
+            },
+          },
+          {
+            id: "zoom-out",
+            label: "Thu nhỏ PDF",
+            icon: <ZoomOut className="h-4 w-4" />,
+            onSelect: () => {
+              userLockedZoomRef.current = true;
+              zoom.zoomOut();
+            },
+          },
+          {
+            id: "zoom-fit-width",
+            label: "Vừa chiều ngang trang",
+            icon: <MoveHorizontal className="h-4 w-4" />,
+            onSelect: () => {
+              userLockedZoomRef.current = true;
+              zoom.requestZoom(ZoomMode.FitWidth);
+            },
+          },
+        ]
+      : []),
     ...(onRename && !compactReaderMode
       ? [
           {
@@ -681,7 +712,9 @@ function PdfToolbar({
               zoomControlsPill
             ) : (
               zoomControlsPill && (
-                <div className="hidden xl:flex shrink-0">{zoomControlsPill}</div>
+                <div className={`${effectiveFullscreen ? "hidden lg:flex" : "hidden xl:flex"} shrink-0`}>
+                  {zoomControlsPill}
+                </div>
               )
             )}
 

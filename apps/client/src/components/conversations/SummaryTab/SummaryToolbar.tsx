@@ -105,6 +105,8 @@ export default function SummaryToolbar({
   );
   const [isRenaming, setIsRenaming] = useState(false);
   const [editTitle, setEditTitle] = useState("");
+  const [isSavingRename, setIsSavingRename] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -173,26 +175,43 @@ export default function SummaryToolbar({
   const handleStartRename = () => {
     setOptionsMenuPos(null);
     setEditTitle(activeSummary?.title || "");
+    setRenameError(null);
+    setIsSavingRename(false);
     setIsRenaming(true);
   };
 
   const handleSaveRename = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeSummary || isSavingRename) return;
     const trimmed = editTitle.trim();
-    if (activeSummary && trimmed) {
-      await onRenameSummary(activeSummary.id, trimmed);
-      onNotify?.("success", "Đã đổi tên ghi chú.");
+    if (!trimmed) {
+      setRenameError("Tiêu đề ghi chú không được để trống.");
+      return;
     }
-    setIsRenaming(false);
+
+    setIsSavingRename(true);
+    setRenameError(null);
+    try {
+      await onRenameSummary(activeSummary.id, trimmed);
+      setIsRenaming(false);
+      onNotify?.("success", "Đã đổi tên ghi chú.");
+    } catch (err: unknown) {
+      setRenameError(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Không thể đổi tên ghi chú. Vui lòng thử lại.",
+      );
+    } finally {
+      setIsSavingRename(false);
+    }
   };
 
   const handleConfirmDelete = async () => {
-    if (activeSummary) {
-      const targetId = activeSummary.id;
-      setIsDeleteModalOpen(false);
-      await onDeleteSummary(targetId);
-      onNotify?.("success", "Đã xóa ghi chú.");
-    }
+    if (!activeSummary) return;
+    const targetId = activeSummary.id;
+    await onDeleteSummary(targetId);
+    setIsDeleteModalOpen(false);
+    onNotify?.("success", "Đã xóa ghi chú.");
   };
 
   const aiCreateSubtitle = !hasDocuments
@@ -426,7 +445,7 @@ export default function SummaryToolbar({
         isOpen={Boolean(versionMenuPos)}
         position={versionMenuPos}
         onClose={() => setVersionMenuPos(null)}
-        widthClass="w-72 sm:w-80"
+        widthClass="w-[min(20rem,calc(100vw-1rem))]"
         ariaLabel="Danh sách các trang ghi chú"
       >
         <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-bold font-heading uppercase tracking-wider text-text-muted border-b border-border-subtle mb-1">
@@ -623,9 +642,12 @@ export default function SummaryToolbar({
       {/* Modal Rename chuẩn ModalShell */}
       <ModalShell
         isOpen={isRenaming}
-        onClose={() => setIsRenaming(false)}
+        onClose={() => {
+          if (!isSavingRename) setIsRenaming(false);
+        }}
         role="dialog"
         size="sm"
+        disableDismiss={isSavingRename}
         initialFocusRef={isFinePointer ? renameInputRef : undefined}
         labelledBy="summary-toolbar-rename-title"
       >
@@ -634,7 +656,10 @@ export default function SummaryToolbar({
           title="Đổi tên ghi chú"
           subtitle="Nhập tiêu đề mới cho trang ghi chú"
           icon={<Edit2 aria-hidden="true" className="h-4.5 w-4.5" />}
-          onClose={() => setIsRenaming(false)}
+          onClose={() => {
+            if (!isSavingRename) setIsRenaming(false);
+          }}
+          closeDisabled={isSavingRename}
         />
         <form onSubmit={(e) => void handleSaveRename(e)} className="mt-4 space-y-4">
           <div className="space-y-1.5">
@@ -650,26 +675,39 @@ export default function SummaryToolbar({
               name="summaryTitle"
               type="text"
               autoComplete="off"
+              disabled={isSavingRename}
               value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
+              onChange={(e) => {
+                setEditTitle(e.target.value);
+                if (renameError) setRenameError(null);
+              }}
               placeholder="Nhập tiêu đề ghi chú…"
-              className="w-full rounded-xl border border-border-default bg-surface-card px-3.5 py-2.5 text-sm text-text-primary outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/20"
+              className="w-full rounded-xl border border-border-default bg-surface-card px-3.5 py-2.5 text-sm text-text-primary outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/20 disabled:opacity-60"
             />
+            {renameError && (
+              <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                {renameError}
+              </p>
+            )}
           </div>
           <ModalFooter>
             <button
               type="button"
+              disabled={isSavingRename}
               onClick={() => setIsRenaming(false)}
-              className="h-10 sm:h-9 rounded-full border border-border-default px-4 text-xs font-semibold text-text-secondary hover:bg-bg-subtle active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              className="h-10 sm:h-9 rounded-full border border-border-default px-4 text-xs font-semibold text-text-secondary hover:bg-bg-subtle active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
-              disabled={!editTitle.trim()}
-              className="h-10 sm:h-9 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-xs font-semibold text-white disabled:opacity-50 active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] shadow-xs cursor-pointer"
+              disabled={isSavingRename || !editTitle.trim()}
+              className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-xs font-semibold text-white disabled:opacity-50 active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] shadow-xs cursor-pointer"
             >
-              Lưu
+              {isSavingRename && (
+                <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+              )}
+              <span>{isSavingRename ? "Đang lưu…" : "Lưu"}</span>
             </button>
           </ModalFooter>
         </form>
@@ -688,7 +726,7 @@ export default function SummaryToolbar({
         cancelLabel="Hủy"
         tone="danger"
         onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={() => void handleConfirmDelete()}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

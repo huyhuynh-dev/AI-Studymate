@@ -668,6 +668,7 @@ html {
 .studymate-doc-editor .ProseMirror {
   outline: none;
   min-height: 100%;
+  padding-bottom: 5rem;
 }
 
 .studymate-doc-editor .ProseMirror > *:first-child {
@@ -1010,7 +1011,7 @@ html {
   min-height: 100%;
   width: 100%;
   padding-top: 8px;
-  padding-bottom: 24px;
+  padding-bottom: 72px;
   display: flex;
   flex-direction: column;
   position: relative;

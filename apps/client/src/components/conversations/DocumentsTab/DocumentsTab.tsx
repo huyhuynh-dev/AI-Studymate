@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useMemo, useEffect, DragEvent, ChangeEvent } from "react";
+import React, { useRef, useState, useMemo, useEffect, useCallback, DragEvent, ChangeEvent } from "react";
 import dynamic from "next/dynamic";
 import {
   Plus,
@@ -555,19 +555,27 @@ export default function DocumentsTab({
       isLegacyWordOrOdtDocument(activeMenuDoc)
     : false;
 
+  const handleActiveImageChange = useCallback(
+    (docId: string) => {
+      onActiveDocumentChange?.({ docId });
+    },
+    [onActiveDocumentChange],
+  );
+
   const renderViewerContent = () => {
     if (!viewingDocId || !viewingDoc) return null;
 
     if (viewingDoc.mime_type.startsWith("image/")) {
       return (
         <DocumentImageViewer
+          key={viewingDoc.id}
           documents={documents}
           initialDocumentId={viewingDocId}
           onClose={handleCloseViewer}
           onDownload={onDownload}
           onRename={onRename}
           onNotify={onNotify}
-          onActiveImageChange={(docId) => onActiveDocumentChange?.({ docId })}
+          onActiveImageChange={handleActiveImageChange}
           className={className}
         />
       );
@@ -712,7 +720,7 @@ export default function DocumentsTab({
               onClick={onClearError}
               type="button"
               aria-label="Đóng thông báo lỗi"
-              className="shrink-0 rounded-full p-1 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+              className="shrink-0 rounded-full p-1 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -746,6 +754,8 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={() => setShowImportGoogleModal(true)}
+              aria-label="Nhập tài liệu từ Google Docs"
+              title="Nhập từ Google Docs"
               className="inline-flex h-10 items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-4 text-[13px] font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
             >
               <Globe aria-hidden="true" className="h-4 w-4" />
@@ -784,7 +794,7 @@ export default function DocumentsTab({
         onScroll={() => {
           if (menuState) setMenuState(null);
         }}
-        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 ${className}`}
+        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:p-6 sm:pb-24 ${className}`}
       >
         <div className="flex flex-col gap-6">
           <input
@@ -807,7 +817,7 @@ export default function DocumentsTab({
                 onClick={onClearError}
                 type="button"
                 aria-label="Đóng thông báo lỗi"
-                className="shrink-0 rounded-full p-1.5 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+                className="shrink-0 rounded-full p-1.5 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -889,6 +899,8 @@ export default function DocumentsTab({
               <button
                 type="button"
                 onClick={() => setShowImportGoogleModal(true)}
+                aria-label="Nhập tài liệu từ Google Docs"
+                title="Nhập từ Google Docs"
                 className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-3.5 text-xs sm:text-sm font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
               >
                 <Globe aria-hidden="true" className="h-4 w-4" />
@@ -969,7 +981,7 @@ export default function DocumentsTab({
                 </div>
 
                 {item.errorMessage && (
-                  <p className="text-xs text-rose-600 dark:text-rose-400">{item.errorMessage}</p>
+                  <p className="text-xs text-rose-600 dark:text-rose-400 [overflow-wrap:anywhere]">{item.errorMessage}</p>
                 )}
               </div>
             ))}
@@ -980,7 +992,7 @@ export default function DocumentsTab({
       {/* Danh sách các tài liệu đã tải lên */}
       <div className="flex flex-col gap-3">
         {filteredDocuments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-neutral-50/50 dark:bg-white/[0.02] p-8 text-center animate-in fade-in duration-150">
+          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-neutral-50/50 dark:bg-white/[0.02] p-8 text-center animate-in fade-in duration-150 motion-reduce:animate-none">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-neutral-800 shadow-2xs border border-black/[0.06] dark:border-white/[0.08] text-neutral-400 mb-3">
               {filterType === "pdf" ? (
                 <FileText className="h-6 w-6 text-rose-500" />
@@ -997,7 +1009,7 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={() => setFilterType("all")}
-              className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer"
+              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               <Layers className="h-3.5 w-3.5" />
               <span>Xem tất cả tài liệu ({documents.length})</span>

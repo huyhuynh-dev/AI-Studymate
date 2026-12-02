@@ -441,21 +441,32 @@ function NoteTitleInput({
   onEnterPress,
 }: NoteTitleInputProps) {
   const [value, setValue] = useState(initialTitle);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const syncTextareaHeight = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, []);
+
+  useEffect(() => {
+    syncTextareaHeight();
+  }, [value, syncTextareaHeight]);
 
   useEffect(() => {
     if (autoFocus && editable) {
-      inputRef.current?.focus();
+      textareaRef.current?.focus();
     }
   }, [autoFocus, editable]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = e.target.value;
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const next = e.target.value.replace(/[\r\n]+/g, " ");
     setValue(next);
     onChange(next);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" || e.key === "ArrowDown") {
       e.preventDefault();
       onEnterPress?.();
@@ -464,9 +475,9 @@ function NoteTitleInput({
 
   return (
     <div className="px-3 sm:px-6 pt-1 pb-3 mb-1">
-      <input
-        ref={inputRef}
-        type="text"
+      <textarea
+        ref={textareaRef}
+        rows={1}
         value={value}
         readOnly={!editable}
         maxLength={255}
@@ -475,7 +486,7 @@ function NoteTitleInput({
         onChange={handleChange}
         onBlur={onBlur}
         onKeyDown={handleKeyDown}
-        className="w-full bg-transparent border-0 outline-hidden font-heading text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-300 dark:placeholder:text-neutral-600"
+        className="w-full resize-none overflow-hidden bg-transparent border-0 outline-hidden font-heading text-2xl sm:text-[30px] leading-[1.3] font-bold tracking-[-0.025em] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-300 dark:placeholder:text-neutral-600"
       />
     </div>
   );
@@ -572,7 +583,7 @@ function InnerBlockNoteEditor({
             audio: "Nhúng âm thanh",
             file: "Nhúng tệp",
           } as Record<string, string>,
-          url_placeholder: "Nhập đường dẫn https://...",
+          url_placeholder: "Nhập đường dẫn https://…",
         },
       },
       ai: aiEn,
@@ -688,7 +699,7 @@ function InnerBlockNoteEditor({
   }, [aiActivity, editor]);
 
   return (
-    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] px-4 py-5 sm:px-6 sm:py-8 overflow-y-auto overscroll-y-contain">
+    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] px-4 pt-5 pb-28 sm:px-6 sm:pt-8 sm:pb-28 overflow-y-auto overscroll-y-contain">
       <div
         className="mx-auto w-full max-w-3xl origin-top"
         style={{

@@ -166,7 +166,7 @@ function NoteUploadTab({ blockId, setLoading }: NoteUploadTabProps) {
       {errorMessage && (
         <div
           role="alert"
-          className="bn-error-text mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-600"
+          className="bn-error-text mt-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300"
         >
           {errorMessage}
         </div>
@@ -251,7 +251,7 @@ function ValidatedEmbedTab({ blockId }: FilePanelProps) {
       {errorMessage && (
         <div
           role="alert"
-          className="bn-error-text mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-600"
+          className="bn-error-text mt-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 px-2.5 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300"
         >
           {errorMessage}
         </div>

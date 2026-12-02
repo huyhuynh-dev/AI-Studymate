@@ -23,6 +23,7 @@ import { useBeforeUnloadWarning } from '@/hooks/useBeforeUnloadWarning';
 import DocumentViewerHeader, {
   type DocumentViewerOverflowItem,
 } from '../shared/DocumentViewerHeader';
+import { UnsavedChangesDialog } from '@/components/ui/UnsavedChangesDialog';
 import { RenameDocumentModal } from '../RenameDocumentModal';
 import { resolveDocumentEditorProfile } from './document-format-profiles';
 import {
@@ -112,6 +113,7 @@ export default function DocumentTextEditor({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [dismissedCitationKey, setDismissedCitationKey] = useState<string | null>(null);
   const [scrollToCitationNonce, setScrollToCitationNonce] = useState(0);
@@ -268,14 +270,14 @@ export default function DocumentTextEditor({
   useBeforeUnloadWarning(isDirty && !compactReaderMode);
 
   const performSave = useCallback(
-    async (options?: { manual?: boolean }) => {
+    async (options?: { manual?: boolean }): Promise<boolean> => {
       if (readOnly || conflictRef.current || isLoading) {
-        return;
+        return false;
       }
 
       const contentToSave = latestContentRef.current;
       if (contentToSave === savedContentRef.current) {
-        return;
+        return true;
       }
 
       if (profile.mode === 'structured_source') {
@@ -284,13 +286,13 @@ export default function DocumentTextEditor({
           if (options?.manual) {
             setSaveError(`JSON chưa hợp lệ: ${syntaxErr}`);
           }
-          return;
+          return false;
         }
       }
 
       if (inFlightSaveRef.current) {
         queuedSaveRef.current = true;
-        return;
+        return false;
       }
 
       if (autoSaveTimerRef.current) {
@@ -301,6 +303,8 @@ export default function DocumentTextEditor({
       inFlightSaveRef.current = true;
       setIsSaving(true);
       setSaveError(null);
+
+      let saveSucceeded = false;
 
       const saveTask = (async () => {
         try {
@@ -319,6 +323,7 @@ export default function DocumentTextEditor({
           setEmbedStatus(res.embedStatus);
           setSyncError(res.document.sync_error ?? null);
           setSavedContent(contentToSave);
+          saveSucceeded = true;
 
           onDocumentUpdatedRef.current?.(res.document);
           if (options?.manual) {
@@ -359,6 +364,7 @@ export default function DocumentTextEditor({
 
       inFlightPromiseRef.current = saveTask;
       await saveTask;
+      return saveSucceeded;
     },
     [document.id, isLoading, profile.mode, profile.language, readOnly, onNotify],
   );
@@ -447,12 +453,19 @@ export default function DocumentTextEditor({
       await inFlightPromiseRef.current.catch(() => {});
     }
     if (
+      !compactReaderMode &&
       !readOnly &&
-      !conflictRef.current &&
-      latestContentRef.current !== savedContentRef.current &&
-      !jsonValidationError
+      latestContentRef.current !== savedContentRef.current
     ) {
-      await performSave({ manual: true });
+      if (conflictRef.current || jsonValidationError) {
+        setShowUnsavedDialog(true);
+        return;
+      }
+      const saved = await performSave({ manual: true });
+      if (!saved) {
+        setShowUnsavedDialog(true);
+        return;
+      }
     }
     onClose();
   };
@@ -704,15 +717,15 @@ export default function DocumentTextEditor({
       {/* Banner Cảnh báo Read-Only (> 2MB), Xung đột 409 hoặc Lỗi Lưu */}
       {readOnly && readOnlyReason && !isLoading && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/[0.08] px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{readOnlyReason}</span>
+            <span className="[overflow-wrap:anywhere]">{readOnlyReason}</span>
           </div>
           {onDownload && (
             <button
               type="button"
               onClick={() => onDownload(document.id, document.file_name)}
-              className="inline-flex h-7 items-center gap-1 rounded-lg bg-amber-600 px-2.5 text-xs font-semibold text-white hover:bg-amber-700 cursor-pointer"
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-amber-600 px-2.5 text-xs font-semibold text-white hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Tải tệp đầy đủ</span>
@@ -723,14 +736,14 @@ export default function DocumentTextEditor({
 
       {conflictMessage && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-500/25 bg-rose-500/[0.09] px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{conflictMessage}</span>
+            <span className="[overflow-wrap:anywhere]">{conflictMessage}</span>
           </div>
           <button
             type="button"
             onClick={() => void loadContent()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Tải lại phiên bản mới nhất</span>
@@ -740,9 +753,9 @@ export default function DocumentTextEditor({
 
       {saveError && !conflictMessage && (
         <div className="flex items-center justify-between gap-2 border-b border-rose-500/20 bg-rose-500/[0.08] px-4 py-2 text-xs text-rose-700 dark:text-rose-300">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{saveError}</span>
+            <span className="[overflow-wrap:anywhere]">{saveError}</span>
           </div>
         </div>
       )}
@@ -774,13 +787,13 @@ export default function DocumentTextEditor({
           <p className="max-w-md text-sm font-semibold text-neutral-900 dark:text-white">
             Không thể mở tài liệu
           </p>
-          <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400 [overflow-wrap:anywhere]">
             {loadError}
           </p>
           <button
             type="button"
             onClick={() => void loadContent()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] px-4 text-xs font-semibold text-white hover:bg-[#4338CA] cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] px-4 text-xs font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Thử tải lại</span>
@@ -840,6 +853,42 @@ export default function DocumentTextEditor({
           }}
         />
       )}
+
+      <UnsavedChangesDialog
+        isOpen={showUnsavedDialog}
+        description={
+          conflictMessage ? (
+            <span>
+              Tệp <strong>{document.file_name}</strong> vừa phát sinh xung đột phiên bản nên chưa thể lưu tự động.
+            </span>
+          ) : jsonValidationError ? (
+            <span>
+              Tệp <strong>{document.file_name}</strong> đang có lỗi cú pháp JSON nên thay đổi chưa được lưu.
+            </span>
+          ) : (
+            <span>
+              Các thay đổi mới nhất trên <strong>{document.file_name}</strong> chưa được lưu lên đám mây. Bạn có muốn thử lưu lại trước khi đóng không?
+            </span>
+          )
+        }
+        isSaving={isSaving}
+        errorMessage={
+          conflictMessage ??
+          (jsonValidationError ? `JSON chưa hợp lệ: ${jsonValidationError}` : saveError)
+        }
+        onSaveAndClose={async () => {
+          const ok = await performSave({ manual: true });
+          if (ok) {
+            setShowUnsavedDialog(false);
+            onClose();
+          }
+        }}
+        onDiscardAndClose={() => {
+          setShowUnsavedDialog(false);
+          onClose();
+        }}
+        onClose={() => setShowUnsavedDialog(false)}
+      />
     </div>
   );
 }

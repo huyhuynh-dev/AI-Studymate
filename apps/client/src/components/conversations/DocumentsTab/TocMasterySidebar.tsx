@@ -78,6 +78,7 @@ export default function TocMasterySidebar({
           <button
             type="button"
             onClick={() => void refresh()}
+            aria-label="Làm mới dữ liệu độ thuộc"
             title="Làm mới dữ liệu độ thuộc"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 dark:text-[#9DA3AF] hover:bg-neutral-100 dark:hover:bg-white/[0.08] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
           >

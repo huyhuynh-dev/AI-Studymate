@@ -135,10 +135,12 @@ export function FloatingActionMenu({
         event.key === "Home" ||
         event.key === "End"
       ) {
-        const items = menuRef.current?.querySelectorAll<HTMLButtonElement>(
-          '[role="menuitem"]:not(:disabled)'
-        );
-        if (!items || items.length === 0) return;
+        const items = Array.from(
+          menuRef.current?.querySelectorAll<HTMLButtonElement>(
+            '[role="menuitem"]:not(:disabled)'
+          ) ?? []
+        ).filter((el) => el.offsetParent !== null);
+        if (items.length === 0) return;
 
         event.preventDefault();
         if (event.key === "Home") {
@@ -149,7 +151,7 @@ export function FloatingActionMenu({
           items[items.length - 1]?.focus();
           return;
         }
-        const activeIndex = Array.from(items).indexOf(
+        const activeIndex = items.indexOf(
           document.activeElement as HTMLButtonElement
         );
         const nextIndex =

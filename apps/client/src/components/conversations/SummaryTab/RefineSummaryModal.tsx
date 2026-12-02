@@ -79,7 +79,7 @@ export function RefineSummaryModal({
       size="md"
       noPadding
       disableDismiss={isSubmitting}
-      initialFocusRef={textareaRef}
+      initialFocusRef={isFinePointer ? textareaRef : undefined}
     >
       <ModalHeader
         titleId={titleId}
@@ -155,19 +155,19 @@ export function RefineSummaryModal({
           )}
         </div>
 
-        <ModalFooter className="mt-0 px-5 pb-5">
+        <ModalFooter className="mt-0 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="h-9 rounded-full border border-border-default px-4 text-xs font-semibold text-text-secondary hover:bg-bg-subtle hover:text-text-primary active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+            className="h-10 sm:h-9 rounded-full border border-border-default px-4 text-xs font-semibold text-text-secondary hover:bg-bg-subtle hover:text-text-primary active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-50"
           >
             Hủy
           </button>
           <button
             type="submit"
             disabled={isSubmitting || instruction.trim().length < 3}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-xs font-semibold text-white shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-xs font-semibold text-white shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? (
               <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />

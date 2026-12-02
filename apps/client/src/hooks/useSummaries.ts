@@ -348,6 +348,7 @@ export function useSummaries(conversationId?: string | null) {
       );
     } catch (err: unknown) {
       setErrorMessage(extractApiErrorMessage(err, 'Không thể đổi tên ghi chú'));
+      throw err;
     }
   };
 
@@ -375,6 +376,7 @@ export function useSummaries(conversationId?: string | null) {
       }
     } catch (err: unknown) {
       setErrorMessage(extractApiErrorMessage(err, 'Không thể xóa ghi chú'));
+      throw err;
     }
   };
 
