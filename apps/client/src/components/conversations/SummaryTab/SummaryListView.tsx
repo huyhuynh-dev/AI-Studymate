@@ -218,9 +218,11 @@ export default function SummaryListView({
           title="Ghi chú & Tóm tắt"
           count={filteredSummaries.length}
           description={
-            sourceFilter !== "all"
-              ? `Hiển thị ${filteredSummaries.length} của ${summaries.length} mục`
-              : "Tạo trang ghi chú tự do hoặc tổng hợp kiến thức với AI"
+            sourceFilter === "manual"
+              ? `Hiển thị ${filteredSummaries.length} của ${summaries.length} ghi chú`
+              : sourceFilter === "ai"
+                ? `Hiển thị ${filteredSummaries.length} của ${summaries.length} bản tóm tắt AI`
+                : undefined
           }
           search={{
             value: searchQuery,

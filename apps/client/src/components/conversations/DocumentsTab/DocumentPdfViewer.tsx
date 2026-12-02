@@ -183,6 +183,7 @@ function PdfToolbar({
   const [copied, setCopied] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [isAnnotationBarOpen, setIsAnnotationBarOpen] = useState(false);
 
   const [hasUnsavedHistoryChanges, setHasUnsavedHistoryChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -202,6 +203,8 @@ function PdfToolbar({
 
   const activeToolId = annotationState?.activeToolId ?? null;
   const hasSelectedAnnotation = (annotationState?.selectedUids?.length ?? 0) > 0;
+  const effectiveAnnotationBarOpen =
+    isAnnotationBarOpen || activeToolId !== null || hasSelectedAnnotation;
 
   // Theo dõi trạng thái bôi đen văn bản của tài liệu hiện tại
   useEffect(() => {
@@ -225,22 +228,40 @@ function PdfToolbar({
   }, [historyCapability, documentId]);
 
   const initialZoomAppliedRef = useRef(false);
+  const userLockedZoomRef = useRef(false);
 
-  // Chỉ khởi tạo zoom sau khi viewport EmbedPDF đã mount và có metrics hợp lệ.
+  const applySmartPdfZoom = useCallback(() => {
+    if (!zoom || !viewport) return false;
+    const viewportScope = viewport.forDocument(documentId);
+    const metrics = viewportScope.getMetrics();
+    if (
+      !viewport.isViewportMounted(documentId) ||
+      metrics.clientWidth <= 0 ||
+      metrics.clientHeight <= 0
+    ) {
+      return false;
+    }
+
+    if (compactReaderMode || metrics.clientWidth <= 960) {
+      zoom.requestZoom(ZoomMode.FitWidth);
+      return true;
+    }
+
+    const comfortableScale = Math.min(
+      1.38,
+      Math.max(1.05, Number(((metrics.clientWidth - 96) / 620).toFixed(2))),
+    );
+    zoom.requestZoom(comfortableScale);
+    return true;
+  }, [compactReaderMode, documentId, viewport, zoom]);
+
+  // Khởi tạo zoom thông minh theo độ rộng vùng đọc ngay khi viewport EmbedPDF mount xong
   useEffect(() => {
     if (!zoom || !viewport || initialZoomAppliedRef.current) return;
 
-    const viewportScope = viewport.forDocument(documentId);
     const initializeZoom = () => {
       if (initialZoomAppliedRef.current) return;
-
-      const metrics = viewportScope.getMetrics();
-      if (
-        viewport.isViewportMounted(documentId) &&
-        metrics.clientWidth > 0 &&
-        metrics.clientHeight > 0
-      ) {
-        zoom.requestZoom(compactReaderMode ? ZoomMode.FitWidth : 1);
+      if (applySmartPdfZoom()) {
         initialZoomAppliedRef.current = true;
       }
     };
@@ -251,7 +272,16 @@ function PdfToolbar({
         initializeZoom();
       }
     });
-  }, [documentId, viewport, zoom, compactReaderMode]);
+  }, [applySmartPdfZoom, documentId, viewport, zoom]);
+
+  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình nếu người dùng chưa khóa Zoom thủ công
+  useEffect(() => {
+    if (!initialZoomAppliedRef.current || userLockedZoomRef.current) return;
+    const timer = window.setTimeout(() => {
+      applySmartPdfZoom();
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [effectiveFullscreen, applySmartPdfZoom]);
 
   const handleCopySelection = useCallback(() => {
     if (!selectionCapability || !hasSelection) return;
@@ -478,11 +508,25 @@ function PdfToolbar({
     ? Math.round(zoomState.currentZoomLevel * 100)
     : 100;
 
+  const handleToggleAnnotationBar = useCallback(() => {
+    if (effectiveAnnotationBarOpen) {
+      setIsAnnotationBarOpen(false);
+      if (activeToolId !== null) {
+        annotationApi?.setActiveTool(null);
+      }
+      return;
+    }
+    setIsAnnotationBarOpen(true);
+  }, [activeToolId, annotationApi, effectiveAnnotationBarOpen]);
+
   const zoomControlsPill = zoom ? (
     <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-neutral-100/80 dark:bg-white/[0.05] p-0.5">
       <button
         type="button"
-        onClick={() => zoom.zoomOut()}
+        onClick={() => {
+          userLockedZoomRef.current = true;
+          zoom.zoomOut();
+        }}
         aria-label="Thu nhỏ PDF"
         title="Thu nhỏ"
         className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
@@ -492,7 +536,10 @@ function PdfToolbar({
 
       <button
         type="button"
-        onClick={() => zoom.requestZoom(1)}
+        onClick={() => {
+          userLockedZoomRef.current = true;
+          zoom.requestZoom(1);
+        }}
         aria-label={`Tỉ lệ phóng ${zoomPercentage}%, nhấn để đặt lại 100%`}
         title="Đặt lại 100%"
         className="min-w-[44px] rounded-full px-1.5 py-1 text-center font-mono tabular-nums text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
@@ -502,7 +549,10 @@ function PdfToolbar({
 
       <button
         type="button"
-        onClick={() => zoom.zoomIn()}
+        onClick={() => {
+          userLockedZoomRef.current = true;
+          zoom.zoomIn();
+        }}
         aria-label="Phóng to PDF"
         title="Phóng to"
         className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
@@ -514,7 +564,10 @@ function PdfToolbar({
 
       <button
         type="button"
-        onClick={() => zoom.requestZoom(ZoomMode.FitWidth)}
+        onClick={() => {
+          userLockedZoomRef.current = true;
+          zoom.requestZoom(ZoomMode.FitWidth);
+        }}
         aria-label="Vừa chiều ngang khung hình"
         title="Vừa chiều ngang khung hình"
         className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
@@ -525,6 +578,18 @@ function PdfToolbar({
   ) : null;
 
   const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(!compactReaderMode
+      ? [
+          {
+            id: "toggle-annotations",
+            label: effectiveAnnotationBarOpen
+              ? "Ẩn thanh chú thích"
+              : "Hiện thanh chú thích",
+            icon: <Highlighter className="h-4 w-4" />,
+            onSelect: handleToggleAnnotationBar,
+          },
+        ]
+      : []),
     ...(onRename && !compactReaderMode
       ? [
           {
@@ -607,7 +672,39 @@ function PdfToolbar({
         statusSlot={syncStatusSlot}
         actionsSlot={
           <>
-            {compactReaderMode && zoomControlsPill}
+            {compactReaderMode ? (
+              zoomControlsPill
+            ) : (
+              zoomControlsPill && (
+                <div className="hidden xl:flex shrink-0">{zoomControlsPill}</div>
+              )
+            )}
+
+            {!compactReaderMode && (
+              <button
+                type="button"
+                onClick={handleToggleAnnotationBar}
+                aria-pressed={effectiveAnnotationBarOpen}
+                aria-label={
+                  effectiveAnnotationBarOpen
+                    ? "Ẩn thanh chú thích PDF"
+                    : "Mở thanh chú thích PDF"
+                }
+                title={
+                  effectiveAnnotationBarOpen
+                    ? "Ẩn thanh chú thích"
+                    : "Chú thích, Highlight & Zoom"
+                }
+                className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
+                  effectiveAnnotationBarOpen
+                    ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA]"
+                    : "border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
+                }`}
+              >
+                <Highlighter aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Chú thích</span>
+              </button>
+            )}
 
             {!compactReaderMode && (
               <button
@@ -622,7 +719,7 @@ function PdfToolbar({
                       ? "Lưu các Highlight & Ghi chú lên đám mây (Ctrl+S)"
                       : "Lưu tài liệu PDF lên đám mây (Ctrl+S)"
                 }
-                className={`relative inline-flex h-8.5 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                className={`relative inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                   isSaving
                     ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 cursor-wait"
                     : saveError
@@ -670,7 +767,7 @@ function PdfToolbar({
               aria-pressed={isTocOpen}
               aria-label="Mục lục và Bản đồ nhiệt độ thuộc bài"
               title="Mục lục & Bản đồ nhiệt độ thuộc bài"
-              className={`relative inline-flex h-8.5 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
+              className={`relative inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
                 isTocOpen
                   ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA]"
                   : "border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
@@ -685,14 +782,40 @@ function PdfToolbar({
                 />
               )}
             </button>
+
+            {handleToggleFullscreen && !compactReaderMode && (
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-pressed={effectiveFullscreen}
+                aria-label={
+                  effectiveFullscreen
+                    ? "Thu nhỏ về mặc định"
+                    : "Chế độ tập trung toàn màn hình"
+                }
+                title={
+                  effectiveFullscreen
+                    ? "Thu nhỏ về mặc định (Esc)"
+                    : "Chế độ tập trung toàn màn hình"
+                }
+                className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0"
+              >
+                {effectiveFullscreen ? (
+                  <Minimize2 aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </>
         }
         overflowItems={overflowItems}
+        overflowMenuOpaque
       />
 
-      {/* Dải công cụ Chú thích & Thu phóng — 1 hàng cuộn ngang trên màn hình hẹp */}
-      {!compactReaderMode && (
-        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#141822]/85 px-3 py-1.5 sm:px-4 backdrop-blur-md">
+      {/* Dải công cụ Chú thích & Thu phóng — 1 hàng cuộn ngang, mặc định thu gọn để tối đa không gian đọc */}
+      {!compactReaderMode && effectiveAnnotationBarOpen && (
+        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#141822]/85 px-3 py-1 sm:px-4 backdrop-blur-md">
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
@@ -812,7 +935,7 @@ function PdfToolbar({
             </div>
           </div>
 
-          {zoomControlsPill}
+          <div className="xl:hidden shrink-0">{zoomControlsPill}</div>
         </div>
       )}
 
@@ -1603,7 +1726,7 @@ export default function DocumentPdfViewer({
         ],
       }),
       createPluginRegistration(ViewportPluginPackage, {
-        viewportGap: 16,
+        viewportGap: 12,
       }),
       createPluginRegistration(ScrollPluginPackage),
       createPluginRegistration(RenderPluginPackage),

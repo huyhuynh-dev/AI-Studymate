@@ -34,6 +34,7 @@ export interface DocumentViewerHeaderProps {
   overflowItems?: DocumentViewerOverflowItem[];
   overflowMenuLabel?: string;
   overflowMenuWidthClass?: string;
+  overflowMenuOpaque?: boolean;
   className?: string;
 }
 
@@ -56,6 +57,7 @@ export default function DocumentViewerHeader({
   overflowItems = [],
   overflowMenuLabel = "Tùy chọn tài liệu",
   overflowMenuWidthClass = "w-56",
+  overflowMenuOpaque = false,
   className = "",
 }: DocumentViewerHeaderProps) {
   const [menuPosition, setMenuPosition] = useState<FloatingMenuPosition | null>(
@@ -73,10 +75,15 @@ export default function DocumentViewerHeader({
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
+    const estimatedWidth = overflowMenuWidthClass.includes("w-72")
+      ? 288
+      : overflowMenuWidthClass.includes("w-64")
+        ? 256
+        : 224;
     const estimatedHeight = Math.max(88, visibleOverflowItems.length * 46 + 16);
     setMenuPosition(
       computeFloatingMenuPosition(rect, {
-        menuWidth: 224,
+        menuWidth: estimatedWidth,
         menuHeight: estimatedHeight,
       }),
     );
@@ -84,7 +91,7 @@ export default function DocumentViewerHeader({
 
   return (
     <header
-      className={`relative z-20 flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] apple-liquid-glass border-x-0 border-t-0 rounded-none px-3 py-2 sm:px-4 select-none ${className}`.trim()}
+      className={`relative z-20 flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] apple-liquid-glass border-x-0 border-t-0 rounded-none px-3 py-1.5 sm:px-4 select-none ${className}`.trim()}
     >
       {/* Cụm Trái: Nút Quay lại + Badge định dạng + Tên tệp */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -93,7 +100,7 @@ export default function DocumentViewerHeader({
           onClick={onBack}
           aria-label={backAriaLabel ?? backLabel}
           title={backTitle ?? backAriaLabel ?? backLabel}
-          className="inline-flex h-10 sm:h-8.5 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
+          className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-2.5 sm:px-3 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span className="hidden min-[420px]:inline">{backLabel}</span>
@@ -133,7 +140,7 @@ export default function DocumentViewerHeader({
               aria-expanded={Boolean(menuPosition)}
               aria-label={overflowMenuLabel}
               title={overflowMenuLabel}
-              className="flex h-10 w-10 sm:h-8.5 sm:w-8.5 shrink-0 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] text-[#464555] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              className="flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] text-[#464555] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               <MoreVertical aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -144,6 +151,7 @@ export default function DocumentViewerHeader({
               onClose={() => setMenuPosition(null)}
               ariaLabel={overflowMenuLabel}
               widthClass={overflowMenuWidthClass}
+              opaque={overflowMenuOpaque}
             >
               {visibleOverflowItems.map((item) => (
                 <FloatingActionMenuItem

@@ -26,6 +26,8 @@ export interface StructuredSourceCanvasProps {
   language: DocumentEditorLanguage;
   readOnly?: boolean;
   compactReaderMode?: boolean;
+  findToggleSignal?: number;
+  onStatsChange?: (stats: { words: number; chars: number }) => void;
   citationTarget?: EditorCitationTarget | null;
   scrollToCitationNonce?: number;
   onCitationResolved?: (resolution: StructuredCitationResolution | null) => void;
@@ -107,6 +109,8 @@ export function StructuredSourceCanvas({
   language,
   readOnly = false,
   compactReaderMode = false,
+  findToggleSignal = 0,
+  onStatsChange,
   citationTarget,
   scrollToCitationNonce = 0,
   onCitationResolved,
@@ -116,7 +120,9 @@ export function StructuredSourceCanvas({
   const gutterRef = useRef<HTMLDivElement>(null);
   const csvContainerRef = useRef<HTMLDivElement>(null);
   const onCitationResolvedRef = useRef(onCitationResolved);
+  const onStatsChangeRef = useRef(onStatsChange);
   const lastAutoScrollKeyRef = useRef<string | null>(null);
+  const prevFindSignalRef = useRef(findToggleSignal);
 
   const [csvViewMode, setCsvViewMode] = useState<'source' | 'table'>('source');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -126,7 +132,20 @@ export function StructuredSourceCanvas({
 
   useEffect(() => {
     onCitationResolvedRef.current = onCitationResolved;
+    onStatsChangeRef.current = onStatsChange;
   });
+
+  useEffect(() => {
+    if (findToggleSignal === prevFindSignalRef.current) return;
+    prevFindSignalRef.current = findToggleSignal;
+    setIsSearchOpen((prev) => !prev);
+  }, [findToggleSignal]);
+
+  useEffect(() => {
+    const plain = value.trim();
+    const words = plain ? plain.split(/\s+/).length : 0;
+    onStatsChangeRef.current?.({ words, chars: value.length });
+  }, [value]);
 
   const lines = useMemo(() => value.replace(/\r\n/g, '\n').split('\n'), [value]);
   const jsonError = useMemo(
@@ -294,7 +313,7 @@ export function StructuredSourceCanvas({
   return (
     <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
       {/* Toolbar phụ trợ cho Structured Markup — 1 hàng cuộn ngang */}
-      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#131722] px-3 py-1.5 backdrop-blur-md">
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#131722] px-3 py-1 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-2">
           {language === 'json' && (
             <>

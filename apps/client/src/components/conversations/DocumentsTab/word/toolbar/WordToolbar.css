@@ -72,12 +72,12 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  padding: 6px 12px;
+  padding: 4px 10px;
 }
 
 .sd-word-toolbar-inner::-webkit-scrollbar,
@@ -108,10 +108,10 @@
 
 .sd-toolbar-group {
   display: grid;
-  grid-template-rows: 28px 28px;
+  grid-template-rows: 26px 26px;
   align-content: center;
-  gap: 3px;
-  padding: 0 8px;
+  gap: 2px;
+  padding: 0 6px;
   border-right: 1px solid var(--sd-tb-border);
   flex-shrink: 0;
 }
@@ -147,8 +147,8 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 28px;
-  min-width: 28px;
+  height: 26px;
+  min-width: 26px;
   padding: 2px 4px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -167,8 +167,8 @@
 
 .sd-toolbar-icon {
   display: block;
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
   flex: 0 0 auto;
 }
 
@@ -237,7 +237,7 @@
 .sd-toolbar-font-select,
 .sd-toolbar-size-select,
 .sd-toolbar-dropdown-trigger {
-  height: 28px;
+  height: 26px;
   padding: 2px 7px;
   border: 1px solid var(--sd-tb-border-strong);
   border-radius: 8px;
@@ -287,8 +287,8 @@
 .sd-toolbar-review-btn {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 10px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid var(--sd-tb-border-strong);
   background: var(--sd-tb-surface);
@@ -319,7 +319,7 @@
   color: var(--sd-tb-muted);
 }
 
-/* Portal dropdown menus */
+/* Portal dropdown menus (nền đặc rõ nét, không trong suốt đè chữ khi soạn thảo) */
 .sd-toolbar-menu {
   position: fixed;
   z-index: 90;
@@ -329,9 +329,7 @@
   padding: 6px;
   border: 1px solid var(--sd-tb-border-strong, rgba(15, 23, 42, 0.14));
   border-radius: 14px;
-  background: var(--sd-tb-menu-bg, rgba(255, 255, 255, 0.92));
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  background: var(--sd-tb-surface, #ffffff);
   box-shadow: var(--sd-tb-shadow, 0 12px 32px -8px rgba(15, 23, 42, 0.18));
   color: var(--sd-tb-text, #1e293b);
   font-size: 12px;

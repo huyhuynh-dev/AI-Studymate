@@ -12,6 +12,8 @@ import {
   Pencil,
   RefreshCw,
   Save,
+  Search,
+  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import type { DocumentItem, DocumentStatus } from '@/types';
@@ -92,6 +94,20 @@ export default function DocumentTextEditor({
   const [syncError, setSyncError] = useState<string | null>(document.sync_error ?? null);
   const [readOnly, setReadOnly] = useState(false);
   const [readOnlyReason, setReadOnlyReason] = useState<string | null>(null);
+  const [userToolbarOverride, setUserToolbarOverride] = useState<boolean | null>(null);
+  const [findToggleSignal, setFindToggleSignal] = useState(0);
+  const [docStats, setDocStats] = useState<{ words: number; chars: number } | null>(null);
+
+  const supportsWysiwygBar =
+    profile.mode === 'markdown_wysiwyg' || profile.mode === 'html_wysiwyg';
+  const effectiveToolbarOpen =
+    userToolbarOverride ?? (supportsWysiwygBar && !readOnly);
+  const handleToggleToolbar = useCallback(() => {
+    setUserToolbarOverride((prev) => {
+      const current = prev ?? (supportsWysiwygBar && !readOnly);
+      return !current;
+    });
+  }, [readOnly, supportsWysiwygBar]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -441,7 +457,36 @@ export default function DocumentTextEditor({
     onClose();
   };
 
+  const canSearchContent =
+    !isLoading &&
+    !loadError &&
+    (supportsWysiwygBar ||
+      profile.mode === 'plain_text' ||
+      profile.mode === 'structured_source');
+
   const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(supportsWysiwygBar && !isLoading && !loadError
+      ? [
+          {
+            id: 'toggle-toolbar',
+            label: effectiveToolbarOpen
+              ? 'Ẩn thanh định dạng'
+              : 'Hiện thanh định dạng',
+            icon: <SlidersHorizontal className="h-4 w-4" />,
+            onSelect: handleToggleToolbar,
+          },
+        ]
+      : []),
+    ...(canSearchContent
+      ? [
+          {
+            id: 'find',
+            label: 'Tìm kiếm (Ctrl+F)',
+            icon: <Search className="h-4 w-4" />,
+            onSelect: () => setFindToggleSignal((prev) => prev + 1),
+          },
+        ]
+      : []),
     ...(onRename && !compactReaderMode
       ? [
           {
@@ -544,6 +589,12 @@ export default function DocumentTextEditor({
             <span>AI đã đồng bộ</span>
           </span>
         )}
+
+        {docStats && !compactReaderMode && (
+          <span className="hidden 2xl:inline-flex h-7 items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] px-2.5 text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+            {docStats.words.toLocaleString()} từ · {docStats.chars.toLocaleString()} ký tự
+          </span>
+        )}
       </div>
     ) : null;
 
@@ -563,25 +614,91 @@ export default function DocumentTextEditor({
         fileName={document.file_name}
         statusSlot={headerStatusSlot}
         actionsSlot={
-          !readOnly && !isLoading && !loadError ? (
-            <button
-              type="button"
-              onClick={() => void performSave({ manual: true })}
-              disabled={!isDirty || isSaving || Boolean(conflictMessage)}
-              aria-label="Lưu thay đổi ngay"
-              title="Lưu thay đổi ngay (Ctrl+S)"
-              className={`inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
-                isDirty && !conflictMessage
-                  ? 'bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-2xs cursor-pointer'
-                  : 'border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
-              }`}
-            >
-              <Save aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Lưu</span>
-            </button>
-          ) : null
+          <>
+            {canSearchContent && (
+              <button
+                type="button"
+                onClick={() => setFindToggleSignal((prev) => prev + 1)}
+                aria-label="Tìm kiếm trong tài liệu"
+                title="Tìm kiếm trong tài liệu (Ctrl+F)"
+                className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0"
+              >
+                <Search aria-hidden="true" className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            {supportsWysiwygBar && !isLoading && !loadError && (
+              <button
+                type="button"
+                onClick={handleToggleToolbar}
+                aria-pressed={effectiveToolbarOpen}
+                aria-label={
+                  effectiveToolbarOpen
+                    ? 'Ẩn thanh định dạng'
+                    : 'Mở thanh định dạng'
+                }
+                title={
+                  effectiveToolbarOpen
+                    ? 'Thu gọn thanh định dạng để mở rộng không gian'
+                    : 'Mở thanh định dạng văn bản'
+                }
+                className={`hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
+                  effectiveToolbarOpen
+                    ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
+                    : 'border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1]'
+                }`}
+              >
+                <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Định dạng</span>
+              </button>
+            )}
+
+            {!readOnly && !isLoading && !loadError && (
+              <button
+                type="button"
+                onClick={() => void performSave({ manual: true })}
+                disabled={!isDirty || isSaving || Boolean(conflictMessage)}
+                aria-label="Lưu thay đổi ngay"
+                title="Lưu thay đổi ngay (Ctrl+S)"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                  isDirty && !conflictMessage
+                    ? 'bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-2xs cursor-pointer'
+                    : 'border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
+                }`}
+              >
+                <Save aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Lưu</span>
+              </button>
+            )}
+
+            {handleToggleFullscreen && (
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-pressed={effectiveFullscreen}
+                aria-label={
+                  effectiveFullscreen
+                    ? 'Thu gọn khung nhìn'
+                    : 'Mở rộng toàn màn hình'
+                }
+                title={
+                  effectiveFullscreen
+                    ? 'Thu gọn khung nhìn (Esc)'
+                    : 'Chế độ tập trung toàn màn hình'
+                }
+                className={`${compactReaderMode ? 'flex' : 'hidden sm:flex'} h-8 w-8 items-center justify-center rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0`}
+              >
+                {effectiveFullscreen ? (
+                  <Minimize2 aria-hidden="true" className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+          </>
         }
         overflowItems={overflowItems}
+        overflowMenuOpaque
       />
 
       {/* Banner Cảnh báo Read-Only (> 2MB), Xung đột 409 hoặc Lỗi Lưu */}
@@ -676,6 +793,8 @@ export default function DocumentTextEditor({
           language={profile.language}
           readOnly={readOnly}
           compactReaderMode={compactReaderMode}
+          findToggleSignal={findToggleSignal}
+          onStatsChange={setDocStats}
           citationTarget={activeCitation}
           scrollToCitationNonce={scrollToCitationNonce}
           onCitationResolved={handleCitationResolutionUpdate}
@@ -690,6 +809,10 @@ export default function DocumentTextEditor({
           mode={profile.mode}
           readOnly={readOnly}
           compactReaderMode={compactReaderMode}
+          showFormattingBar={effectiveToolbarOpen}
+          isFullscreen={effectiveFullscreen}
+          findToggleSignal={findToggleSignal}
+          onStatsChange={setDocStats}
           documentId={document.id}
           documentFileName={document.file_name}
           citationTarget={activeCitation}

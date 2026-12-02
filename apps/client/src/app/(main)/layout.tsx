@@ -305,8 +305,12 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
 
             {/* Main Split View Area */}
             <div className="relative flex flex-1 min-h-0 overflow-hidden">
-                {/* Desktop Navigation Sidebar Area (macOS Split View style) */}
-                <aside className="hidden md:block z-20 shrink-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
+                {/* Desktop Navigation Sidebar Area (macOS Split View style — tự ẩn khi bật Focus Mode / Toàn màn hình) */}
+                <aside
+                    className={`${
+                        isFocusMode ? "hidden" : "hidden md:block"
+                    } z-20 shrink-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none`}
+                >
                     <React.Suspense
                         fallback={
                             <div className="w-68 h-full bg-white dark:bg-[#12151C] border-r border-black/[0.06] dark:border-white/[0.08] animate-pulse motion-reduce:animate-none" />
@@ -340,7 +344,7 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                               : "px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8 lg:px-10 lg:py-10 overflow-y-auto"
                     }`}
                 >
-                    {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && (
+                    {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && !isFocusMode && (
                         <button
                             type="button"
                             onClick={() => {

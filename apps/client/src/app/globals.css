@@ -1009,7 +1009,7 @@ html {
 .studymate-superdoc-host {
   min-height: 100%;
   width: 100%;
-  padding-top: 14px;
+  padding-top: 8px;
   padding-bottom: 24px;
   display: flex;
   flex-direction: column;

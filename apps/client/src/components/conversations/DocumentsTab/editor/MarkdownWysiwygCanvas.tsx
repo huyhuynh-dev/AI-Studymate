@@ -64,6 +64,10 @@ export interface MarkdownWysiwygCanvasProps {
   mode: Extract<DocumentEditorMode, 'markdown_wysiwyg' | 'html_wysiwyg' | 'plain_text'>;
   readOnly?: boolean;
   compactReaderMode?: boolean;
+  showFormattingBar?: boolean;
+  isFullscreen?: boolean;
+  findToggleSignal?: number;
+  onStatsChange?: (stats: { words: number; chars: number }) => void;
   documentId?: string;
   documentFileName?: string;
   citationTarget?: EditorCitationTarget | null;
@@ -212,6 +216,10 @@ export function MarkdownWysiwygCanvas({
   mode,
   readOnly = false,
   compactReaderMode = false,
+  showFormattingBar = true,
+  isFullscreen = false,
+  findToggleSignal = 0,
+  onStatsChange,
   documentId,
   documentFileName,
   citationTarget,
@@ -221,6 +229,7 @@ export function MarkdownWysiwygCanvas({
 }: MarkdownWysiwygCanvasProps) {
   const supportsWysiwyg = mode !== 'plain_text';
   const supportsSourceToggle = mode === 'markdown_wysiwyg' || mode === 'html_wysiwyg';
+  const effectiveShowFormattingBar = supportsWysiwyg && showFormattingBar;
 
   const [initialMountSplit] = useState(() =>
     mode === 'markdown_wysiwyg'
@@ -233,8 +242,10 @@ export function MarkdownWysiwygCanvas({
   const onChangeRef = useRef(onChange);
   const onCitationResolvedRef = useRef(onCitationResolved);
   const onCitationDismissRef = useRef(onCitationDismiss);
+  const onStatsChangeRef = useRef(onStatsChange);
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const lastAutoSwitchedNonceRef = useRef<number | null>(null);
+  const prevFindSignalRef = useRef(findToggleSignal);
 
   const [isSourceView, setIsSourceView] = useState(false);
   const [isOutlineOpen, setIsOutlineOpen] = useState(false);
@@ -252,7 +263,15 @@ export function MarkdownWysiwygCanvas({
     onChangeRef.current = onChange;
     onCitationResolvedRef.current = onCitationResolved;
     onCitationDismissRef.current = onCitationDismiss;
+    onStatsChangeRef.current = onStatsChange;
   });
+
+  useEffect(() => {
+    if (findToggleSignal === prevFindSignalRef.current) return;
+    prevFindSignalRef.current = findToggleSignal;
+    setIsSourceView(false);
+    setIsFindOpen((prev) => !prev);
+  }, [findToggleSignal]);
 
   const extensions = useMemo<AnyExtension[]>(() => {
     const citationHighlightExt = CitationHighlightExtension.configure({
@@ -339,6 +358,18 @@ export function MarkdownWysiwygCanvas({
     [supportsWysiwyg],
   );
 
+  const editorProseClass = useMemo(() => {
+    const maxWidthClass = isFullscreen ? 'max-w-5xl' : 'max-w-4xl';
+    if (mode === 'plain_text') {
+      return `mx-auto min-h-full ${maxWidthClass} ${
+        isFullscreen ? 'px-6 sm:px-10' : 'px-5 sm:px-8'
+      } py-5 font-mono text-[13.5px] leading-7 text-neutral-900 dark:text-neutral-100 outline-none`;
+    }
+    return `mx-auto min-h-full ${maxWidthClass} ${
+      isFullscreen ? 'px-6 sm:px-12' : 'px-5 sm:px-10'
+    } py-5 text-[15px] sm:text-[15.5px]`;
+  }, [isFullscreen, mode]);
+
   const editor = useEditor(
     {
       extensions,
@@ -353,10 +384,7 @@ export function MarkdownWysiwygCanvas({
           role: 'textbox',
           'aria-multiline': 'true',
           'aria-label': 'Trình soạn thảo tài liệu',
-          class:
-            mode === 'plain_text'
-              ? 'mx-auto min-h-full max-w-4xl px-5 sm:px-8 py-6 font-mono text-[13.5px] leading-7 text-neutral-900 dark:text-neutral-100 outline-none'
-              : 'mx-auto min-h-full max-w-4xl px-5 sm:px-10 py-7 text-[15px] sm:text-[15.5px]',
+          class: editorProseClass,
         },
       },
       onCreate: ({ editor: ed }) => {
@@ -582,13 +610,32 @@ export function MarkdownWysiwygCanvas({
     };
   }, [value]);
 
+  useEffect(() => {
+    onStatsChangeRef.current?.(stats);
+  }, [stats]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': 'Trình soạn thảo tài liệu',
+          class: editorProseClass,
+        },
+      },
+    });
+  }, [editor, editorProseClass]);
+
   const isInTable = Boolean(editor && !isSourceView && editor.isActive('table'));
 
   return (
     <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-      {/* Top Formatting Toolbar trực quan kiểu Apple HIG — 1 hàng cuộn ngang trên màn hình hẹp */}
-      <div className="relative z-20 shrink-0 border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/95 dark:bg-[#131722] backdrop-blur-md">
-        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar px-3 py-1.5">
+      {/* Top Formatting Toolbar trực quan kiểu Apple HIG — thu gọn khi chỉ đọc / plain text */}
+      {effectiveShowFormattingBar && (
+        <div className="relative z-20 shrink-0 border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/95 dark:bg-[#131722] backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar px-3 py-1">
           <div className="flex shrink-0 items-center gap-0.5">
           {!readOnly && editor && !isSourceView && (
             <>
@@ -858,7 +905,8 @@ export function MarkdownWysiwygCanvas({
             </button>
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Thanh ngữ cảnh chỉnh sửa Bảng (hiện khi con trỏ nằm trong bảng) */}
       {isInTable && !readOnly && editor && (
@@ -1011,24 +1059,6 @@ export function MarkdownWysiwygCanvas({
             <EditorContent editor={editor} className="min-h-full" />
           </div>
         )}
-      </div>
-
-      {/* Footer thống kê nhẹ */}
-      <div className="flex items-center justify-between border-t border-black/[0.05] dark:border-white/[0.06] bg-neutral-50/70 dark:bg-[#11141C] px-4 py-1 text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-        <span>
-          {mode === 'markdown_wysiwyg'
-            ? isSourceView
-              ? 'Đang xem mã nguồn Markdown'
-              : 'Soạn thảo trực quan WYSIWYG (tự động xuất chuẩn Markdown)'
-            : mode === 'html_wysiwyg'
-              ? isSourceView
-                ? 'Đang xem mã nguồn HTML'
-                : 'Soạn thảo trực quan HTML (đã bảo vệ XSS)'
-              : 'Chế độ văn bản thuần'}
-        </span>
-        <span>
-          {stats.words.toLocaleString()} từ · {stats.chars.toLocaleString()} ký tự
-        </span>
       </div>
     </div>
   );

@@ -84,6 +84,7 @@ export interface FloatingActionMenuProps {
   onClose: () => void;
   ariaLabel?: string;
   widthClass?: string;
+  opaque?: boolean;
   children: React.ReactNode;
 }
 
@@ -97,6 +98,7 @@ export function FloatingActionMenu({
   onClose,
   ariaLabel = "Menu tùy chọn",
   widthClass = "w-40",
+  opaque = false,
   children,
 }: FloatingActionMenuProps) {
   const isClient = useIsClient();
@@ -190,7 +192,11 @@ export function FloatingActionMenu({
         left: `${position.left}px`,
       }}
       onClick={(event) => event.stopPropagation()}
-      className={`apple-liquid-glass bg-white/95 dark:bg-[#161922]/95 z-[70] ${widthClass} ${
+      className={`${
+        opaque
+          ? "bg-white dark:bg-[#1B1F2A] border border-black/[0.08] dark:border-white/[0.12]"
+          : "apple-liquid-glass bg-white/95 dark:bg-[#161922]/95"
+      } z-[70] ${widthClass} ${
         position.originClass ?? "origin-top-right"
       } rounded-xl p-1 shadow-xl shadow-[#0B1C30]/10 dark:shadow-black/50 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none select-none`}
     >
