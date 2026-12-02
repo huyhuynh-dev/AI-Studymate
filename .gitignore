@@ -55,3 +55,10 @@ Thumbs.db
 
 .agents/
 .cline/
+
+# AI workflow files
+/.ai/
+/.github/copilot-instructions.md
+/.github/prompts/
+/AGENTS.md
+/README-SETUP.md
