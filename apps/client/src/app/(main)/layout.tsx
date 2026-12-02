@@ -4,7 +4,13 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Menu } from "lucide-react";
-import { LeftSidebar, RightSidebar, FocusModeProvider, useFocusMode } from "@/components/layout";
+import {
+    LeftSidebar,
+    RightSidebar,
+    FloatingAiAgentButton,
+    FocusModeProvider,
+    useFocusMode,
+} from "@/components/layout";
 import { AskAiProvider } from "@/contexts/AskAiContext";
 import { CitationNavigationProvider, useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useThemePreference } from "@/contexts/ThemePreferenceProvider";
@@ -22,7 +28,6 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { isValidUuid } from "@/lib/workspace-state-rules";
 import { workspaceStateCoordinator } from "@/lib/workspace-state.singleton";
 import { usePathname, useRouter } from "next/navigation";
-import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 
 function MainLayoutContent({ children }: { children: React.ReactNode }) {
     const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
@@ -344,9 +349,9 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                               : "px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8 lg:px-10 lg:py-10 overflow-y-auto"
                     }`}
                 >
-                    {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && !isFocusMode && (
-                        <button
-                            type="button"
+                    {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && (
+                        <FloatingAiAgentButton
+                            isFocusMode={isFocusMode}
                             onClick={() => {
                                 setIsRightSidebarCollapsed(false);
                                 workspaceStateCoordinator.reportLayout({
@@ -354,16 +359,7 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                                     rightSidebarCollapsed: false,
                                 });
                             }}
-                            aria-label="Mở Trợ lý StudyMate AI"
-                            title="Mở Trợ lý StudyMate AI"
-                            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60] flex h-12 items-center gap-2 rounded-full border border-indigo-200/80 dark:border-indigo-500/40 bg-white/95 dark:bg-[#12151C]/95 px-3.5 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] shadow-[0_12px_32px_-12px_rgba(79,70,229,0.45)] backdrop-blur-xl transition-[transform,background-color,border-color] duration-200 hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:bg-indigo-50/90 dark:hover:bg-indigo-950/50 active:translate-y-0 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] motion-reduce:transition-none"
-                        >
-                            <StudyMateAiIcon
-                                variant="simple"
-                                className="h-4 w-4"
-                            />
-                            <span className="hidden sm:inline">Mở AI</span>
-                        </button>
+                        />
                     )}
                     {/* Inner content wrapper with maximum focus and fluid readability */}
                     <div

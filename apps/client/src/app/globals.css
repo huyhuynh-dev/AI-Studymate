@@ -1138,3 +1138,130 @@ html {
     animation-delay: 0s !important;
   }
 }
+
+/* ============================================================================
+ * Floating AI Agent Trigger — Apple Liquid Glass Capsule & Concentric Medallion
+ * ============================================================================ */
+.apple-floating-ai-trigger {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(245, 247, 255, 0.82) 100%
+  );
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid rgba(11, 28, 48, 0.09);
+  color: #0b1c30;
+  box-shadow:
+    0 1px 2px rgba(11, 28, 48, 0.06),
+    0 10px 26px -6px rgba(11, 28, 48, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition:
+    transform 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.apple-floating-ai-trigger:hover {
+  border-color: rgba(79, 70, 229, 0.24);
+  box-shadow:
+    0 2px 6px rgba(11, 28, 48, 0.08),
+    0 14px 32px -6px rgba(79, 70, 229, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+:root.dark .apple-floating-ai-trigger {
+  background: linear-gradient(
+    180deg,
+    rgba(34, 39, 56, 0.86) 0%,
+    rgba(21, 25, 37, 0.82) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f3f5fc;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 14px 32px -6px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+:root.dark .apple-floating-ai-trigger:hover {
+  border-color: rgba(129, 140, 248, 0.38);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    0 16px 36px -6px rgba(79, 70, 229, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-floating-ai-trigger {
+    background: linear-gradient(
+      180deg,
+      rgba(34, 39, 56, 0.86) 0%,
+      rgba(21, 25, 37, 0.82) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f3f5fc;
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.4),
+      0 14px 32px -6px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  :root:not(.light) .apple-floating-ai-trigger:hover {
+    border-color: rgba(129, 140, 248, 0.38);
+    box-shadow:
+      0 4px 10px rgba(0, 0, 0, 0.45),
+      0 16px 36px -6px rgba(79, 70, 229, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-floating-ai-trigger {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :root.dark .apple-floating-ai-trigger {
+    background: #161a24;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-floating-ai-trigger {
+    background: #161a24;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .apple-floating-ai-trigger {
+    background: #ffffff;
+    border: 1.5px solid #0b1c30;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :root.dark .apple-floating-ai-trigger {
+    background: #12151c;
+    border: 1.5px solid #eff0f6;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-floating-ai-trigger {
+    background: #12151c;
+    border: 1.5px solid #eff0f6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-floating-ai-trigger {
+    transform: none !important;
+    transition:
+      opacity 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+}

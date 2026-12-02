@@ -575,7 +575,7 @@ function DocumentWordWorkspace({
       collaborationSession.collaborationUrl,
   );
 
-  const { registerEditor, triggerQuickPrompt, setChangeMode } = useWordAgent();
+  const { registerEditor, setChangeMode } = useWordAgent();
 
   const [documentMode, setDocumentMode] = useState<DocumentMode>(() =>
     compactReaderMode ? "viewing" : "editing",
@@ -1685,21 +1685,6 @@ function DocumentWordWorkspace({
               >
                 <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden lg:inline">Mục lục</span>
-              </button>
-            )}
-
-            {!compactReaderMode && (
-              <button
-                type="button"
-                onClick={() =>
-                  triggerQuickPrompt({ action: "custom", autoSend: false })
-                }
-                aria-label="Mở AI Agent chỉnh sửa tài liệu Word"
-                title="Mở trợ lý AI Agent để thêm, sửa hoặc đề xuất thay đổi trực tiếp trên tài liệu"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-500/20 transition-colors motion-reduce:transition-none cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden lg:inline">AI Agent</span>
               </button>
             )}
 

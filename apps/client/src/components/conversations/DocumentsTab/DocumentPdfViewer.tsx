@@ -173,7 +173,12 @@ function PdfToolbar({
   const { provides: exportApi } = useExport(documentId);
   const { provides: selectionCapability } = useSelectionCapability();
   const { provides: historyCapability } = useHistoryCapability();
-  const { isFocusMode, toggleFocusMode, setFocusMode } = useFocusMode();
+  const {
+    isFocusMode,
+    toggleFocusMode,
+    setFocusMode,
+    isRightSidebarCollapsed,
+  } = useFocusMode();
   const effectiveFullscreen = compactReaderMode ? isExternalFullscreen : isFocusMode;
   const handleToggleFullscreen = compactReaderMode
     ? onToggleExternalFullscreen
@@ -274,14 +279,14 @@ function PdfToolbar({
     });
   }, [applySmartPdfZoom, documentId, viewport, zoom]);
 
-  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình nếu người dùng chưa khóa Zoom thủ công
+  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình hoặc đóng/mở AI Agent nếu chưa khóa Zoom thủ công
   useEffect(() => {
     if (!initialZoomAppliedRef.current || userLockedZoomRef.current) return;
     const timer = window.setTimeout(() => {
       applySmartPdfZoom();
-    }, 180);
+    }, 320);
     return () => window.clearTimeout(timer);
-  }, [effectiveFullscreen, applySmartPdfZoom]);
+  }, [effectiveFullscreen, isRightSidebarCollapsed, applySmartPdfZoom]);
 
   const handleCopySelection = useCallback(() => {
     if (!selectionCapability || !hasSelection) return;
