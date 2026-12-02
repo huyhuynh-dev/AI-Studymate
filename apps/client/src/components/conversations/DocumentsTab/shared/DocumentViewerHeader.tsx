@@ -96,7 +96,7 @@ export default function DocumentViewerHeader({
           className="inline-flex h-10 sm:h-8.5 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-[#4F46E5] dark:hover:text-[#818CF8] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span>{backLabel}</span>
+          <span className="hidden min-[420px]:inline">{backLabel}</span>
         </button>
 
         <span

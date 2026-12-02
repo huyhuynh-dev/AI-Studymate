@@ -25,22 +25,13 @@ import {
   DirectionalViewTransition,
   navigateWithViewTransition,
 } from "@/components/ui/NavTransition";
-import {
-  ConfirmDialog,
-  FloatingActionMenu,
-  FloatingActionMenuItem,
-  computeFloatingMenuPosition,
-  type FloatingMenuPosition,
-} from "@/components/ui";
+import { ConfirmDialog, FloatingActionMenu, FloatingActionMenuItem, computeFloatingMenuPosition, type FloatingMenuPosition } from "@/components/ui";
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { DocumentViewerKind } from "@/contexts/workspace-context.types";
-import DocumentImageViewer from "./DocumentImageViewer";
-import DocumentPdfViewer from "./DocumentPdfViewer";
 import { DocumentsSkeleton } from "./DocumentsSkeleton";
 import { RenameDocumentModal } from "./RenameDocumentModal";
-import DocumentTextEditor from "./editor/DocumentTextEditor";
 import ImportGoogleDocModal from "./word/ImportGoogleDocModal";
 import {
   isDocxDocument,
@@ -54,26 +45,47 @@ import {
   resolveDocumentEditorProfile,
 } from "./editor/document-format-profiles";
 
+function ViewerLoadingFallback({ label }: { label: string }) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label={label}
+      className="flex h-full min-h-[480px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#12151C] text-[#5E5C6E] dark:text-[#9DA3AF]"
+    >
+      <Loader2
+        aria-hidden="true"
+        className="h-7 w-7 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400"
+      />
+      <p className="text-xs font-medium">{label}</p>
+    </div>
+  );
+}
+
+const DocumentImageViewer = dynamic(() => import("./DocumentImageViewer"), {
+  ssr: false,
+  loading: () => <ViewerLoadingFallback label="Đang tải trình xem hình ảnh…" />,
+});
+
+const DocumentPdfViewer = dynamic(() => import("./DocumentPdfViewer"), {
+  ssr: false,
+  loading: () => <ViewerLoadingFallback label="Đang nạp trình đọc PDF…" />,
+});
+
+const DocumentTextEditor = dynamic(() => import("./editor/DocumentTextEditor"), {
+  ssr: false,
+  loading: () => <ViewerLoadingFallback label="Đang nạp trình soạn thảo văn bản…" />,
+});
+
 const DocumentWordEditor = dynamic(() => import("./word/DocumentWordEditor"), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full min-h-[480px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-border-default bg-surface-card text-text-muted">
-      <Loader2 className="h-7 w-7 animate-spin motion-reduce:animate-none text-blue-600 dark:text-blue-400" />
-      <p className="text-xs font-medium">Đang nạp trình soạn thảo Word SuperDoc…</p>
-    </div>
-  ),
+  loading: () => <ViewerLoadingFallback label="Đang nạp trình soạn thảo Word SuperDoc…" />,
 });
 
 const DocumentLegacyDocPreview = dynamic(
   () => import("./word/DocumentLegacyDocPreview"),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full min-h-[480px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-border-default bg-surface-card text-text-muted">
-        <Loader2 className="h-7 w-7 animate-spin motion-reduce:animate-none text-blue-600 dark:text-blue-400" />
-        <p className="text-xs font-medium">Đang tải bản xem trước tài liệu…</p>
-      </div>
-    ),
+    loading: () => <ViewerLoadingFallback label="Đang tải bản xem trước tài liệu…" />,
   },
 );
 
@@ -137,6 +149,7 @@ function formatBytes(bytes: number, decimals = 1): string {
 function formatDate(dateString: string): string {
   try {
     const d = new Date(dateString);
+    if (Number.isNaN(d.getTime())) return "Vừa tải lên";
     return d.toLocaleString("vi-VN", {
       day: "2-digit",
       month: "2-digit",
@@ -145,7 +158,7 @@ function formatDate(dateString: string): string {
       minute: "2-digit",
     });
   } catch {
-    return dateString;
+    return "Vừa tải lên";
   }
 }
 
@@ -648,11 +661,8 @@ export default function DocumentsTab({
   const viewerNode = renderViewerContent();
   if (viewerNode) {
     return (
-      <DirectionalViewTransition>
-        <div
-          key={`doc-viewer-${viewingDocId}`}
-          className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
-        >
+      <DirectionalViewTransition key={`doc-viewer-${viewingDocId}`}>
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
           {viewerNode}
         </div>
       </DirectionalViewTransition>
@@ -669,10 +679,9 @@ export default function DocumentsTab({
   // 2. Trường hợp chưa có tài liệu nào và không có file đang upload: Empty State tối giản chuẩn Apple HIG
   if (!hasContent && !isLoading) {
     return (
-      <DirectionalViewTransition>
+      <DirectionalViewTransition key="doc-empty">
         <div
-          key="doc-empty"
-          className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6 ${className}`}
+          className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 ${className}`}
         >
           <div
             onDragOver={handleDragOver}
@@ -694,27 +703,28 @@ export default function DocumentsTab({
         />
 
         {errorMessage && (
-          <div className="mb-6 flex w-full max-w-md items-center justify-between rounded-2xl border border-rose-500/20 bg-rose-500/[0.08] px-4 py-3 text-xs text-rose-700 dark:text-rose-400">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-              <span>{errorMessage}</span>
+          <div role="alert" className="mb-6 flex w-full max-w-md items-center justify-between gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/[0.08] px-4 py-3 text-xs text-rose-700 dark:text-rose-400">
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
+              <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{errorMessage}</span>
             </div>
             <button
               onClick={onClearError}
               type="button"
-              className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+              aria-label="Đóng thông báo lỗi"
+              className="shrink-0 rounded-full p-1 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
             >
-              <X className="h-4 w-4" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
         )}
 
         {/* Biểu tượng Apple Tonal Squircle */}
         <div className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/70 dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-200 shadow-[0_2px_10px_-2px_rgba(0,0,0,0.04)]">
-          <FileText className="h-7 w-7 stroke-[1.75]" />
+          <FileText aria-hidden="true" className="h-7 w-7 stroke-[1.75]" />
         </div>
 
-        <h2 className="mt-5 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-neutral-900 dark:text-neutral-100">
+        <h2 className="mt-5 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-neutral-900 dark:text-neutral-100 text-balance">
           Chưa có tài liệu
         </h2>
 
@@ -764,18 +774,17 @@ export default function DocumentsTab({
     );
   }
 
-  // 3. Trường hợp đã có tài liệu hoặc đang tải lên: Danh sách tài liệu chuẩn Apple HIG
+  // 3. Trường hợp đã có tài liệu hoặc đang tải lên: Danh sách tài liệu chuẩn Apple HIG (cuộn tự nhiên cùng header)
   return (
-    <DirectionalViewTransition>
+    <DirectionalViewTransition key="doc-list">
       <div
-        key="doc-list"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onScroll={() => {
           if (menuState) setMenuState(null);
         }}
-        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6 ${className}`}
+        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 ${className}`}
       >
         <div className="flex flex-col gap-6">
           <input
@@ -789,26 +798,24 @@ export default function DocumentsTab({
 
           {/* Thông báo lỗi nếu có */}
           {errorMessage && (
-            <div className="flex items-center justify-between rounded-[18px] border border-rose-500/20 bg-rose-500/[0.08] p-4 text-sm text-rose-700 dark:text-rose-400 shadow-2xs">
-              <div className="flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
-                <span className="font-medium">{errorMessage}</span>
+            <div role="alert" className="flex items-center justify-between gap-2 rounded-[18px] border border-rose-500/20 bg-rose-500/[0.08] p-4 text-sm text-rose-700 dark:text-rose-400 shadow-2xs">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <AlertCircle aria-hidden="true" className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{errorMessage}</span>
               </div>
               <button
                 onClick={onClearError}
                 type="button"
                 aria-label="Đóng thông báo lỗi"
-                className="rounded-full p-1 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+                className="shrink-0 rounded-full p-1.5 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X aria-hidden="true" className="h-4 w-4" />
               </button>
             </div>
           )}
 
-          {/* Thanh Header của Tab — ConversationTabHeader sticky dùng chung */}
+          {/* Thanh Header của Tab — cuộn tự nhiên cùng nội dung, không ghim / không blur */}
           <ConversationTabHeader
-            sticky
-            className="-mt-4 pt-4 sm:-mt-6 sm:pt-6"
             title="Tài liệu đã tải lên"
             count={filteredDocuments.length}
             description={
@@ -822,7 +829,7 @@ export default function DocumentsTab({
               placeholder: "Tìm theo tên tài liệu…",
             }}
             filterSlot={
-              <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-default bg-bg-subtle/80 p-1 shadow-2xs">
+              <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] p-1">
                 {/* Nút: Tất cả tài liệu */}
                 <button
                   type="button"
@@ -831,7 +838,7 @@ export default function DocumentsTab({
                   title={`Tất cả tài liệu (${documents.length})`}
                   className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "all"
-                      ? "bg-surface-card text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                      ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
                   }`}
                 >
@@ -847,7 +854,7 @@ export default function DocumentsTab({
                   title={`Tài liệu văn bản (${pdfCount})`}
                   className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "pdf"
-                      ? "bg-surface-card text-rose-600 dark:text-rose-400 shadow-2xs"
+                      ? "bg-white dark:bg-[#232838] text-rose-600 dark:text-rose-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
                   }`}
                 >
@@ -865,7 +872,7 @@ export default function DocumentsTab({
                   title={`Hình ảnh (${imageCount})`}
                   className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "image"
-                      ? "bg-surface-card text-emerald-600 dark:text-emerald-400 shadow-2xs"
+                      ? "bg-white dark:bg-[#232838] text-emerald-600 dark:text-emerald-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
                   }`}
                 >
@@ -1096,10 +1103,10 @@ export default function DocumentsTab({
                           }),
                         });
                       }}
-                      className={`flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,transform,color] duration-150 motion-reduce:transition-none active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none ${
+                      className={`flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-[background-color,transform,color] duration-150 motion-reduce:transition-none active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none ${
                         menuState?.docId === doc.id
                           ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-                          : "border-border-default bg-bg-subtle/75 text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+                          : "border-black/[0.06] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] text-text-secondary hover:bg-black/[0.06] dark:hover:bg-white/[0.09] hover:text-text-primary"
                       }`}
                     >
                       <MoreVertical aria-hidden="true" className="h-4 w-4" />

@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Globe, Loader2, AlertCircle, Link2, CheckCircle2 } from "lucide-react";
 import { ModalFooter, ModalHeader, ModalShell } from "@/components/ui";
+import { useIsFinePointer } from "@/hooks/useIsFinePointer";
 import { extractDocumentApiError } from "@/services/documents.api";
 import { validateGoogleDocsUrlClient } from "./word-document.helpers";
 import type { DocumentItem } from "@/types";
@@ -28,15 +29,17 @@ export default function ImportGoogleDocModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isFinePointer = useIsFinePointer();
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorMessage(null);
+    if (!isFinePointer) return;
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 40);
     return () => window.clearTimeout(timer);
-  }, [isOpen]);
+  }, [isOpen, isFinePointer]);
 
   const trimmedUrl = url.trim();
   const clientValidation = trimmedUrl
@@ -83,7 +86,7 @@ export default function ImportGoogleDocModal({
       size="md"
       noPadding
       disableDismiss={isSubmitting}
-      initialFocusRef={inputRef}
+      initialFocusRef={isFinePointer ? inputRef : undefined}
     >
       <ModalHeader
         titleId={titleId}

@@ -86,9 +86,9 @@ export default function ConversationTabHeader({
 
       {/* Cụm Tìm kiếm + Bộ lọc + Nút hành động */}
       {(search || filterSlot || actions) && (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-2.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-2.5 lg:justify-end">
           {search && (
-            <div className="relative min-w-[160px] flex-1 sm:w-56 sm:flex-none">
+            <div className="relative min-w-[160px] flex-1 sm:w-52 sm:flex-none">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E5C6E] dark:text-[#9DA3AF]"
@@ -109,7 +109,7 @@ export default function ConversationTabHeader({
                   onClick={() => search.onChange("")}
                   aria-label="Xóa từ khóa tìm kiếm"
                   title="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-[#5E5C6E] dark:text-[#9DA3AF] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#0B1C30] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-full text-[#5E5C6E] dark:text-[#9DA3AF] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#0B1C30] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                 >
                   <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>

@@ -33,6 +33,7 @@ import {
   computeFloatingMenuPosition,
   type FloatingMenuPosition,
 } from "@/components/ui";
+import { useIsFinePointer } from "@/hooks/useIsFinePointer";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import { getNoteDisplayTitle } from "./noteHelpers";
 
@@ -154,10 +155,17 @@ export default function SummaryToolbar({
     }
     closeAllMenus();
     const rect = e.currentTarget.getBoundingClientRect();
+    const isNarrow = window.innerWidth < 768;
     setOptionsMenuPos(
       computeFloatingMenuPosition(rect, {
-        menuWidth: 196,
-        menuHeight: onOpenRefineModal ? 156 : 112,
+        menuWidth: 224,
+        menuHeight: isNarrow
+          ? onOpenRefineModal
+            ? 300
+            : 256
+          : onOpenRefineModal
+            ? 156
+            : 112,
       }),
     );
   };
@@ -193,21 +201,19 @@ export default function SummaryToolbar({
       ? "Đang chờ xử lý tài liệu…"
       : "Tổng hợp tự động từ tài liệu";
 
-  const isFinePointer =
-    typeof window !== "undefined" &&
-    window.matchMedia("(pointer: fine)").matches;
+  const isFinePointer = useIsFinePointer();
 
   return (
     <div className="apple-liquid-glass border-x-0 border-t-0 rounded-none relative z-20 flex min-h-13 items-center justify-between gap-2 border-b border-border-subtle px-3 py-2 sm:px-4 select-none">
       {/* Cụm Bên Trái: Nút Quay lại + Switcher Ghi chú + Tạo mới + Trạng thái lưu */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
         {onBackToList && (
           <button
             type="button"
             onClick={onBackToList}
             aria-label="Quay lại danh sách ghi chú"
             title="Quay lại danh sách ghi chú"
-            className="flex h-9 w-9 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0"
+            className="flex h-10 w-10 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0"
           >
             <ChevronLeft aria-hidden="true" className="h-4.5 w-4.5" />
           </button>
@@ -222,7 +228,7 @@ export default function SummaryToolbar({
           aria-expanded={Boolean(versionMenuPos)}
           aria-label="Chuyển đổi trang ghi chú"
           title="Nhấn để chuyển sang ghi chú khác"
-          className="flex h-9 sm:h-8.5 items-center gap-1.5 sm:gap-2 rounded-full border border-border-default bg-surface-card/85 px-3 sm:px-3.5 text-xs sm:text-sm font-semibold font-heading text-text-primary shadow-2xs hover:bg-bg-subtle hover:border-indigo-300 dark:hover:border-indigo-700 active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer max-w-[140px] sm:max-w-[240px] md:max-w-[300px]"
+          className="flex h-10 sm:h-8.5 min-w-0 flex-1 sm:flex-none items-center gap-1.5 sm:gap-2 rounded-full border border-border-default bg-surface-card/85 px-3 sm:px-3.5 text-xs sm:text-sm font-semibold font-heading text-text-primary shadow-2xs hover:bg-bg-subtle hover:border-indigo-300 dark:hover:border-indigo-700 active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer max-w-[180px] sm:max-w-[240px] md:max-w-[300px]"
         >
           <NotebookText aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
           <span className="truncate">
@@ -241,7 +247,7 @@ export default function SummaryToolbar({
           aria-expanded={Boolean(createMenuPos)}
           aria-label="Tạo ghi chú mới hoặc tóm tắt bằng AI"
           title="Tạo ghi chú mới hoặc tóm tắt bằng AI"
-          className="flex h-9 w-9 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-60 shrink-0"
+          className="flex h-10 w-10 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-60 shrink-0"
         >
           {isCreatingNote ? (
             <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
@@ -288,10 +294,10 @@ export default function SummaryToolbar({
         </div>
       </div>
 
-      {/* Cụm Bên Phải: Zoom + Tinh chỉnh AI + Focus Mode + TTS + Tải PDF + Menu 3 chấm */}
+      {/* Cụm Bên Phải: Zoom (md+) + Tinh chỉnh AI + Focus Mode (md+) + TTS + Tải PDF (md+) + Menu 3 chấm */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        {/* Zoom Segmented Control */}
-        <div className="flex items-center rounded-full border border-border-default bg-bg-subtle/80 p-0.5 shadow-2xs">
+        {/* Zoom Segmented Control (hiển thị từ tablet/desktop; trên mobile nằm trong Menu 3 chấm) */}
+        <div className="hidden md:flex items-center rounded-full border border-border-default bg-bg-subtle/80 p-0.5 shadow-2xs">
           <button
             type="button"
             onClick={onZoomOut}
@@ -333,7 +339,7 @@ export default function SummaryToolbar({
             disabled={!activeSummary || isRefining}
             aria-label="Tinh chỉnh ghi chú với AI"
             title="Yêu cầu AI viết lại hoặc tinh chỉnh trang ghi chú này"
-            className="inline-flex h-9 sm:h-8.5 items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 sm:px-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300 shadow-2xs hover:bg-indigo-500/18 active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-50"
+            className="hidden sm:inline-flex h-8.5 items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 sm:px-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300 shadow-2xs hover:bg-indigo-500/18 active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-50"
           >
             {isRefining ? (
               <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
@@ -355,7 +361,7 @@ export default function SummaryToolbar({
               ? "Thoát Chế độ mở rộng (Esc)"
               : "Mở rộng không gian viết ghi chú (Chế độ tập trung)"
           }
-          className={`flex h-9 w-9 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+          className={`hidden md:flex h-8.5 w-8.5 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
             isFocusMode
               ? "border-indigo-600 bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
               : "border-border-default bg-surface-card/85 text-text-secondary hover:border-indigo-300 hover:text-indigo-600 dark:hover:text-indigo-400"
@@ -375,7 +381,7 @@ export default function SummaryToolbar({
           aria-pressed={isTtsOpen}
           aria-label={isTtsOpen ? "Đóng trình đọc giọng nói" : "Đọc ghi chú bằng giọng nói"}
           title={isTtsOpen ? "Đang mở trình đọc giọng nói (Bấm để đóng)" : "Đọc ghi chú bằng giọng nói"}
-          className={`flex h-9 w-9 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+          className={`flex h-10 w-10 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
             isTtsOpen
               ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
               : "border-border-default bg-surface-card/85 text-text-secondary hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400"
@@ -391,7 +397,7 @@ export default function SummaryToolbar({
           disabled={isExportingPdf}
           aria-label="Tải về ghi chú PDF"
           title={isExportingPdf ? "Đang xuất file PDF…" : "Tải về ghi chú PDF"}
-          className="flex h-9 w-9 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-60"
+          className="hidden md:flex h-8.5 w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-60"
         >
           {isExportingPdf ? (
             <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
@@ -409,7 +415,7 @@ export default function SummaryToolbar({
           aria-expanded={Boolean(optionsMenuPos)}
           aria-label="Tùy chọn khác cho ghi chú"
           title="Tùy chọn khác"
-          className="flex h-9 w-9 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+          className="flex h-10 w-10 sm:h-8.5 sm:w-8.5 items-center justify-center rounded-full border border-border-default bg-surface-card/85 text-text-secondary shadow-2xs hover:bg-bg-subtle active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
         >
           <MoreVertical aria-hidden="true" className="h-4 w-4" />
         </button>
@@ -440,30 +446,36 @@ export default function SummaryToolbar({
           )}
         </div>
         <div className="max-h-64 overflow-y-auto overscroll-contain space-y-0.5">
-          {summaries.map((item) => (
-            <FloatingActionMenuItem
-              key={item.id}
-              onClick={() => {
-                setVersionMenuPos(null);
-                onSelectSummary(item.id);
-              }}
-              description={new Date(item.updatedAt).toLocaleDateString("vi-VN", {
-                hour: "2-digit",
-                minute: "2-digit",
-                day: "2-digit",
-                month: "2-digit",
-              })}
-              icon={
-                item.id === activeSummary?.id ? (
-                  <Check className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                ) : (
-                  <NotebookText className="h-3.5 w-3.5 text-text-muted" />
-                )
-              }
-            >
-              {getNoteDisplayTitle(item.title)}
-            </FloatingActionMenuItem>
-          ))}
+          {summaries.map((item) => {
+            const parsedDate = new Date(item.updatedAt);
+            const formattedDate = Number.isNaN(parsedDate.getTime())
+              ? "Vừa cập nhật"
+              : parsedDate.toLocaleDateString("vi-VN", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  day: "2-digit",
+                  month: "2-digit",
+                });
+            return (
+              <FloatingActionMenuItem
+                key={item.id}
+                onClick={() => {
+                  setVersionMenuPos(null);
+                  onSelectSummary(item.id);
+                }}
+                description={formattedDate}
+                icon={
+                  item.id === activeSummary?.id ? (
+                    <Check className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                  ) : (
+                    <NotebookText className="h-3.5 w-3.5 text-text-muted" />
+                  )
+                }
+              >
+                {getNoteDisplayTitle(item.title)}
+              </FloatingActionMenuItem>
+            );
+          })}
         </div>
       </FloatingActionMenu>
 
@@ -507,7 +519,7 @@ export default function SummaryToolbar({
         isOpen={Boolean(optionsMenuPos)}
         position={optionsMenuPos}
         onClose={() => setOptionsMenuPos(null)}
-        widthClass="w-52"
+        widthClass="w-56"
         ariaLabel="Tùy chọn ghi chú hiện tại"
       >
         <FloatingActionMenuItem
@@ -529,6 +541,70 @@ export default function SummaryToolbar({
             Tinh chỉnh với AI
           </FloatingActionMenuItem>
         )}
+
+        <div className="md:hidden">
+          <div role="separator" className="my-1 border-t border-border-subtle" />
+
+          <FloatingActionMenuItem
+            icon={<ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />}
+            disabled={zoomPercent >= 175}
+            onClick={() => {
+              setOptionsMenuPos(null);
+              onZoomIn();
+            }}
+          >
+            Phóng to chữ ({zoomPercent}%)
+          </FloatingActionMenuItem>
+
+          <FloatingActionMenuItem
+            icon={<ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />}
+            disabled={zoomPercent <= 75}
+            onClick={() => {
+              setOptionsMenuPos(null);
+              onZoomOut();
+            }}
+          >
+            Thu nhỏ chữ
+          </FloatingActionMenuItem>
+
+          {zoomPercent !== 100 && (
+            <FloatingActionMenuItem
+              onClick={() => {
+                setOptionsMenuPos(null);
+                onZoomReset();
+              }}
+            >
+              Đặt lại cỡ chữ 100%
+            </FloatingActionMenuItem>
+          )}
+
+          <FloatingActionMenuItem
+            icon={
+              isFocusMode ? (
+                <Minimize2 aria-hidden="true" className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
+              )
+            }
+            onClick={() => {
+              setOptionsMenuPos(null);
+              onToggleFocusMode();
+            }}
+          >
+            {isFocusMode ? "Thoát mở rộng" : "Mở rộng khung viết"}
+          </FloatingActionMenuItem>
+
+          <FloatingActionMenuItem
+            icon={<FileDown aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
+            disabled={isExportingPdf}
+            onClick={() => {
+              setOptionsMenuPos(null);
+              onExportPdf();
+            }}
+          >
+            {isExportingPdf ? "Đang xuất PDF…" : "Tải về PDF"}
+          </FloatingActionMenuItem>
+        </div>
 
         <div role="separator" className="my-1 border-t border-border-subtle" />
 

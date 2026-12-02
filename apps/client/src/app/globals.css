@@ -7,9 +7,13 @@
   --foreground: #0b1c30;
   --surface-canvas: #f8f9ff;
   --surface-card: #ffffff;
+  --bg-subtle: #f1f4fb;
+  --text-primary: #0b1c30;
+  --text-secondary: #464555;
   --on-surface-variant: #464555;
   --on-surface-muted: #5e5c6e;
   --border-subtle: #e5eeff;
+  --border-default: rgba(11, 28, 48, 0.09);
   --border-outline: #c7c4d8;
   --brand-primary: #4f46e5;
   --brand-primary-hover: #3525cd;
@@ -27,6 +31,12 @@
   --color-foreground: var(--foreground);
   --color-canvas: var(--surface-canvas);
   --color-card: var(--surface-card);
+  --color-surface-card: var(--surface-card);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-default: var(--border-default);
   --color-primary: var(--brand-primary);
   --color-primary-hover: var(--brand-primary-hover);
   --color-secondary: var(--brand-secondary);
@@ -42,9 +52,13 @@
   --foreground: #eff0f6;
   --surface-canvas: #090b10;
   --surface-card: #12151c;
+  --bg-subtle: rgba(255, 255, 255, 0.05);
+  --text-primary: #eff0f6;
+  --text-secondary: #9da3af;
   --on-surface-variant: #9da3af;
   --on-surface-muted: #9da3af;
   --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.11);
   --border-outline: rgba(255, 255, 255, 0.15);
   --brand-primary: #6366f1;
   --brand-primary-hover: #4f46e5;
@@ -60,9 +74,13 @@
     --foreground: #eff0f6;
     --surface-canvas: #090b10;
     --surface-card: #12151c;
+    --bg-subtle: rgba(255, 255, 255, 0.05);
+    --text-primary: #eff0f6;
+    --text-secondary: #9da3af;
     --on-surface-variant: #9da3af;
     --on-surface-muted: #9da3af;
     --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-default: rgba(255, 255, 255, 0.11);
     --border-outline: rgba(255, 255, 255, 0.15);
     --brand-primary: #6366f1;
     --brand-primary-hover: #4f46e5;
@@ -639,47 +657,6 @@ html {
   }
 }
 
-
-/* ───────── React View Transitions ───────── */
-@keyframes vt-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes vt-fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root) {
-  display: none;
-}
-
-::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-old(.vt-fade-out) {
-  animation: 120ms ease-out both vt-fade-out;
-}
-
-::view-transition-new(.vt-fade-in) {
-  animation: 180ms ease-out both vt-fade-in;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-}
-
 /* ───────── Document WYSIWYG Editor (Tiptap Markdown / HTML / Plain Text) ───────── */
 .studymate-doc-editor {
   color: var(--foreground);
@@ -1074,7 +1051,7 @@ html {
 /* Rendering performance cho danh sách thẻ dài (100–1,000+ mục) */
 .cv-auto {
   content-visibility: auto;
-  contain-intrinsic-size: 0 180px;
+  contain-intrinsic-size: auto 200px;
 }
 
 /* ============================================================================

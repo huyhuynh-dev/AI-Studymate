@@ -338,15 +338,15 @@ export default function SummaryTab({
             {/* Error notification banner if any */}
             {errorMessage && (
               <div role="alert" className="flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 px-4 py-2 text-xs text-rose-700 dark:text-rose-300 border-b border-rose-200 dark:border-rose-900/50">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <span>{errorMessage}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{errorMessage}</span>
                 </div>
                 <button
                   type="button"
                   aria-label="Đóng thông báo lỗi"
                   onClick={clearError}
-                  className="rounded-full p-1 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+                  className="shrink-0 rounded-full p-1 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
                 >
                   <X aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -444,15 +444,15 @@ export default function SummaryTab({
         >
           {errorMessage && (
             <div role="alert" className="mx-4 mt-4 sm:mx-6 flex items-center justify-between gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50">
-              <div className="flex items-center gap-2">
-                <AlertCircle aria-hidden="true" className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-                <span>{errorMessage}</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{errorMessage}</span>
               </div>
               <button
                 type="button"
                 aria-label="Đóng thông báo lỗi"
                 onClick={clearError}
-                className="rounded-full p-1 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+                className="shrink-0 rounded-full p-1 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -494,20 +494,20 @@ export default function SummaryTab({
   // 4. Trạng thái CHƯA CÓ GHI CHÚ NÀO (cho phép tạo ghi chú tự do ngay lập tức hoặc tóm tắt AI)
   return (
     <div
-      className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-16 text-center select-none ${className}`}
+      className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-y-auto overscroll-y-contain px-6 pt-12 pb-[max(2rem,env(safe-area-inset-bottom))] sm:py-16 text-center select-none ${className}`}
     >
       {/* Error banner */}
       {errorMessage && (
         <div role="alert" className="mb-6 flex w-full max-w-md items-center justify-between gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/[0.08] px-4 py-3 text-xs text-rose-700 dark:text-rose-400">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
             <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{errorMessage}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{errorMessage}</span>
           </div>
           <button
             type="button"
             aria-label="Đóng thông báo lỗi"
             onClick={clearError}
-            className="rounded-full p-1 text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+            className="shrink-0 rounded-full p-1 text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>

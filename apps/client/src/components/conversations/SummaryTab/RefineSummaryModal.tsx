@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { ModalFooter, ModalHeader, ModalShell } from "@/components/ui";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
+import { useIsFinePointer } from "@/hooks/useIsFinePointer";
 
 export interface RefineSummaryModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export function RefineSummaryModal({
   const titleId = useId();
   const textareaId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isFinePointer = useIsFinePointer();
 
   const [instruction, setInstruction] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -37,11 +39,12 @@ export function RefineSummaryModal({
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
+    if (!isFinePointer) return;
     const rafId = requestAnimationFrame(() => {
       textareaRef.current?.focus();
     });
     return () => cancelAnimationFrame(rafId);
-  }, [isOpen]);
+  }, [isOpen, isFinePointer]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -65,6 +65,14 @@ export default function DocumentImageViewer({
   }, [imageDocs, initialDocumentId]);
 
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [prevInitialDocId, setPrevInitialDocId] = useState(initialDocumentId);
+  if (initialDocumentId !== prevInitialDocId) {
+    setPrevInitialDocId(initialDocumentId);
+    const nextIdx = imageDocs.findIndex((doc) => doc.id === initialDocumentId);
+    if (nextIdx >= 0 && nextIdx !== currentIndex) {
+      setCurrentIndex(nextIdx);
+    }
+  }
   const [zoomLevel, setZoomLevel] = useState(1);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [urlMap, setUrlMap] = useState<Record<string, string>>({});
@@ -73,16 +81,6 @@ export default function DocumentImageViewer({
 
   const zoomRef = useRef<ZoomRef>(null);
   const fetchingIdsRef = useRef<Set<string>>(new Set());
-
-  // Đồng bộ index khi initialDocumentId hoặc danh sách ảnh thay đổi
-  useEffect(() => {
-    if (initialDocumentId && imageDocs.length > 0) {
-      const idx = imageDocs.findIndex((doc) => doc.id === initialDocumentId);
-      if (idx >= 0 && idx !== currentIndex) {
-        setCurrentIndex(idx);
-      }
-    }
-  }, [initialDocumentId, imageDocs]);
 
   const currentDoc = imageDocs[currentIndex] || imageDocs[0];
 

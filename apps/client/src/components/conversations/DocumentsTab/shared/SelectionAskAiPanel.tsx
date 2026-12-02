@@ -106,7 +106,7 @@ export const SelectionAskAiPanel = React.memo(function SelectionAskAiPanel({
           disabled={!promptInput.trim() || isExtractingText}
           title="Gửi sang Trợ lý AI (Enter)"
           aria-label="Gửi yêu cầu cho Studymate"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#4F46E5] text-white shadow-xs transition-all hover:bg-[#4338CA] active:scale-95 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#4F46E5] text-white shadow-xs transition-[background-color,transform,opacity] duration-150 motion-reduce:transition-none hover:bg-[#4338CA] active:scale-95 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           <ArrowUp className="h-4 w-4" />
         </button>

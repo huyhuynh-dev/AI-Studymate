@@ -16,6 +16,7 @@ import {
   Layers,
 } from "lucide-react";
 import type { DocumentItem, SummaryItem, SummaryMode } from "@/types";
+import { useIsFinePointer } from "@/hooks/useIsFinePointer";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import {
   ConfirmDialog,
@@ -29,6 +30,22 @@ import {
 } from "@/components/ui";
 import ConversationTabHeader from "@/components/conversations/ConversationTabHeader";
 import { extractNotePreviewText, getNoteDisplayTitle } from "./noteHelpers";
+
+const CARD_SQUIRCLE_STYLE: React.CSSProperties = {
+  cornerShape: "squircle",
+} as React.CSSProperties;
+
+function formatSummaryDate(value?: string): string {
+  if (!value) return "Vừa cập nhật";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "Vừa cập nhật";
+  return parsed.toLocaleDateString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+  });
+}
 
 interface SummaryListViewProps {
   summaries: SummaryItem[];
@@ -187,30 +204,23 @@ export default function SummaryListView({
       ? "Đang chờ tài liệu hoàn tất trích xuất văn bản"
       : "Tạo bản tóm tắt tự động từ tài liệu bằng AI";
 
-  const isFinePointer = useMemo(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(pointer: fine)").matches,
-    [],
-  );
+  const isFinePointer = useIsFinePointer();
 
   return (
     <div
       onScroll={() => {
         if (activeMenu) setActiveMenu(null);
       }}
-      className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6"
+      className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
     >
       <div className="flex flex-col gap-6">
         <ConversationTabHeader
-          sticky
-          className="-mt-4 pt-4 sm:-mt-6 sm:pt-6"
           title="Ghi chú & Tóm tắt"
           count={filteredSummaries.length}
           description={
             sourceFilter !== "all"
               ? `Hiển thị ${filteredSummaries.length} của ${summaries.length} mục`
-              : "Tạo trang ghi chú tự do hoặc tổng hợp kiến thức từ tài liệu với AI"
+              : "Tạo trang ghi chú tự do hoặc tổng hợp kiến thức với AI"
           }
           search={{
             value: searchQuery,
@@ -219,14 +229,14 @@ export default function SummaryListView({
             ariaLabel: "Tìm kiếm ghi chú",
           }}
           filterSlot={
-            <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-default bg-bg-subtle/80 p-1 shadow-2xs">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] p-1">
               <button
                 type="button"
                 onClick={() => setSourceFilter("all")}
                 aria-pressed={sourceFilter === "all"}
                 className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   sourceFilter === "all"
-                    ? "bg-surface-card text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                    ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                     : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -240,7 +250,7 @@ export default function SummaryListView({
                 aria-pressed={sourceFilter === "manual"}
                 className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   sourceFilter === "manual"
-                    ? "bg-surface-card text-emerald-700 dark:text-emerald-400 shadow-2xs"
+                    ? "bg-white dark:bg-[#232838] text-emerald-700 dark:text-emerald-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                     : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -256,7 +266,7 @@ export default function SummaryListView({
                 aria-pressed={sourceFilter === "ai"}
                 className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   sourceFilter === "ai"
-                    ? "bg-surface-card text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                    ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                     : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -274,7 +284,7 @@ export default function SummaryListView({
                 onClick={onCreateAi}
                 disabled={!hasReadyDocuments}
                 title={aiButtonTooltip}
-                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-border-default bg-surface-card hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 hover:border-indigo-300 dark:hover:border-indigo-700 px-3.5 text-xs sm:text-sm font-semibold text-text-primary shadow-2xs active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-indigo-500/20 bg-indigo-500/[0.08] hover:bg-indigo-500/[0.14] px-3.5 text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300 shadow-2xs active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
               >
                 <StudyMateAiIcon
                   variant="simple"
@@ -288,7 +298,7 @@ export default function SummaryListView({
                 type="button"
                 onClick={onCreateManual}
                 disabled={isCreatingNote}
-                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer shrink-0 disabled:opacity-60 disabled:pointer-events-none"
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer shrink-0 disabled:opacity-60 disabled:pointer-events-none"
               >
                 {isCreatingNote ? (
                   <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
@@ -304,8 +314,8 @@ export default function SummaryListView({
 
         {/* Grid Danh sách các trang ghi chú */}
         {filteredSummaries.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center rounded-[22px] border border-dashed border-border-default bg-bg-subtle/30 p-8 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-bg-subtle text-text-muted mb-3">
+          <div className="flex h-64 flex-col items-center justify-center rounded-[22px] border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-black/[0.02] dark:bg-white/[0.02] p-8 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-white dark:bg-[#1A1E29] shadow-2xs border border-black/[0.05] dark:border-white/[0.08] text-text-muted mb-3">
               <Search aria-hidden="true" className="h-6 w-6" />
             </div>
             <h3 className="text-sm font-semibold text-text-primary">
@@ -327,7 +337,7 @@ export default function SummaryListView({
                   setSearchQuery("");
                   setSourceFilter("all");
                 }}
-                className="mt-3 rounded-full px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                className="mt-3 rounded-full px-3 py-1.5 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
                 Xem tất cả ({summaries.length})
               </button>
@@ -343,10 +353,14 @@ export default function SummaryListView({
               const modeLabel = item.sourceMeta?.mode
                 ? MODE_LABELS[item.sourceMeta.mode]
                 : null;
+              const docNames = item.sourceMeta?.documentNames?.filter(Boolean) ?? [];
+              const docTooltip = docNames.length > 0 ? docNames.join(", ") : undefined;
               const docLabel =
                 item.document?.fileName ||
                 (item.documentId ? documentNameById.get(item.documentId) : undefined) ||
-                item.sourceMeta?.documentNames?.[0] ||
+                (docNames.length > 1
+                  ? `${docNames[0]} (+${docNames.length - 1})`
+                  : docNames[0]) ||
                 (item.sourceMeta?.scope === "conversation"
                   ? "Toàn bộ tài liệu"
                   : undefined);
@@ -354,25 +368,26 @@ export default function SummaryListView({
               return (
                 <article
                   key={item.id}
-                  className="cv-auto group relative flex flex-col justify-between rounded-[20px] border border-border-default bg-surface-card p-5 shadow-2xs hover:border-indigo-400/60 hover:shadow-md transition-[border-color,box-shadow,background-color] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+                  style={CARD_SQUIRCLE_STYLE}
+                  className="cv-auto group relative flex min-w-0 flex-col justify-between rounded-[22px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_4px_16px_-4px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-indigo-500/25 dark:[@media(hover:hover)]:hover:border-indigo-400/35 [@media(hover:hover)]:hover:shadow-[0_12px_28px_-8px_rgba(79,70,229,0.12),0_2px_6px_-1px_rgba(15,23,42,0.04)] dark:[@media(hover:hover)]:hover:bg-[#1B1F2A] active:scale-[0.99] transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[var(--ease-apple)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   {/* Stretched accessible card trigger */}
                   <button
                     type="button"
                     onClick={() => onSelectSummary(item.id)}
                     aria-label={`Mở ${isAi ? "tóm tắt AI" : "ghi chú"} ${displayTitle}`}
-                    className="absolute inset-0 rounded-[20px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                    className="absolute inset-0 rounded-[22px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                   />
 
-                  <div className="pointer-events-none">
-                    {/* Top row: Icon + Phân loại + Menu 3 chấm */}
+                  <div className="pointer-events-none min-w-0">
+                    {/* Top row: Concentric Icon Squircle + Source Pill + Menu 3 chấm */}
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2 min-w-0">
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] border transition-colors ${
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] transition-colors duration-150 motion-reduce:transition-none ${
                             isAi
-                              ? "border-indigo-500/20 bg-indigo-50 dark:bg-indigo-950/50 text-[#4F46E5] dark:text-[#818CF8] group-hover:bg-[#4F46E5] group-hover:text-white"
-                              : "border-emerald-500/20 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 group-hover:bg-emerald-600 group-hover:text-white"
+                              ? "bg-indigo-500/10 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-[#A5B4FC] group-hover:bg-[#4F46E5] group-hover:text-white"
+                              : "bg-emerald-500/10 text-[#006C49] dark:bg-emerald-500/15 dark:text-[#34D399] group-hover:bg-emerald-600 group-hover:text-white"
                           }`}
                         >
                           {isAi ? (
@@ -383,10 +398,10 @@ export default function SummaryListView({
                         </div>
 
                         <span
-                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-tight ${
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-tight ${
                             isAi
-                              ? "border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
-                              : "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              ? "bg-indigo-500/[0.08] text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                              : "bg-emerald-500/[0.08] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
                           }`}
                         >
                           {isAi ? "Tóm tắt AI" : "Ghi chú"}
@@ -401,58 +416,55 @@ export default function SummaryListView({
                         aria-haspopup="menu"
                         aria-expanded={isMenuOpen}
                         title="Tùy chọn"
-                        className="pointer-events-auto relative z-10 flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-bg-subtle hover:text-text-primary active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                        className="pointer-events-auto relative z-10 -mr-1 -mt-0.5 flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-text-primary active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                       >
                         <MoreVertical aria-hidden="true" className="h-4 w-4" />
                       </button>
                     </div>
 
-                    {/* Title */}
+                    {/* Title — line-height rộng tránh cắt dấu tiếng Việt */}
                     <h3
                       title={displayTitle}
-                      className="text-sm sm:text-[15px] font-bold leading-snug text-text-primary group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 [overflow-wrap:anywhere]"
+                      className="font-heading text-[15px] font-bold leading-[1.4] tracking-[-0.01em] text-text-primary group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 [overflow-wrap:anywhere]"
                     >
                       {displayTitle}
                     </h3>
 
-                    {/* AI source metadata & document badge */}
-                    {isAi && (modeLabel || docLabel) && (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
-                        {modeLabel && (
-                          <span className="inline-flex items-center rounded-md bg-bg-subtle px-1.5 py-0.5 font-medium text-text-secondary">
-                            {modeLabel}
-                          </span>
-                        )}
-                        {docLabel && (
-                          <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-bg-subtle/70 px-1.5 py-0.5 text-text-muted">
-                            <FileText aria-hidden="true" className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{docLabel}</span>
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {/* Concentric Apple Tonal Well: Metadata AI + Preview Snippet */}
+                    <div className="mt-3 rounded-[14px] bg-[#F8F9FF]/90 dark:bg-white/[0.035] px-3.5 py-2.5">
+                      {isAi && (modeLabel || docLabel) && (
+                        <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
+                          {modeLabel && (
+                            <span className="inline-flex shrink-0 items-center rounded-md bg-white/90 dark:bg-white/[0.06] px-1.5 py-0.5 font-medium text-text-secondary shadow-2xs">
+                              {modeLabel}
+                            </span>
+                          )}
+                          {docLabel && (
+                            <span
+                              title={docTooltip ?? docLabel}
+                              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-black/[0.035] dark:bg-white/[0.05] px-1.5 py-0.5 text-text-muted"
+                            >
+                              <FileText aria-hidden="true" className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{docLabel}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
 
-                    {/* Preview snippet */}
-                    <p className="mt-2 text-xs leading-relaxed text-text-muted line-clamp-3 [overflow-wrap:anywhere]">
-                      {preview}
-                    </p>
+                      <p className="text-xs leading-relaxed text-text-muted line-clamp-3 [overflow-wrap:anywhere]">
+                        {preview}
+                      </p>
+                    </div>
                   </div>
 
                   {/* Card Footer: Cập nhật gần nhất + Nút mở */}
-                  <div className="pointer-events-none mt-4 flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-text-muted">
-                    <div className="flex items-center gap-1.5 tabular-nums">
-                      <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                      <span>
-                        {new Date(item.updatedAt).toLocaleDateString("vi-VN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          day: "2-digit",
-                          month: "2-digit",
-                        })}
-                      </span>
+                  <div className="pointer-events-none mt-3.5 flex items-center justify-between gap-2 border-t border-black/[0.05] dark:border-white/[0.06] pt-3 text-[11px] text-text-muted">
+                    <div className="flex min-w-0 items-center gap-1.5 tabular-nums">
+                      <Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{formatSummaryDate(item.updatedAt)}</span>
                     </div>
 
-                    <div className="flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 opacity-90 group-hover:opacity-100 group-hover:translate-x-0.5 transition-[opacity,transform] duration-150 motion-reduce:transition-none">
+                    <div className="flex shrink-0 items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 opacity-90 group-hover:opacity-100 group-hover:translate-x-0.5 transition-[opacity,transform] duration-150 motion-reduce:transition-none">
                       <span>{isAi ? "Mở bản tóm tắt" : "Mở ghi chú"}</span>
                       <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                     </div>

@@ -118,7 +118,7 @@ export default function SummaryConfigModal({
 
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         {/* Form Body (Scrollable) */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-6">
           {/* 1. Chọn Nguồn tài liệu (Scope) */}
           <div className="space-y-2.5">
             <span className="block text-xs font-bold font-heading tracking-wider text-text-muted uppercase">
@@ -489,7 +489,7 @@ export default function SummaryConfigModal({
           </div>
         </div>
 
-        <ModalFooter className="mt-0 px-6 pb-5 pt-4 bg-bg-subtle/30">
+        <ModalFooter className="mt-0 px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 bg-bg-subtle/30">
           <button
             type="button"
             onClick={onClose}
