@@ -95,6 +95,7 @@ export function WorkspaceRestoreProvider({
   const { user: currentUser } = useCurrentUser();
 
   const [status, setStatus] = useState<BootstrapStatus>("bootstrapping");
+  const [hasMounted, setHasMounted] = useState(false);
   const [isRedirectingFromHome, setIsRedirectingFromHome] = useState(false);
   const [hasExplicitHomeQuery, setHasExplicitHomeQuery] = useState(false);
   const [restoredLayout, setRestoredLayout] =
@@ -102,6 +103,10 @@ export function WorkspaceRestoreProvider({
   const intentRef = useRef<MutableConversationIntent | null>(null);
   const bootstrapStartedRef = useRef(false);
   const latestPathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   useEffect(() => {
     latestPathnameRef.current = pathname;
@@ -240,11 +245,12 @@ export function WorkspaceRestoreProvider({
   const isHoldingConversationTab = useCallback(
     (conversationId: string): boolean => {
       if (status !== "bootstrapping") return false;
+      if (!hasMounted) return true;
       if (hasExplicitConversationQuery()) return false;
       const intent = intentRef.current;
       return !intent || intent.conversationId === conversationId;
     },
-    [status],
+    [status, hasMounted],
   );
 
   const peekConversationIntent = useCallback(

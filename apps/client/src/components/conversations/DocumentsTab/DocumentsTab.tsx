@@ -647,9 +647,9 @@ export default function DocumentsTab({
           <button
             type="button"
             onClick={handleTriggerUpload}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-[13px] font-semibold text-white shadow-xs shadow-indigo-500/20 transition-all duration-200 active:scale-[0.97] cursor-pointer"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-[13px] font-semibold text-white shadow-xs shadow-indigo-500/20 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer"
           >
-            <Plus className="h-4 w-4 stroke-[2.25]" />
+            <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.25]" />
             <span>Tải lên tài liệu</span>
           </button>
 
@@ -657,9 +657,9 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={() => setShowImportGoogleModal(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-4 text-[13px] font-semibold text-blue-700 dark:text-blue-300 transition-all duration-200 active:scale-[0.97] cursor-pointer"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-4 text-[13px] font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
             >
-              <Globe className="h-4 w-4" />
+              <Globe aria-hidden="true" className="h-4 w-4" />
               <span>Google Docs</span>
             </button>
           )}
@@ -735,14 +735,15 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={() => setFilterType("all")}
+              aria-pressed={filterType === "all"}
               title={`Tất cả tài liệu (${documents.length})`}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 filterType === "all"
                   ? "bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 shadow-2xs"
                   : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
-              <Layers className="h-3.5 w-3.5" />
+              <Layers aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Tất cả</span>
             </button>
 
@@ -750,30 +751,32 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={() => setFilterType("pdf")}
+              aria-pressed={filterType === "pdf"}
               title={`Tài liệu văn bản (${pdfCount})`}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 filterType === "pdf"
                   ? "bg-white dark:bg-neutral-800 text-rose-600 dark:text-rose-400 shadow-2xs"
                   : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
-              <FileText className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Văn bản ({pdfCount})</span>
+              <FileText aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Văn bản (<span className="tabular-nums">{pdfCount}</span>)</span>
             </button>
 
             {/* Nút: Chỉ Hình ảnh */}
             <button
               type="button"
               onClick={() => setFilterType("image")}
+              aria-pressed={filterType === "image"}
               title={`Hình ảnh (${imageCount})`}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 filterType === "image"
                   ? "bg-white dark:bg-neutral-800 text-emerald-600 dark:text-emerald-400 shadow-2xs"
                   : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
               }`}
             >
-              <ImageIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Ảnh ({imageCount})</span>
+              <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Ảnh (<span className="tabular-nums">{imageCount}</span>)</span>
             </button>
           </div>
         }
@@ -783,9 +786,9 @@ export default function DocumentsTab({
               <button
                 type="button"
                 onClick={() => setShowImportGoogleModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500/30"
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-3.5 text-xs sm:text-sm font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
               >
-                <Globe className="h-4 w-4" />
+                <Globe aria-hidden="true" className="h-4 w-4" />
                 <span className="hidden sm:inline">Google Docs</span>
               </button>
             )}
@@ -793,9 +796,9 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={handleTriggerUpload}
-              className="inline-flex items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+              className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2"
             >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
+              <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
               <span className="hidden sm:inline">Tải thêm tài liệu</span>
               <span className="sm:hidden">Tải thêm</span>
             </button>
@@ -806,7 +809,7 @@ export default function DocumentsTab({
       {/* Vùng kéo thả phụ trợ nếu đang drag */}
       {isDragging && (
         <div className="flex items-center justify-center rounded-[20px] border-2 border-dashed border-indigo-500 bg-indigo-500/10 dark:bg-indigo-500/20 p-8 text-center text-sm font-semibold text-indigo-700 dark:text-indigo-300">
-          <UploadCloud className="mr-2 h-6 w-6 animate-bounce" />
+          <UploadCloud aria-hidden="true" className="mr-2 h-6 w-6 animate-bounce motion-reduce:animate-none" />
           Thả tệp vào đây để tải lên ngay
         </div>
       )}
@@ -823,11 +826,11 @@ export default function DocumentsTab({
                 key={item.id}
                 className="flex flex-col gap-2 rounded-[14px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-3.5 shadow-2xs"
               >
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <div className="flex items-center gap-2 truncate font-medium text-neutral-800 dark:text-neutral-200">
-                    <FileText className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                    <span className="truncate">{item.fileName}</span>
-                    <span className="tabular-nums text-xs text-neutral-400 dark:text-neutral-500">
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 font-medium text-neutral-800 dark:text-neutral-200">
+                    <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    <span className="truncate" title={item.fileName}>{item.fileName}</span>
+                    <span className="shrink-0 tabular-nums text-xs text-neutral-400 dark:text-neutral-500">
                       ({formatBytes(item.fileSize)})
                     </span>
                   </div>
@@ -837,7 +840,7 @@ export default function DocumentsTab({
                       <span className="text-indigo-600 dark:text-indigo-400">{item.progress}%</span>
                     )}
                     {item.status === "verifying" && (
-                      <span className="text-blue-600 dark:text-blue-400">Đang xác thực...</span>
+                      <span className="text-blue-600 dark:text-blue-400">Đang xác thực…</span>
                     )}
                     {item.status === "completed" && (
                       <span className="text-emerald-600 dark:text-emerald-400">Hoàn tất!</span>
@@ -851,7 +854,7 @@ export default function DocumentsTab({
                 {/* Progress bar */}
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.06]">
                   <div
-                    className={`h-full transition-all duration-300 ${
+                    className={`h-full transition-[width,background-color] duration-300 motion-reduce:transition-none ${
                       item.status === "error"
                         ? "bg-rose-500"
                         : item.status === "completed"
@@ -922,14 +925,14 @@ export default function DocumentsTab({
             return (
               <div
                 key={doc.id}
-                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-4 shadow-2xs hover:shadow-md hover:border-indigo-500/30 dark:hover:border-indigo-500/40 hover:bg-neutral-50/50 dark:hover:bg-[#1B1F2A] transition-all motion-reduce:transition-none"
+                className="cv-auto group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-4 shadow-2xs hover:shadow-md hover:border-indigo-500/30 dark:hover:border-indigo-500/40 hover:bg-neutral-50/50 dark:hover:bg-[#1B1F2A] transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none"
               >
                 {/* Thông tin tệp — nút mở tài liệu tách biệt khỏi nhóm hành động */}
                 <button
                   type="button"
                   onClick={() => handleCardClick(doc)}
                   aria-label={`Mở tài liệu ${doc.file_name}`}
-                  className="flex items-center gap-3.5 min-w-0 w-full flex-1 focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none active:scale-[0.98] transition-transform duration-150 motion-reduce:transition-none cursor-pointer"
+                  className="flex items-center gap-3.5 min-w-0 w-full flex-1 text-left focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none active:scale-[0.99] transition-transform duration-150 motion-reduce:transition-none cursor-pointer"
                 >
                   <div
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border transition-colors ${cardBadgeClass}`}
@@ -937,40 +940,43 @@ export default function DocumentsTab({
                     {!isImage ? (
                       <span className="text-[11px] font-black">{formatBadge}</span>
                     ) : (
-                      <ImageIcon className="h-5 w-5" />
+                      <ImageIcon aria-hidden="true" className="h-5 w-5" />
                     )}
                   </div>
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="truncate text-sm sm:text-base font-semibold text-neutral-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h4
+                        title={doc.file_name}
+                        className="truncate text-sm sm:text-base font-semibold leading-snug text-neutral-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
+                      >
                         {doc.file_name}
                       </h4>
                       {isGoogleDoc && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-                          <Globe className="h-2.5 w-2.5" />
+                          <Globe aria-hidden="true" className="h-2.5 w-2.5" />
                           Google Docs
                         </span>
                       )}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 tabular-nums text-xs text-neutral-500 dark:text-neutral-400">
                       <span>{formatBytes(doc.file_size)}</span>
-                      <span>•</span>
+                      <span aria-hidden="true">•</span>
                       <span>{formatDate(doc.uploaded_at || doc.created_at)}</span>
-                      {doc.page_count && doc.page_count > 1 && (
+                      {typeof doc.page_count === "number" && doc.page_count > 1 ? (
                         <>
-                          <span>•</span>
+                          <span aria-hidden="true">•</span>
                           <span>{doc.page_count} trang</span>
                         </>
-                      )}
-                      {doc.raw_text && (
+                      ) : null}
+                      {doc.raw_text ? (
                         <>
-                          <span>•</span>
+                          <span aria-hidden="true">•</span>
                           <span className="text-indigo-600 dark:text-indigo-400">
-                            {doc.raw_text.length.toLocaleString()} ký tự
+                            {doc.raw_text.length.toLocaleString("vi-VN")} ký tự
                           </span>
                         </>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </button>

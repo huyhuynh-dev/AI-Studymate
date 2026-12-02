@@ -11,6 +11,10 @@
 import "./quiztab.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusMode } from "@/components/layout";
+import {
+  DirectionalViewTransition,
+  navigateWithViewTransition,
+} from "@/components/ui/NavTransition";
 import { ToastViewport } from "@/components/ui/Toast";
 import { useToast } from "@/hooks/useToast";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
@@ -158,7 +162,18 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
 
   const quizOf = (id: string) => store.quizzes.find((q) => q.id === id) ?? null;
   const attemptOf = (quizId: string, id: string): QuizAttempt | null => (store.attempts[quizId] ?? []).find((a) => a.id === id) ?? null;
-  const go = (v: View) => setView(v);
+  const VIEW_DEPTH: Record<View["name"], number> = {
+    list: 0,
+    builder: 1,
+    detail: 1,
+    taking: 2,
+    grading: 2,
+    result: 2,
+  };
+  const go = (v: View) => {
+    const direction = VIEW_DEPTH[v.name] >= VIEW_DEPTH[view.name] ? "forward" : "back";
+    navigateWithViewTransition(direction, () => setView(v));
+  };
 
   const openCreate = (s: QuizCreateMode) => {
     setActiveTargetedMeta(null);
@@ -338,8 +353,10 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
   const setupQuiz = setup ? quizOf(setup.quizId) : null;
 
   return (
-    <div ref={scroller} className={cx("qz-root h-full min-h-0 overflow-y-auto text-foreground", className)}>
-      <div className={cx("mx-auto w-full max-w-[1400px] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6", isFocus ? "pt-0" : "pt-4 sm:pt-6")}>{content}</div>
+    <div ref={scroller} className={cx("qz-root h-full min-h-0 overflow-y-auto overscroll-y-contain text-foreground", className)}>
+      <DirectionalViewTransition key={view.name}>
+        <div className={cx("mx-auto w-full max-w-[1400px] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6", isFocus ? "pt-0" : "pt-4 sm:pt-6")}>{content}</div>
+      </DirectionalViewTransition>
 
       {createSource && (
         <CreateQuizDialog

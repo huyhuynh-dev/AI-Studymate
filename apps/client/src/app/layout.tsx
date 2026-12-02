@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Suspense } from "react";
 import { fontSans, fontHeading, fontMono } from "./font";
 import "./globals.css";
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col font-sans">
-        <script
+        <Script
+          id="theme-preference-init"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('studymate:theme')||'system';var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;var dark=(t==='dark')||(t==='system'&&d);r.classList.remove('light','dark');r.classList.add(dark?'dark':'light');r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`,
           }}

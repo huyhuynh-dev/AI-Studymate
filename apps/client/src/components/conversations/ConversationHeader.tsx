@@ -34,7 +34,7 @@ export interface ConversationHeaderProps {
 }
 
 const HEADER_ICON_BTN_CLASS =
-  "flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 backdrop-blur-md text-neutral-600 dark:text-neutral-300 shadow-2xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]";
+  "flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 backdrop-blur-md text-neutral-600 dark:text-neutral-300 shadow-2xs transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]";
 
 export default function ConversationHeader({
   onBack,
@@ -85,9 +85,9 @@ export default function ConversationHeader({
         </button>
 
         {/* Cụm Tiêu đề 2 tầng macOS / iPadOS */}
-        <div className="flex flex-col min-w-0 justify-center leading-tight">
+        <div className="flex flex-col min-w-0 flex-1 justify-center leading-snug">
           {/* Tầng 1 (Eyebrow Breadcrumb) */}
-          <div className="flex items-center gap-1.5 text-xs text-[#5E5C6E] dark:text-[#9DA3AF] font-medium min-h-4">
+          <div className="flex items-center gap-1.5 text-xs text-[#5E5C6E] dark:text-[#9DA3AF] font-medium min-h-4 min-w-0">
             {isLoading && !subjectName ? (
               <span
                 aria-hidden="true"
@@ -96,13 +96,13 @@ export default function ConversationHeader({
             ) : subjectHref ? (
               <Link
                 href={subjectHref}
-                className="rounded-md hover:text-[#4F46E5] dark:hover:text-[#A5B4FC] transition-colors truncate max-w-[160px] sm:max-w-[260px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+                className="rounded-md hover:text-[#4F46E5] dark:hover:text-[#A5B4FC] transition-colors truncate min-w-0 max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
                 title={subjectName}
               >
                 {subjectName}
               </Link>
             ) : (
-              <span className="truncate max-w-[160px] sm:max-w-[260px]" title={subjectName}>
+              <span className="truncate min-w-0 max-w-full" title={subjectName}>
                 {subjectName}
               </span>
             )}
@@ -117,7 +117,7 @@ export default function ConversationHeader({
               />
             ) : (
               <h1
-                className="text-sm sm:text-base font-semibold tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] truncate max-w-[180px] sm:max-w-[340px] md:max-w-[460px] text-balance"
+                className="text-sm sm:text-base font-semibold leading-snug tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] truncate min-w-0 max-w-full"
                 title={sessionTitle}
               >
                 {sessionTitle}
@@ -125,7 +125,7 @@ export default function ConversationHeader({
             )}
 
             {badgeText && (
-              <div className="hidden xs:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+              <div className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"
                   aria-hidden="true"

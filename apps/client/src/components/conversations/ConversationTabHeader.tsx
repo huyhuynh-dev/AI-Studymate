@@ -60,24 +60,24 @@ export default function ConversationTabHeader({
       {/* Cụm Tiêu đề + Huy hiệu đếm */}
       <div className="flex min-w-0 items-center gap-3">
         {leading && <div className="shrink-0">{leading}</div>}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="font-heading text-lg sm:text-[19px] font-bold tracking-[-0.02em] text-[#0B1C30] dark:text-[#EFF0F6] text-balance">
+            <h2 className="min-w-0 font-heading text-lg sm:text-[19px] font-bold leading-snug tracking-[-0.02em] text-[#0B1C30] dark:text-[#EFF0F6] [overflow-wrap:anywhere] text-balance">
               {title}
             </h2>
             {count !== undefined && (
-              <span className="tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 px-2.5 text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+              <span className="tabular-nums shrink-0 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 px-2.5 text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
                 {count}
               </span>
             )}
           </div>
           {countText && !description && (
-            <p className="mt-0.5 text-xs sm:text-[13px] tabular-nums text-[#5E5C6E] dark:text-[#9DA3AF]">
+            <p className="mt-0.5 text-xs sm:text-[13px] leading-snug tabular-nums text-[#5E5C6E] dark:text-[#9DA3AF] [overflow-wrap:anywhere]">
               {countText}
             </p>
           )}
           {description && (
-            <p className="mt-0.5 text-xs sm:text-[13px] text-[#5E5C6E] dark:text-[#9DA3AF] line-clamp-2">
+            <p className="mt-0.5 text-xs sm:text-[13px] leading-snug text-[#5E5C6E] dark:text-[#9DA3AF] line-clamp-2 [overflow-wrap:anywhere]">
               {description}
             </p>
           )}
@@ -86,15 +86,16 @@ export default function ConversationTabHeader({
 
       {/* Cụm Tìm kiếm + Bộ lọc + Nút hành động */}
       {(search || filterSlot || actions) && (
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-2.5">
           {search && (
-            <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+            <div className="relative min-w-[160px] flex-1 sm:w-56 sm:flex-none">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E5C6E] dark:text-[#9DA3AF]"
               />
               <input
                 type="search"
+                enterKeyHint="search"
                 value={search.value}
                 onChange={(e) => search.onChange(e.target.value)}
                 placeholder={search.placeholder ?? "Tìm kiếm…"}

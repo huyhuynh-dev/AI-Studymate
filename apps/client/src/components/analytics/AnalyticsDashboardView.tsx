@@ -146,11 +146,11 @@ export default function AnalyticsDashboardView({
         ) : (
           <div>
             {mode === "conversation" ? (
-              <h2 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2] text-balance">
+              <h2 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.25] [overflow-wrap:anywhere] text-balance">
                 {firstName ? `Xin chào, ${firstName}` : "Tiến độ học tập"}
               </h2>
             ) : (
-              <h1 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2] text-balance">
+              <h1 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.25] [overflow-wrap:anywhere] text-balance">
                 {`Tổng quan môn: ${subjData?.subjectName ?? ''}`}
               </h1>
             )}

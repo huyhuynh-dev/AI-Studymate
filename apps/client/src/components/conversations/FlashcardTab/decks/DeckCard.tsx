@@ -38,7 +38,10 @@ export function DeckCard({ deck, stats, onOpen, onStudy, onEdit, onDelete }: Pro
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 transition-colors group-hover:bg-indigo-500/15">
             <Layers aria-hidden="true" className="h-5 w-5" />
           </div>
-          <h3 className={cx(FONT_HEADING, "line-clamp-1 text-base font-semibold text-neutral-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors")}>
+          <h3
+            title={deck.name}
+            className={cx(FONT_HEADING, "min-w-0 line-clamp-1 text-base font-semibold leading-snug text-neutral-900 dark:text-white [overflow-wrap:anywhere] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors")}
+          >
             {deck.name}
           </h3>
         </div>
@@ -54,7 +57,7 @@ export function DeckCard({ deck, stats, onOpen, onStudy, onEdit, onDelete }: Pro
       </div>
 
       {/* Mô tả */}
-      <p className="pointer-events-none line-clamp-2 min-h-10 text-[13px] leading-5 text-neutral-500 dark:text-neutral-400">
+      <p className="pointer-events-none line-clamp-2 min-h-10 text-[13px] leading-5 text-neutral-500 dark:text-neutral-400 [overflow-wrap:anywhere]">
         {deck.description || "Chưa có mô tả cho bộ thẻ này."}
       </p>
 

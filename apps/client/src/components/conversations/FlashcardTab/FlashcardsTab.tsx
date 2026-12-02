@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFocusMode } from "@/components/layout";
+import {
+  DirectionalViewTransition,
+  navigateWithViewTransition,
+} from "@/components/ui/NavTransition";
 import { ToastViewport } from "@/components/ui/Toast";
 import { useToast } from "@/hooks/useToast";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
@@ -171,7 +175,9 @@ export default function FlashcardsTab({
       if (e.key === "Escape" && !sidePanelTarget && view.name === "study" && activeDeck) {
         setFocusMode(false);
         refreshDecks();
-        setView({ name: "detail", deckId: activeDeck.id });
+        navigateWithViewTransition("back", () =>
+          setView({ name: "detail", deckId: activeDeck.id }),
+        );
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -218,7 +224,10 @@ export default function FlashcardsTab({
 
   /* ---------- handlers ---------- */
   const openAi = (target: AiTarget) => (hasDocuments ? setAi(target) : onUploadDocument?.());
-  const startStudy = (deckId: string, mode: "due" | "extra") => setView({ name: "study", deckId, mode, nonce: Date.now() });
+  const startStudy = (deckId: string, mode: "due" | "extra") =>
+    navigateWithViewTransition("forward", () =>
+      setView({ name: "study", deckId, mode, nonce: Date.now() }),
+    );
   const smartStudy = (deckId: string) => {
     const deckStats = statsByDeck[deckId];
     const mode = deckStats && deckStats.dueToday > 0 ? "due" : "extra";
@@ -309,7 +318,9 @@ export default function FlashcardsTab({
         onExit={() => {
           setFocusMode(false);
           refreshDecks();
-          setView({ name: "detail", deckId: activeDeck.id });
+          navigateWithViewTransition("back", () =>
+            setView({ name: "detail", deckId: activeDeck.id }),
+          );
         }}
         onStudyExtra={() => startStudy(activeDeck.id, "extra")}
       />
@@ -330,7 +341,7 @@ export default function FlashcardsTab({
         stats={statsByDeck[activeDeck.id] || activeDeck.stats || fallbackStats}
         onBack={() => {
           refreshDecks();
-          setView({ name: "decks" });
+          navigateWithViewTransition("back", () => setView({ name: "decks" }));
         }}
         onEditDeck={() => setDeckForm({ open: true, deck: activeDeck })}
         onStudy={() => smartStudy(activeDeck.id)}
@@ -388,7 +399,11 @@ export default function FlashcardsTab({
       <DecksView
         decks={decks}
         statsByDeck={statsByDeck}
-        onOpen={(deckId) => setView({ name: "detail", deckId })}
+        onOpen={(deckId) =>
+          navigateWithViewTransition("forward", () =>
+            setView({ name: "detail", deckId }),
+          )
+        }
         onStudy={smartStudy}
         onCreate={() => setDeckForm({ open: true, deck: null })}
         onCreateAi={() => openAi({ kind: "new" })}
@@ -399,11 +414,13 @@ export default function FlashcardsTab({
   }
 
   return (
-    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto p-4 sm:p-6", className)}>
+    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6", className)}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div key={view.name} className="flex flex-1 flex-col animate-in fade-in duration-200 motion-reduce:animate-none">
-          {content}
-        </div>
+        <DirectionalViewTransition key={view.name}>
+          <div className="flex min-h-0 flex-1 flex-col">
+            {content}
+          </div>
+        </DirectionalViewTransition>
       </div>
 
       <DeckFormModal open={deckForm.open} deck={deckForm.deck} onClose={() => setDeckForm({ open: false, deck: null })} onSubmit={submitDeck} />

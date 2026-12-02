@@ -129,12 +129,15 @@ export default function SummaryListView({
       ? "Đang chờ tài liệu hoàn tất trích xuất văn bản"
       : "Tạo bản tóm tắt tự động từ tài liệu bằng AI";
 
-  const isFinePointer =
-    typeof window !== "undefined" &&
-    window.matchMedia("(pointer: fine)").matches;
+  const isFinePointer = useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: fine)").matches,
+    [],
+  );
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto p-4 sm:p-6 select-none">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6">
       <div className="flex flex-col gap-6">
         <ConversationTabHeader
           title="Ghi chú"
@@ -174,8 +177,8 @@ export default function SummaryListView({
                 ) : (
                   <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.25]" />
                 )}
-                <span className="hidden xs:inline">Tạo ghi chú mới</span>
-                <span className="xs:hidden">Tạo mới</span>
+                <span className="hidden sm:inline">Tạo ghi chú mới</span>
+                <span className="sm:hidden">Tạo mới</span>
               </button>
             </>
           }
@@ -215,7 +218,7 @@ export default function SummaryListView({
               return (
                 <article
                   key={item.id}
-                  className="group relative flex flex-col justify-between rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-5 shadow-2xs hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:shadow-md transition-[border-color,box-shadow,background-color] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
+                  className="cv-auto group relative flex flex-col justify-between rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-5 shadow-2xs hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:shadow-md transition-[border-color,box-shadow,background-color] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
                 >
                   {/* Stretched accessible card trigger */}
                   <button
@@ -247,12 +250,15 @@ export default function SummaryListView({
                     </div>
 
                     {/* Title */}
-                    <h3 className="text-sm sm:text-[15px] font-bold text-neutral-900 dark:text-neutral-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2">
+                    <h3
+                      title={displayTitle}
+                      className="text-sm sm:text-[15px] font-bold leading-snug text-neutral-900 dark:text-neutral-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 [overflow-wrap:anywhere]"
+                    >
                       {displayTitle}
                     </h3>
 
                     {/* Preview snippet */}
-                    <p className="mt-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400 line-clamp-3">
+                    <p className="mt-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400 line-clamp-3 [overflow-wrap:anywhere]">
                       {preview}
                     </p>
                   </div>

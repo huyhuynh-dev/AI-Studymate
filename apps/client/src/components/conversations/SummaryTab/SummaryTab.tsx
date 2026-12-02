@@ -14,6 +14,10 @@ import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import type { DocumentItem, CreateSummaryRequest } from "@/types";
 import { useSummaries } from "@/hooks/useSummaries";
 import { useFocusMode } from "@/components/layout";
+import {
+  DirectionalViewTransition,
+  navigateWithViewTransition,
+} from "@/components/ui/NavTransition";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import SummaryConfigModal from "./SummaryConfigModal";
 import SummarySkeleton from "./SummarySkeleton";
@@ -207,9 +211,11 @@ export default function SummaryTab({
     try {
       const created = await createManualNote();
       if (created) {
-        setAutoFocusNoteId(created.id);
-        setSelectedSummaryId(created.id);
-        setViewMode("detail");
+        navigateWithViewTransition("forward", () => {
+          setAutoFocusNoteId(created.id);
+          setSelectedSummaryId(created.id);
+          setViewMode("detail");
+        });
       }
     } catch {
       // Error đã được lưu trong errorMessage của hook
@@ -222,9 +228,11 @@ export default function SummaryTab({
     try {
       const created = await createSummary(request);
       if (created) {
-        setAutoFocusNoteId(null);
-        setSelectedSummaryId(created.id);
-        setViewMode("detail");
+        navigateWithViewTransition("forward", () => {
+          setAutoFocusNoteId(null);
+          setSelectedSummaryId(created.id);
+          setViewMode("detail");
+        });
       }
     } catch {
       // Error đã được lưu trong errorMessage của hook
@@ -234,19 +242,23 @@ export default function SummaryTab({
   // Click vào 1 trang ghi chú từ danh sách hoặc dropdown switcher
   const handleSelectSummary = (summaryId: string) => {
     void flushPendingSave();
-    setAutoFocusNoteId(null);
-    setIsTtsOpen(false);
-    setSelectedSummaryId(summaryId);
-    setViewMode("detail");
+    navigateWithViewTransition("forward", () => {
+      setAutoFocusNoteId(null);
+      setIsTtsOpen(false);
+      setSelectedSummaryId(summaryId);
+      setViewMode("detail");
+    });
   };
 
   // Quay lại danh sách tổng quan
   const handleBackToList = () => {
     void flushPendingSave();
-    setAutoFocusNoteId(null);
-    setIsTtsOpen(false);
-    setFocusMode(false);
-    setViewMode("list");
+    navigateWithViewTransition("back", () => {
+      setAutoFocusNoteId(null);
+      setIsTtsOpen(false);
+      setFocusMode(false);
+      setViewMode("list");
+    });
   };
 
   // Đổi tên từ Toolbar modal và đồng bộ lại ô tiêu đề inline trong Editor
@@ -289,9 +301,10 @@ export default function SummaryTab({
     // 3A. Chế độ xem Chi tiết (Detail / Notion Editor View)
     if (viewMode === "detail" && activeSummary) {
       return (
-        <div
-          className={`flex min-h-0 w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden transition-colors duration-200 motion-reduce:transition-none ${className}`}
-        >
+        <DirectionalViewTransition key="summary-detail">
+          <div
+            className={`flex min-h-0 w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden transition-colors duration-200 motion-reduce:transition-none ${className}`}
+          >
           {/* Error notification banner if any */}
           {errorMessage && (
             <div role="alert" className="flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 px-4 py-2 text-xs text-rose-700 dark:text-rose-300 border-b border-rose-200 dark:border-rose-900/50">
@@ -372,15 +385,17 @@ export default function SummaryTab({
             documents={documents}
             isSubmitting={isGenerating}
           />
-        </div>
+          </div>
+        </DirectionalViewTransition>
       );
     }
 
     // 3B. Chế độ xem Danh sách Tổng quan (List View)
     return (
-      <div
-        className={`flex min-h-0 w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden ${className}`}
-      >
+      <DirectionalViewTransition key="summary-list">
+        <div
+          className={`flex min-h-0 w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden ${className}`}
+        >
         {errorMessage && (
           <div role="alert" className="mx-4 mt-4 sm:mx-6 flex items-center justify-between gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50">
             <div className="flex items-center gap-2">
@@ -420,7 +435,8 @@ export default function SummaryTab({
           documents={documents}
           isSubmitting={isGenerating}
         />
-      </div>
+        </div>
+      </DirectionalViewTransition>
     );
   }
 

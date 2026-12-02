@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, use, useMemo, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import ConversationHeader from "@/components/conversations/ConversationHeader";
 import ConversationHeaderTabs, {
@@ -13,13 +14,45 @@ import ConversationContextMenu, {
 } from "@/components/conversations/ConversationContextMenu";
 import ConversationUpsertModal from "@/components/conversations/ConversationUpsertModal";
 import DeleteConversationModal from "@/components/conversations/DeleteConversationModal";
+import { FadeViewTransition, fadeWithViewTransition } from "@/components/ui/NavTransition";
 import { ToastViewport } from "@/components/ui/Toast";
 import { useToast } from "@/hooks/useToast";
 import DocumentsTab from "@/components/conversations/DocumentsTab/DocumentsTab";
-import SummaryTab from "@/components/conversations/SummaryTab/SummaryTab";
-import FlashcardsTab from "@/components/conversations/FlashcardTab";
-import QuizTab, { type TargetedQuizRequest } from "@/components/conversations/QuizTab";
-import AnalyticsDashboardView from "@/components/analytics/AnalyticsDashboardView";
+import type { TargetedQuizRequest } from "@/components/conversations/QuizTab";
+
+function TabLazyFallback() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Đang tải nội dung tab…"
+      className="flex flex-1 min-h-0 flex-col gap-4 p-4 sm:p-6 animate-pulse motion-reduce:animate-none"
+    >
+      <div className="h-9 w-48 rounded-xl bg-neutral-200/70 dark:bg-white/[0.06]" />
+      <div className="h-44 rounded-2xl bg-neutral-200/60 dark:bg-white/[0.05]" />
+      <div className="h-44 rounded-2xl bg-neutral-200/50 dark:bg-white/[0.04]" />
+    </div>
+  );
+}
+
+const SummaryTab = dynamic(() => import("@/components/conversations/SummaryTab/SummaryTab"), {
+  ssr: false,
+  loading: () => <TabLazyFallback />,
+});
+const FlashcardsTab = dynamic(() => import("@/components/conversations/FlashcardTab"), {
+  ssr: false,
+  loading: () => <TabLazyFallback />,
+});
+const QuizTab = dynamic(() => import("@/components/conversations/QuizTab"), {
+  ssr: false,
+  loading: () => <TabLazyFallback />,
+});
+const AnalyticsDashboardView = dynamic(
+  () => import("@/components/analytics/AnalyticsDashboardView"),
+  {
+    ssr: false,
+    loading: () => <TabLazyFallback />,
+  },
+);
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
@@ -565,6 +598,15 @@ export default function ConversationPage({ params }: ConversationPageProps) {
       })),
     [decks]
   );
+  const documentOptions = useMemo(
+    () =>
+      documents.map((document) => ({
+        id: document.id,
+        name: document.file_name,
+        meta: `${document.mime_type.toUpperCase()} · ${Math.ceil(document.file_size / 1024)} KB`,
+      })),
+    [documents],
+  );
 
   const currentSubject = subjects.find((s) => s.id === subjectId);
   const currentConversation = conversations.find((c) => c.id === conversationId);
@@ -609,16 +651,20 @@ export default function ConversationPage({ params }: ConversationPageProps) {
   };
 
   const handleGoToDocuments = () => {
-    setActiveTab("documents");
+    fadeWithViewTransition(() => {
+      setActiveTab("documents");
+    });
   };
 
   const handleTabChange = (tab: TabKey) => {
     clearTabUnseen(tab);
-    setRestoredDoc(null);
-    setRestoredSummaryId(null);
-    setRestoredDeckId(null);
-    setRestoredQuizId(null);
-    setActiveTab(tab);
+    fadeWithViewTransition(() => {
+      setRestoredDoc(null);
+      setRestoredSummaryId(null);
+      setRestoredDeckId(null);
+      setRestoredQuizId(null);
+      setActiveTab(tab);
+    });
     if (tab === "documents") {
       closeSidePanelCitation();
     }
@@ -700,7 +746,9 @@ export default function ConversationPage({ params }: ConversationPageProps) {
       sectionTitle: opts.sectionTitle,
       bloomPreset: opts.bloomPreset,
     });
-    setActiveTab("quiz");
+    fadeWithViewTransition(() => {
+      setActiveTab("quiz");
+    });
   };
 
   const handleExecuteStudyAction = (rec: StudyRecommendation) => {
@@ -798,158 +846,142 @@ export default function ConversationPage({ params }: ConversationPageProps) {
               <div className="h-44 rounded-2xl bg-neutral-200/50 dark:bg-white/[0.04]" />
             </div>
           ) : (
-            <>
-          {activeTab === "documents" && (
-            <div
-              className={
-                isDocumentViewerActive
-                  ? "flex flex-1 min-h-0 flex-col overflow-hidden"
-                  : "flex flex-1 min-h-0 flex-col overflow-y-auto p-4 sm:p-6"
-              }
-            >
-              <DocumentsTab
-                documents={documents}
-                isLoading={isDocumentsLoading}
-                isUploading={isUploading}
-                uploadQueue={uploadQueue}
-                errorMessage={documentsError}
-                onClearError={clearDocumentsError}
-                onUpload={uploadFiles}
-                onImportGoogleDoc={importGoogleDoc}
-                onDelete={deleteDocument}
-                onDownload={downloadDocument}
-                onDocumentUpdated={updateDocumentInCache}
-                restoreDocument={restoredDoc}
-                onRestoreDocumentConsumed={handleRestoreDocumentConsumed}
-                onActiveDocumentChange={handleActiveDocumentChange}
-                onCreateTargetedQuiz={(opts) =>
-                  handleTriggerTargetedQuiz({
-                    chunkIds: opts.chunkIds,
-                    sectionTitle: opts.sectionTitle,
-                    bloomPreset: "exam_prep",
-                  })
-                }
-                className="w-full flex-1 min-h-0"
-              />
-            </div>
-          )}
-
-          {activeTab === "summary" && (
-            <SummaryTab
-              key={summaryOpenRequest ? `summary-${summaryOpenRequest.nonce}` : "summary-default"}
-              conversationId={conversationId}
-              documents={documents}
-              initialSummaryId={summaryOpenRequest?.summaryId ?? restoredSummaryId ?? undefined}
-              onActiveSummaryChange={handleActiveSummaryChange}
-              onUploadDocument={handleGoToDocuments}
-              className="w-full flex-1 min-h-0"
-            />
-          )}
-
-          {activeTab === "flashcard" && (
-            <FlashcardsTab
-              conversationId={conversationId}
-              initialDeckId={flashcardOpenRequest?.deckId ?? restoredDeckId ?? undefined}
-              openNonce={flashcardOpenRequest?.nonce}
-              onActiveDeckChange={handleActiveDeckChange}
-              documents={documents.map((document) => ({
-                id: document.id,
-                name: document.file_name,
-                meta: `${document.mime_type.toUpperCase()} · ${Math.ceil(document.file_size / 1024)} KB`,
-              }))}
-              onUploadDocument={handleGoToDocuments}
-              hasDocuments={documents.length > 0}
-              className="w-full flex-1 min-h-0"
-            />
-          )}
-
-          {activeTab === "quiz" && (
-            <QuizTab
-              conversationId={conversationId}
-              initialQuizId={quizOpenRequest?.quizId ?? restoredQuizId ?? undefined}
-              openNonce={quizOpenRequest?.nonce}
-              onActiveQuizChange={handleActiveQuizChange}
-              targetedRequest={quizTargetedRequest}
-              decks={deckOptions}
-              documents={documents.map((document) => ({
-                id: document.id,
-                name: document.file_name,
-                meta: `${document.mime_type.toUpperCase()} · ${Math.ceil(document.file_size / 1024)} KB`,
-              }))}
-              api={quizApi}
-              hasDocuments={documents.length > 0}
-              onUploadDocument={handleGoToDocuments}
-              onFlashcardsCreated={(info) => {
-                publishWorkspaceSync({
-                  resource: "flashcard",
-                  action: "updated",
-                  conversationId,
-                  entityId: info.deckId,
-                  targetKind: "deck",
-                  count: info.created,
-                  occurredAt: new Date().toISOString(),
-                });
-              }}
-              className="w-full flex-1 min-h-0"
-            />
-          )}
-
-          {activeTab === "analytics" && (
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
-              {goalActionFeedback && (
+            <FadeViewTransition key={activeTab}>
+              {activeTab === "documents" ? (
                 <div
-                  role="alert"
-                  className="mx-auto max-w-[1200px] rounded-2xl border border-rose-500/20 bg-rose-50/80 dark:bg-[#FF453A]/10 px-4 py-2.5 text-xs font-medium text-rose-700 dark:text-[#FF6961]"
+                  className={
+                    isDocumentViewerActive
+                      ? "flex flex-1 min-h-0 flex-col overflow-hidden"
+                      : "flex flex-1 min-h-0 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6"
+                  }
                 >
-                  {goalActionFeedback}
+                  <DocumentsTab
+                    documents={documents}
+                    isLoading={isDocumentsLoading}
+                    isUploading={isUploading}
+                    uploadQueue={uploadQueue}
+                    errorMessage={documentsError}
+                    onClearError={clearDocumentsError}
+                    onUpload={uploadFiles}
+                    onImportGoogleDoc={importGoogleDoc}
+                    onDelete={deleteDocument}
+                    onDownload={downloadDocument}
+                    onDocumentUpdated={updateDocumentInCache}
+                    restoreDocument={restoredDoc}
+                    onRestoreDocumentConsumed={handleRestoreDocumentConsumed}
+                    onActiveDocumentChange={handleActiveDocumentChange}
+                    onCreateTargetedQuiz={(opts) =>
+                      handleTriggerTargetedQuiz({
+                        chunkIds: opts.chunkIds,
+                        sectionTitle: opts.sectionTitle,
+                        bloomPreset: "exam_prep",
+                      })
+                    }
+                    className="w-full flex-1 min-h-0"
+                  />
+                </div>
+              ) : activeTab === "summary" ? (
+                <SummaryTab
+                  key={summaryOpenRequest ? `summary-${summaryOpenRequest.nonce}` : "summary-default"}
+                  conversationId={conversationId}
+                  documents={documents}
+                  initialSummaryId={summaryOpenRequest?.summaryId ?? restoredSummaryId ?? undefined}
+                  onActiveSummaryChange={handleActiveSummaryChange}
+                  onUploadDocument={handleGoToDocuments}
+                  className="w-full flex-1 min-h-0"
+                />
+              ) : activeTab === "flashcard" ? (
+                <FlashcardsTab
+                  conversationId={conversationId}
+                  initialDeckId={flashcardOpenRequest?.deckId ?? restoredDeckId ?? undefined}
+                  openNonce={flashcardOpenRequest?.nonce}
+                  onActiveDeckChange={handleActiveDeckChange}
+                  documents={documentOptions}
+                  onUploadDocument={handleGoToDocuments}
+                  hasDocuments={documents.length > 0}
+                  className="w-full flex-1 min-h-0"
+                />
+              ) : activeTab === "quiz" ? (
+                <QuizTab
+                  conversationId={conversationId}
+                  initialQuizId={quizOpenRequest?.quizId ?? restoredQuizId ?? undefined}
+                  openNonce={quizOpenRequest?.nonce}
+                  onActiveQuizChange={handleActiveQuizChange}
+                  targetedRequest={quizTargetedRequest}
+                  decks={deckOptions}
+                  documents={documentOptions}
+                  api={quizApi}
+                  hasDocuments={documents.length > 0}
+                  onUploadDocument={handleGoToDocuments}
+                  onFlashcardsCreated={(info) => {
+                    publishWorkspaceSync({
+                      resource: "flashcard",
+                      action: "updated",
+                      conversationId,
+                      entityId: info.deckId,
+                      targetKind: "deck",
+                      count: info.created,
+                      occurredAt: new Date().toISOString(),
+                    });
+                  }}
+                  className="w-full flex-1 min-h-0"
+                />
+              ) : (
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 sm:p-6 space-y-4">
+                  {goalActionFeedback && (
+                    <div
+                      role="alert"
+                      className="mx-auto max-w-[1200px] rounded-2xl border border-rose-500/20 bg-rose-50/80 dark:bg-[#FF453A]/10 px-4 py-2.5 text-xs font-medium text-rose-700 dark:text-[#FF6961]"
+                    >
+                      {goalActionFeedback}
+                    </div>
+                  )}
+                  <AnalyticsDashboardView
+                    mode="conversation"
+                    data={conversationAnalytics}
+                    isLoading={isAnalyticsLoading}
+                    isValidating={isAnalyticsValidating}
+                    errorMessage={analyticsError}
+                    windowDays={analyticsWindowDays}
+                    onWindowDaysChange={setAnalyticsWindowDays}
+                    onRetry={() => void refreshConversationAnalytics()}
+                    onExecuteAction={handleExecuteStudyAction}
+                    onJumpToSource={handleJumpToSourceRef}
+                    onCreateTargetedQuiz={(opts) =>
+                      handleTriggerTargetedQuiz({
+                        chunkIds: opts.chunkIds,
+                        sectionTitle: opts.sectionTitle,
+                        bloomPreset: "exam_prep",
+                      })
+                    }
+                    onOpenDeck={(deckId) => {
+                      clearTabUnseen("flashcard");
+                      setFocusMode(false);
+                      setFlashcardOpenRequest({ deckId, nonce: Date.now() });
+                      fadeWithViewTransition(() => setActiveTab("flashcard"));
+                    }}
+                    onOpenDocument={handleOpenDocumentFromAnalytics}
+                    userName={user?.name}
+                    onUpdateDailyGoal={handleUpdateDailyGoal}
+                    onUpdateExamGoal={handleUpdateExamGoal}
+                    onGoToFlashcards={() => {
+                      clearTabUnseen("flashcard");
+                      setFocusMode(false);
+                      fadeWithViewTransition(() => setActiveTab("flashcard"));
+                    }}
+                    onGoToQuiz={() => {
+                      clearTabUnseen("quiz");
+                      setFocusMode(false);
+                      fadeWithViewTransition(() => setActiveTab("quiz"));
+                    }}
+                    onGoToDocuments={() => {
+                      setFocusMode(false);
+                      fadeWithViewTransition(() => setActiveTab("documents"));
+                    }}
+                  />
                 </div>
               )}
-              <AnalyticsDashboardView
-                mode="conversation"
-                data={conversationAnalytics}
-                isLoading={isAnalyticsLoading}
-                isValidating={isAnalyticsValidating}
-                errorMessage={analyticsError}
-                windowDays={analyticsWindowDays}
-                onWindowDaysChange={setAnalyticsWindowDays}
-                onRetry={() => void refreshConversationAnalytics()}
-                onExecuteAction={handleExecuteStudyAction}
-                onJumpToSource={handleJumpToSourceRef}
-                onCreateTargetedQuiz={(opts) =>
-                  handleTriggerTargetedQuiz({
-                    chunkIds: opts.chunkIds,
-                    sectionTitle: opts.sectionTitle,
-                    bloomPreset: "exam_prep",
-                  })
-                }
-                onOpenDeck={(deckId) => {
-                  clearTabUnseen("flashcard");
-                  setFocusMode(false);
-                  setFlashcardOpenRequest({ deckId, nonce: Date.now() });
-                  setActiveTab("flashcard");
-                }}
-                onOpenDocument={handleOpenDocumentFromAnalytics}
-                userName={user?.name}
-                onUpdateDailyGoal={handleUpdateDailyGoal}
-                onUpdateExamGoal={handleUpdateExamGoal}
-                onGoToFlashcards={() => {
-                  clearTabUnseen("flashcard");
-                  setFocusMode(false);
-                  setActiveTab("flashcard");
-                }}
-                onGoToQuiz={() => {
-                  clearTabUnseen("quiz");
-                  setFocusMode(false);
-                  setActiveTab("quiz");
-                }}
-                onGoToDocuments={() => {
-                  setFocusMode(false);
-                  setActiveTab("documents");
-                }}
-              />
-            </div>
-          )}
-            </>
+            </FadeViewTransition>
           )}
         </div>
       </div>

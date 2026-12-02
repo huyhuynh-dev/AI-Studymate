@@ -121,6 +121,17 @@ body {
   summary {
     touch-action: manipulation;
   }
+
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  summary {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 /* Apple HIG Liquid Glass & Translucent Surfaces */
@@ -1009,4 +1020,95 @@ html {
 .studymate-superdoc-host.studymate-ai-streaming-active .ProseMirror-cursor {
   opacity: 0 !important;
   visibility: hidden !important;
+}
+
+/* Rendering performance cho danh sách thẻ dài (100–1,000+ mục) */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 180px;
+}
+
+/* ============================================================================
+   React View Transitions (vercel-react-view-transitions)
+   ============================================================================ */
+:root {
+  --vt-duration-exit: 130ms;
+  --vt-duration-enter: 190ms;
+  --vt-duration-move: 260ms;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+/* Live Root: tránh đóng băng nền/sidebar và nhấp nháy backdrop-filter */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-slide-x {
+  from {
+    translate: var(--vt-slide-offset, 32px);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+::view-transition-old(.vt-fade-out) {
+  animation: var(--vt-duration-exit) ease-in both vt-fade reverse;
+}
+
+::view-transition-new(.vt-fade-in) {
+  animation: var(--vt-duration-enter) var(--ease-out) 40ms both vt-fade;
+}
+
+::view-transition-new(.vt-slide-from-right) {
+  --vt-slide-offset: 36px;
+  animation:
+    var(--vt-duration-enter) var(--ease-out) 30ms both vt-fade,
+    var(--vt-duration-move) var(--ease-out) both vt-slide-x;
+}
+
+::view-transition-old(.vt-slide-to-left) {
+  --vt-slide-offset: -36px;
+  animation:
+    var(--vt-duration-exit) ease-in both vt-fade reverse,
+    var(--vt-duration-move) var(--ease-in-out) both vt-slide-x reverse;
+}
+
+::view-transition-new(.vt-slide-from-left) {
+  --vt-slide-offset: -36px;
+  animation:
+    var(--vt-duration-enter) var(--ease-out) 30ms both vt-fade,
+    var(--vt-duration-move) var(--ease-out) both vt-slide-x;
+}
+
+::view-transition-old(.vt-slide-to-right) {
+  --vt-slide-offset: 36px;
+  animation:
+    var(--vt-duration-exit) ease-in both vt-fade reverse,
+    var(--vt-duration-move) var(--ease-in-out) both vt-slide-x reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }
