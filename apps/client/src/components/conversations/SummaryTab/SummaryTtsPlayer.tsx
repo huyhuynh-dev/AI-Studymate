@@ -15,6 +15,12 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import {
+  FloatingActionMenu,
+  FloatingActionMenuItem,
+  computeFloatingMenuPosition,
+  type FloatingMenuPosition,
+} from "@/components/ui";
 
 interface SummaryTtsPlayerProps {
   blocks: unknown[];
@@ -50,7 +56,7 @@ export default function SummaryTtsPlayer({
   const [rate, setRate] = useState(1);
   const [volume, setVolume] = useState(1);
   const [selectedVoice, setSelectedVoice] = useState<EdgeVoice>(EDGE_VOICES[0]);
-  const [isVoiceDropdownOpen, setIsVoiceDropdownOpen] = useState(false);
+  const [voiceMenuPos, setVoiceMenuPos] = useState<FloatingMenuPosition | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -60,7 +66,6 @@ export default function SummaryTtsPlayer({
   const objectUrlRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const progressIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const dropdownContainerRef = useRef<HTMLDivElement>(null);
 
   const extractFullText = useCallback((): string => {
     const parts: string[] = [];
@@ -162,19 +167,6 @@ export default function SummaryTtsPlayer({
   const unloadCurrentAudio = useCallback(() => {
     stopSpeech(true);
   }, [stopSpeech]);
-
-  useEffect(() => {
-    const handleOutsideClick = (event: MouseEvent) => {
-      if (
-        dropdownContainerRef.current &&
-        !dropdownContainerRef.current.contains(event.target as Node)
-      ) {
-        setIsVoiceDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, []);
 
   useEffect(() => {
     if (!isOpen) stopSpeech(true);
@@ -370,8 +362,28 @@ export default function SummaryTtsPlayer({
 
   const handleSelectVoice = (voice: EdgeVoice) => {
     setSelectedVoice(voice);
-    setIsVoiceDropdownOpen(false);
+    setVoiceMenuPos(null);
     unloadCurrentAudio();
+  };
+
+  const handleToggleVoiceMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (voiceMenuPos) {
+      setVoiceMenuPos(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const pos = computeFloatingMenuPosition(rect, {
+      menuWidth: 288,
+      menuHeight: 244,
+      gap: 10,
+    });
+    // Neo ngay phía trên nút chọn giọng vì player đặt ở sát mép dưới vùng soạn thảo
+    setVoiceMenuPos({
+      top: Math.max(8, rect.top - 252),
+      left: Math.max(8, Math.min(pos.left, window.innerWidth - 296)),
+      originClass: "origin-bottom-right",
+    });
   };
 
   if (!isOpen) return null;
@@ -385,21 +397,24 @@ export default function SummaryTtsPlayer({
 
   return (
     <div
-      className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-black/[0.08] bg-white/95 px-3 py-2 text-neutral-800 shadow-2xl backdrop-blur-xl dark:border-white/[0.12] dark:bg-[#1A1E29]/95 dark:text-neutral-100"
+      className="apple-liquid-glass absolute bottom-4 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap sm:flex-nowrap items-center justify-center gap-1.5 sm:gap-2 rounded-2xl px-3 py-2 text-text-primary shadow-2xl"
       role="region"
       aria-label="Trình đọc nội dung ghi chú"
     >
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
         {isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Loader2
+            aria-hidden="true"
+            className="h-4 w-4 animate-spin motion-reduce:animate-none"
+          />
         ) : isPlaying ? (
-          <div className="flex h-3.5 items-center gap-0.5 px-0.5">
-            <span className="h-3 w-0.5 animate-bounce rounded-full bg-indigo-600 [animation-delay:-0.3s] dark:bg-indigo-400" />
-            <span className="h-3.5 w-0.5 animate-bounce rounded-full bg-indigo-600 [animation-delay:-0.15s] dark:bg-indigo-400" />
-            <span className="h-2.5 w-0.5 animate-bounce rounded-full bg-indigo-600 dark:bg-indigo-400" />
+          <div className="flex h-3.5 items-center gap-0.5 px-0.5" aria-hidden="true">
+            <span className="h-3 w-0.5 animate-bounce motion-reduce:animate-none rounded-full bg-indigo-600 [animation-delay:-0.3s] dark:bg-indigo-400" />
+            <span className="h-3.5 w-0.5 animate-bounce motion-reduce:animate-none rounded-full bg-indigo-600 [animation-delay:-0.15s] dark:bg-indigo-400" />
+            <span className="h-2.5 w-0.5 animate-bounce motion-reduce:animate-none rounded-full bg-indigo-600 dark:bg-indigo-400" />
           </div>
         ) : (
-          <Volume2 className="h-4 w-4" />
+          <Volume2 aria-hidden="true" className="h-4 w-4" />
         )}
       </div>
 
@@ -407,20 +422,22 @@ export default function SummaryTtsPlayer({
         <button
           type="button"
           onClick={handlePause}
+          aria-label="Tạm dừng đọc ghi chú"
           title="Tạm dừng đọc"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4F46E5] text-white shadow-xs transition-all hover:bg-[#4338CA] active:scale-95"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-white shadow-xs transition-[background-color,transform] duration-150 motion-reduce:transition-none hover:bg-[#4338CA] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
         >
-          <Pause className="h-4 w-4 fill-white" />
+          <Pause aria-hidden="true" className="h-4 w-4 fill-white" />
         </button>
       ) : (
         <button
           type="button"
           onClick={handlePlay}
+          aria-label={isPaused ? "Tiếp tục đọc ghi chú" : "Bắt đầu đọc ghi chú"}
           title={isPaused ? "Tiếp tục đọc" : "Bắt đầu đọc ghi chú"}
           disabled={isLoading}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4F46E5] text-white shadow-xs transition-all hover:bg-[#4338CA] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-white shadow-xs transition-[background-color,transform] duration-150 motion-reduce:transition-none hover:bg-[#4338CA] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
         >
-          <Play className="h-4 w-4 translate-x-0.5 fill-white" />
+          <Play aria-hidden="true" className="h-4 w-4 translate-x-0.5 fill-white" />
         </button>
       )}
 
@@ -428,16 +445,17 @@ export default function SummaryTtsPlayer({
         <button
           type="button"
           onClick={() => stopSpeech(true)}
+          aria-label="Dừng và đọc lại từ đầu"
           title="Dừng và đọc lại từ đầu"
-          className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-black/[0.04] hover:text-neutral-700 dark:hover:bg-white/[0.06] dark:hover:text-neutral-200"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors motion-reduce:transition-none hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
         >
-          <Square className="h-3 w-3 fill-current" />
+          <Square aria-hidden="true" className="h-3 w-3 fill-current" />
         </button>
       )}
 
       {duration > 0 && (
-        <div className="hidden items-center gap-1.5 sm:flex">
-          <span className="w-8 text-right text-[10px] tabular-nums text-neutral-500">
+        <div className="hidden items-center gap-1.5 sm:flex shrink-0">
+          <span className="w-8 text-right text-[10px] tabular-nums text-text-muted">
             {formatTime(currentTime)}
           </span>
           <input
@@ -450,7 +468,7 @@ export default function SummaryTtsPlayer({
             aria-label="Vị trí phát"
             className="h-1 w-24 cursor-pointer accent-indigo-600"
           />
-          <span className="w-8 text-[10px] tabular-nums text-neutral-500">
+          <span className="w-8 text-[10px] tabular-nums text-text-muted">
             {formatTime(duration)}
           </span>
         </div>
@@ -459,8 +477,9 @@ export default function SummaryTtsPlayer({
       <button
         type="button"
         onClick={handleCycleRate}
+        aria-label={`Tốc độ đọc ${rate}x, nhấn để thay đổi`}
         title="Đổi tốc độ đọc"
-        className="rounded-full bg-black/[0.04] px-2.5 py-1 text-xs font-bold text-neutral-700 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:bg-white/[0.06] dark:text-neutral-200 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-400"
+        className="shrink-0 rounded-full bg-bg-subtle/90 px-2.5 py-1 text-xs font-bold tabular-nums text-text-primary transition-colors motion-reduce:transition-none hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
       >
         {rate}x
       </button>
@@ -468,10 +487,15 @@ export default function SummaryTtsPlayer({
       <button
         type="button"
         onClick={() => handleVolume(volume === 0 ? 1 : 0)}
+        aria-label={volume === 0 ? "Bật âm thanh" : "Tắt âm thanh"}
         title={volume === 0 ? "Bật âm thanh" : "Tắt âm thanh"}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors motion-reduce:transition-none hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
       >
-        {volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        {volume === 0 ? (
+          <VolumeX aria-hidden="true" className="h-4 w-4" />
+        ) : (
+          <Volume2 aria-hidden="true" className="h-4 w-4" />
+        )}
       </button>
 
       <input
@@ -485,55 +509,69 @@ export default function SummaryTtsPlayer({
         className="hidden h-1 w-16 cursor-pointer accent-indigo-600 md:block"
       />
 
-      <div className="relative" ref={dropdownContainerRef}>
-        <button
-          type="button"
-          onClick={() => setIsVoiceDropdownOpen((open) => !open)}
-          className={`flex max-w-[180px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-            selectedVoice.locale === "en-US"
-              ? "border-blue-200 bg-blue-50/90 text-blue-800 dark:border-blue-800/50 dark:bg-blue-950/40 dark:text-blue-300"
-              : "border-emerald-200 bg-emerald-50/90 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
-          }`}
-        >
-          <Languages className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{selectedVoice.name}</span>
-          <ChevronDown className="h-3 w-3 shrink-0" />
-        </button>
+      <button
+        type="button"
+        data-menu-trigger="true"
+        onClick={handleToggleVoiceMenu}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(voiceMenuPos)}
+        aria-label={`Chọn giọng đọc, hiện tại ${selectedVoice.name}`}
+        className={`flex max-w-[165px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+          selectedVoice.locale === "en-US"
+            ? "border-blue-200 bg-blue-50/90 text-blue-800 dark:border-blue-800/50 dark:bg-blue-950/40 dark:text-blue-300"
+            : "border-emerald-200 bg-emerald-50/90 text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+        }`}
+      >
+        <Languages aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{selectedVoice.name}</span>
+        <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0" />
+      </button>
 
-        {isVoiceDropdownOpen && (
-          <div className="absolute bottom-full left-1/2 mb-3 w-72 -translate-x-1/2 rounded-[20px] border border-black/[0.08] bg-white p-2 shadow-2xl dark:border-white/[0.12] dark:bg-[#1A1E29]">
-            {(["vi-VN", "en-US"] as const).map((locale) => (
-              <div key={locale} className="py-1">
-                <div className="px-2 py-1 text-[11px] font-bold text-neutral-500">
-                  {locale === "vi-VN" ? "🇻🇳 Tiếng Việt" : "🇺🇸 Tiếng Anh"}
-                </div>
-                {EDGE_VOICES.filter((voice) => voice.locale === locale).map((voice) => (
-                  <button
-                    key={voice.id}
-                    type="button"
-                    onClick={() => handleSelectVoice(voice)}
-                    className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs ${
-                      selectedVoice.id === voice.id
-                        ? "bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
-                        : "text-neutral-700 hover:bg-black/[0.03] dark:text-neutral-300 dark:hover:bg-white/[0.04]"
-                    }`}
-                  >
-                    <span>{voice.name}</span>
-                    {selectedVoice.id === voice.id && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                ))}
-              </div>
+      <FloatingActionMenu
+        isOpen={Boolean(voiceMenuPos)}
+        position={voiceMenuPos}
+        onClose={() => setVoiceMenuPos(null)}
+        widthClass="w-72"
+        ariaLabel="Chọn giọng đọc TTS"
+      >
+        {(["vi-VN", "en-US"] as const).map((locale) => (
+          <div key={locale} className="py-1">
+            <div className="px-2.5 py-1 text-[11px] font-bold text-text-muted">
+              {locale === "vi-VN" ? "Tiếng Việt (Edge Neural)" : "Tiếng Anh (Edge Neural)"}
+            </div>
+            {EDGE_VOICES.filter((voice) => voice.locale === locale).map((voice) => (
+              <FloatingActionMenuItem
+                key={voice.id}
+                onClick={() => handleSelectVoice(voice)}
+                icon={
+                  selectedVoice.id === voice.id ? (
+                    <Check aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                  ) : (
+                    <Languages aria-hidden="true" className="h-3.5 w-3.5 text-text-muted" />
+                  )
+                }
+              >
+                {voice.name}
+              </FloatingActionMenuItem>
             ))}
           </div>
-        )}
-      </div>
+        ))}
+      </FloatingActionMenu>
 
       {error && (
-        <div className="absolute bottom-full mb-3 flex max-w-sm items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/50 dark:text-rose-300">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+        <div
+          role="alert"
+          className="absolute bottom-full mb-3 flex max-w-sm items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 shadow-lg dark:border-rose-900/50 dark:bg-rose-950/80 dark:text-rose-200"
+        >
+          <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="ml-1">
-            <X className="h-3.5 w-3.5" />
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Đóng thông báo lỗi đọc giọng nói"
+            className="ml-1 rounded-full p-0.5 hover:bg-rose-500/15 cursor-pointer"
+          >
+            <X aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
@@ -544,10 +582,11 @@ export default function SummaryTtsPlayer({
           stopSpeech(true);
           onClose();
         }}
+        aria-label="Đóng trình đọc giọng nói"
         title="Đóng trình đọc"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-black/[0.04] hover:text-neutral-700 dark:hover:bg-white/[0.06] dark:hover:text-neutral-200"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors motion-reduce:transition-none hover:bg-bg-subtle hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
       >
-        <X className="h-3.5 w-3.5" />
+        <X aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
     </div>
   );

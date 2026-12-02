@@ -16,16 +16,30 @@ import {
   Eye,
   Layers,
   Globe,
+  MoreVertical,
+  Pencil,
 } from "lucide-react";
 import { DocumentItem, UploadProgressItem } from "@/types";
 import ConversationTabHeader from "@/components/conversations/ConversationTabHeader";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  DirectionalViewTransition,
+  navigateWithViewTransition,
+} from "@/components/ui/NavTransition";
+import {
+  ConfirmDialog,
+  FloatingActionMenu,
+  FloatingActionMenuItem,
+  computeFloatingMenuPosition,
+  type FloatingMenuPosition,
+} from "@/components/ui";
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { DocumentViewerKind } from "@/contexts/workspace-context.types";
 import DocumentImageViewer from "./DocumentImageViewer";
 import DocumentPdfViewer from "./DocumentPdfViewer";
+import { DocumentsSkeleton } from "./DocumentsSkeleton";
+import { RenameDocumentModal } from "./RenameDocumentModal";
 import DocumentTextEditor from "./editor/DocumentTextEditor";
 import ImportGoogleDocModal from "./word/ImportGoogleDocModal";
 import {
@@ -43,8 +57,8 @@ import {
 const DocumentWordEditor = dynamic(() => import("./word/DocumentWordEditor"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[560px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#141720] text-neutral-500 dark:text-neutral-400">
-      <Loader2 className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400" />
+    <div className="flex h-full min-h-[480px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-border-default bg-surface-card text-text-muted">
+      <Loader2 className="h-7 w-7 animate-spin motion-reduce:animate-none text-blue-600 dark:text-blue-400" />
       <p className="text-xs font-medium">Đang nạp trình soạn thảo Word SuperDoc…</p>
     </div>
   ),
@@ -55,8 +69,8 @@ const DocumentLegacyDocPreview = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[520px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#141720] text-neutral-500 dark:text-neutral-400">
-        <Loader2 className="h-7 w-7 animate-spin text-blue-600 dark:text-blue-400" />
+      <div className="flex h-full min-h-[480px] w-full flex-col items-center justify-center gap-3 rounded-[24px] border border-border-default bg-surface-card text-text-muted">
+        <Loader2 className="h-7 w-7 animate-spin motion-reduce:animate-none text-blue-600 dark:text-blue-400" />
         <p className="text-xs font-medium">Đang tải bản xem trước tài liệu…</p>
       </div>
     ),
@@ -72,9 +86,11 @@ export interface DocumentsTabProps {
   onClearError?: () => void;
   onUpload?: (files: File[]) => void;
   onImportGoogleDoc?: (url: string, fileName?: string) => Promise<DocumentItem>;
+  onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
   onDelete?: (documentId: string) => void;
   onDownload?: (documentId: string, fileName: string) => void;
   onDocumentUpdated?: (doc: DocumentItem) => void;
+  onNotify?: (variant: "success" | "error", message: string) => void;
   onCreateTargetedQuiz?: (opts: {
     chunkIds: string[];
     sectionTitle: string;
@@ -141,9 +157,11 @@ export default function DocumentsTab({
   onClearError,
   onUpload,
   onImportGoogleDoc,
+  onRename,
   onDelete,
   onDownload,
   onDocumentUpdated,
+  onNotify,
   onCreateTargetedQuiz,
   restoreDocument = null,
   onRestoreDocumentConsumed,
@@ -154,6 +172,11 @@ export default function DocumentsTab({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [renamingDoc, setRenamingDoc] = useState<DocumentItem | null>(null);
+  const [menuState, setMenuState] = useState<{
+    docId: string;
+    position: FloatingMenuPosition;
+  } | null>(null);
   const [showImportGoogleModal, setShowImportGoogleModal] = useState(false);
   const [viewingDocId, setViewingDocId] = useState<string | null>(null);
   const [restoredPdfPage, setRestoredPdfPage] = useState<{
@@ -372,9 +395,12 @@ export default function DocumentsTab({
       isDocxDocument(doc) ||
       isLegacyWordOrOdtDocument(doc)
     ) {
-      setPendingCitationTarget(null);
-      setRestoredPdfPage(null);
-      setViewingDocId(doc.id);
+      setMenuState(null);
+      navigateWithViewTransition("forward", () => {
+        setPendingCitationTarget(null);
+        setRestoredPdfPage(null);
+        setViewingDocId(doc.id);
+      });
       onActiveDocumentChange?.(
         doc.mime_type === "application/pdf"
           ? { docId: doc.id, page: 1 }
@@ -387,9 +413,11 @@ export default function DocumentsTab({
 
   const handleCloseViewer = () => {
     setFocusMode(false);
-    setPendingCitationTarget(null);
-    setRestoredPdfPage(null);
-    setViewingDocId(null);
+    navigateWithViewTransition("back", () => {
+      setPendingCitationTarget(null);
+      setRestoredPdfPage(null);
+      setViewingDocId(null);
+    });
     onActiveDocumentChange?.(null);
   };
 
@@ -467,8 +495,8 @@ export default function DocumentsTab({
     if (doc.ocr_status === "processing") {
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/10 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-400 ring-1 ring-indigo-500/20 ring-inset">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
-          Đang trích xuất...
+          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
+          Đang trích xuất…
         </span>
       );
     }
@@ -479,8 +507,8 @@ export default function DocumentsTab({
     ) {
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:text-purple-400 ring-1 ring-purple-500/20 ring-inset">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-600 dark:text-purple-400" />
-          Đang lập chỉ mục...
+          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-purple-600 dark:text-purple-400" />
+          Đang lập chỉ mục…
         </span>
       );
     }
@@ -496,14 +524,27 @@ export default function DocumentsTab({
 
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 ring-1 ring-amber-500/20 ring-inset">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600 dark:text-amber-400" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-amber-600 dark:text-amber-400" />
         Đang chờ
       </span>
     );
   };
 
-  // 0. Trường hợp người dùng đang xem / chỉnh sửa chi tiết tài liệu (Ảnh, PDF, Markdown / Text / Markup)
-  if (viewingDocId && viewingDoc) {
+  const activeMenuDoc = menuState
+    ? documents.find((d) => d.id === menuState.docId) ?? null
+    : null;
+
+  const activeMenuDocCanPreview = activeMenuDoc
+    ? activeMenuDoc.mime_type.startsWith("image/") ||
+      activeMenuDoc.mime_type === "application/pdf" ||
+      resolveDocumentEditorProfile(activeMenuDoc).mode !== "unsupported" ||
+      isDocxDocument(activeMenuDoc) ||
+      isLegacyWordOrOdtDocument(activeMenuDoc)
+    : false;
+
+  const renderViewerContent = () => {
+    if (!viewingDocId || !viewingDoc) return null;
+
     if (viewingDoc.mime_type.startsWith("image/")) {
       return (
         <DocumentImageViewer
@@ -511,6 +552,8 @@ export default function DocumentsTab({
           initialDocumentId={viewingDocId}
           onClose={handleCloseViewer}
           onDownload={onDownload}
+          onRename={onRename}
+          onNotify={onNotify}
           onActiveImageChange={(docId) => onActiveDocumentChange?.({ docId })}
           className={className}
         />
@@ -530,6 +573,9 @@ export default function DocumentsTab({
             onActiveDocumentChange?.({ docId: viewingDoc.id, page })
           }
           onClose={handleCloseViewer}
+          onDownload={onDownload}
+          onRename={onRename}
+          onNotify={onNotify}
           onDocumentUpdated={onDocumentUpdated}
           onCreateTargetedQuiz={onCreateTargetedQuiz}
           className="w-full"
@@ -547,6 +593,8 @@ export default function DocumentsTab({
             handleCloseViewer();
           }}
           onDownload={onDownload}
+          onRename={onRename}
+          onNotify={onNotify}
           onDocumentUpdated={onDocumentUpdated}
           onCreateTargetedQuiz={onCreateTargetedQuiz}
           citationTarget={pendingCitationTarget}
@@ -566,6 +614,8 @@ export default function DocumentsTab({
             handleCloseViewer();
           }}
           onDownload={onDownload}
+          onRename={onRename}
+          onNotify={onNotify}
           className={className}
         />
       );
@@ -581,6 +631,8 @@ export default function DocumentsTab({
             handleCloseViewer();
           }}
           onDownload={onDownload}
+          onRename={onRename}
+          onNotify={onNotify}
           onDocumentUpdated={onDocumentUpdated}
           citationTarget={pendingCitationTarget}
           onCitationDismiss={() => setPendingCitationTarget(null)}
@@ -588,23 +640,50 @@ export default function DocumentsTab({
         />
       );
     }
+
+    return null;
+  };
+
+  // 0. Trường hợp người dùng đang xem / chỉnh sửa chi tiết tài liệu
+  const viewerNode = renderViewerContent();
+  if (viewerNode) {
+    return (
+      <DirectionalViewTransition>
+        <div
+          key={`doc-viewer-${viewingDocId}`}
+          className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+        >
+          {viewerNode}
+        </div>
+      </DirectionalViewTransition>
+    );
   }
 
-  // 1. Trường hợp chưa có tài liệu nào và không có file đang upload: Empty State tối giản chuẩn Apple HIG
+  // 1. Skeleton khi đang tải danh sách ban đầu
   const hasContent = documents.length > 0 || uploadQueue.length > 0;
 
+  if (isLoading && !hasContent) {
+    return <DocumentsSkeleton />;
+  }
+
+  // 2. Trường hợp chưa có tài liệu nào và không có file đang upload: Empty State tối giản chuẩn Apple HIG
   if (!hasContent && !isLoading) {
     return (
-      <div
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        className={`relative flex w-full flex-1 flex-col items-center justify-center rounded-3xl transition-all duration-200 select-none ${
-          isDragging
-            ? "border-2 border-dashed border-indigo-500/60 bg-indigo-500/[0.04] dark:bg-indigo-500/[0.08]"
-            : "border border-transparent"
-        } px-6 py-16 text-center ${className}`}
-      >
+      <DirectionalViewTransition>
+        <div
+          key="doc-empty"
+          className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6 ${className}`}
+        >
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`relative flex w-full flex-1 flex-col items-center justify-center rounded-3xl transition-colors duration-200 motion-reduce:transition-none select-none ${
+              isDragging
+                ? "border-2 border-dashed border-indigo-500/60 bg-indigo-500/[0.04] dark:bg-indigo-500/[0.08]"
+                : "border border-transparent"
+            } px-6 py-12 text-center`}
+          >
         <input
           ref={fileInputRef}
           type="file"
@@ -674,112 +753,129 @@ export default function DocumentsTab({
             isOpen={showImportGoogleModal}
             onClose={() => setShowImportGoogleModal(false)}
             onImport={onImportGoogleDoc}
+            onImported={(created) =>
+              onNotify?.("success", `Đã nhập "${created.file_name}" từ Google Docs.`)
+            }
           />
         )}
-      </div>
+          </div>
+        </div>
+      </DirectionalViewTransition>
     );
   }
 
-  // 2. Trường hợp đã có tài liệu hoặc đang tải lên: Danh sách tài liệu chuẩn Apple HIG
+  // 3. Trường hợp đã có tài liệu hoặc đang tải lên: Danh sách tài liệu chuẩn Apple HIG
   return (
-    <div
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      className={`flex w-full flex-col gap-6 ${className}`}
-    >
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept={ACCEPTED_FILE_EXTENSIONS}
-        className="hidden"
-        onChange={handleFileChange}
-      />
-
-      {/* Thông báo lỗi nếu có */}
-      {errorMessage && (
-        <div className="flex items-center justify-between rounded-[18px] border border-rose-500/20 bg-rose-500/[0.08] p-4 text-sm text-rose-700 dark:text-rose-400 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span className="font-medium">{errorMessage}</span>
-          </div>
-          <button
-            onClick={onClearError}
-            type="button"
-            className="rounded-full p-1 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Thanh Header của Tab — ConversationTabHeader dùng chung */}
-      <ConversationTabHeader
-        title="Tài liệu đã tải lên"
-        count={filteredDocuments.length}
-        description={
-          filterType !== "all"
-            ? `Hiển thị ${filteredDocuments.length} của ${documents.length} tài liệu`
-            : undefined
-        }
-        search={{
-          value: searchQuery,
-          onChange: setSearchQuery,
-          placeholder: "Tìm theo tên tài liệu…",
+    <DirectionalViewTransition>
+      <div
+        key="doc-list"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onScroll={() => {
+          if (menuState) setMenuState(null);
         }}
+        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6 ${className}`}
+      >
+        <div className="flex flex-col gap-6">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ACCEPTED_FILE_EXTENSIONS}
+            className="hidden"
+            onChange={handleFileChange}
+          />
 
-        filterSlot={
-          <div className="flex items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.05] p-1 shadow-2xs">
-            {/* Nút: Tất cả tài liệu */}
-            <button
-              type="button"
-              onClick={() => setFilterType("all")}
-              aria-pressed={filterType === "all"}
-              title={`Tất cả tài liệu (${documents.length})`}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                filterType === "all"
-                  ? "bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 shadow-2xs"
-                  : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              <Layers aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Tất cả</span>
-            </button>
+          {/* Thông báo lỗi nếu có */}
+          {errorMessage && (
+            <div className="flex items-center justify-between rounded-[18px] border border-rose-500/20 bg-rose-500/[0.08] p-4 text-sm text-rose-700 dark:text-rose-400 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span className="font-medium">{errorMessage}</span>
+              </div>
+              <button
+                onClick={onClearError}
+                type="button"
+                aria-label="Đóng thông báo lỗi"
+                className="rounded-full p-1 text-rose-500 hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
-            {/* Nút: Chỉ Tài liệu văn bản */}
-            <button
-              type="button"
-              onClick={() => setFilterType("pdf")}
-              aria-pressed={filterType === "pdf"}
-              title={`Tài liệu văn bản (${pdfCount})`}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                filterType === "pdf"
-                  ? "bg-white dark:bg-neutral-800 text-rose-600 dark:text-rose-400 shadow-2xs"
-                  : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              <FileText aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Văn bản (<span className="tabular-nums">{pdfCount}</span>)</span>
-            </button>
+          {/* Thanh Header của Tab — ConversationTabHeader sticky dùng chung */}
+          <ConversationTabHeader
+            sticky
+            className="-mt-4 pt-4 sm:-mt-6 sm:pt-6"
+            title="Tài liệu đã tải lên"
+            count={filteredDocuments.length}
+            description={
+              filterType !== "all"
+                ? `Hiển thị ${filteredDocuments.length} của ${documents.length} tài liệu`
+                : undefined
+            }
+            search={{
+              value: searchQuery,
+              onChange: setSearchQuery,
+              placeholder: "Tìm theo tên tài liệu…",
+            }}
+            filterSlot={
+              <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-default bg-bg-subtle/80 p-1 shadow-2xs">
+                {/* Nút: Tất cả tài liệu */}
+                <button
+                  type="button"
+                  onClick={() => setFilterType("all")}
+                  aria-pressed={filterType === "all"}
+                  title={`Tất cả tài liệu (${documents.length})`}
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                    filterType === "all"
+                      ? "bg-surface-card text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                      : "text-text-muted hover:text-text-primary"
+                  }`}
+                >
+                  <Layers aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>Tất cả</span>
+                </button>
 
-            {/* Nút: Chỉ Hình ảnh */}
-            <button
-              type="button"
-              onClick={() => setFilterType("image")}
-              aria-pressed={filterType === "image"}
-              title={`Hình ảnh (${imageCount})`}
-              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                filterType === "image"
-                  ? "bg-white dark:bg-neutral-800 text-emerald-600 dark:text-emerald-400 shadow-2xs"
-                  : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
-              }`}
-            >
-              <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Ảnh (<span className="tabular-nums">{imageCount}</span>)</span>
-            </button>
-          </div>
-        }
+                {/* Nút: Chỉ Tài liệu */}
+                <button
+                  type="button"
+                  onClick={() => setFilterType("pdf")}
+                  aria-pressed={filterType === "pdf"}
+                  title={`Tài liệu văn bản (${pdfCount})`}
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                    filterType === "pdf"
+                      ? "bg-surface-card text-rose-600 dark:text-rose-400 shadow-2xs"
+                      : "text-text-muted hover:text-text-primary"
+                  }`}
+                >
+                  <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Tài liệu (<span className="tabular-nums">{pdfCount}</span>)
+                  </span>
+                </button>
+
+                {/* Nút: Chỉ Hình ảnh */}
+                <button
+                  type="button"
+                  onClick={() => setFilterType("image")}
+                  aria-pressed={filterType === "image"}
+                  title={`Hình ảnh (${imageCount})`}
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                    filterType === "image"
+                      ? "bg-surface-card text-emerald-600 dark:text-emerald-400 shadow-2xs"
+                      : "text-text-muted hover:text-text-primary"
+                  }`}
+                >
+                  <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Ảnh (<span className="tabular-nums">{imageCount}</span>)
+                  </span>
+                </button>
+              </div>
+            }
         actions={
           <div className="flex items-center gap-2">
             {onImportGoogleDoc && (
@@ -886,7 +982,7 @@ export default function DocumentsTab({
               )}
             </div>
             <p className="text-sm font-semibold font-heading text-neutral-900 dark:text-white">
-              Không có tài liệu {filterType === "pdf" ? "văn bản" : "hình ảnh"} nào
+              Không có {filterType === "pdf" ? "tài liệu văn bản" : "hình ảnh"} nào
             </p>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
               Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học.
@@ -908,12 +1004,6 @@ export default function DocumentsTab({
             const isGoogleDoc = isGoogleDocsImported(doc);
             const textProfile = resolveDocumentEditorProfile(doc);
             const isEditableText = textProfile.mode !== "unsupported";
-            const canPreviewInline =
-              isImage ||
-              doc.mime_type === "application/pdf" ||
-              isEditableText ||
-              isDocx ||
-              isLegacyWord;
             const formatBadge = getDocumentFormatBadge(doc);
             const cardBadgeClass = isImage
               ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-500/15"
@@ -981,94 +1071,162 @@ export default function DocumentsTab({
                   </div>
                 </button>
 
-                {/* Trạng thái & Nút thao tác */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-black/[0.04] dark:border-white/[0.06]">
-                  {renderStatusBadge(doc)}
+                  {/* Trạng thái & Nút tùy chọn (FloatingActionMenu) */}
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
+                    {renderStatusBadge(doc)}
 
-                  <div className="flex items-center gap-1.5">
-                    {/* Nút Xem chi tiết (Eye Icon) */}
-                    {canPreviewInline && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCardClick(doc);
-                        }}
-                        aria-label={
-                          doc.mime_type === "application/pdf"
-                            ? "Xem tài liệu PDF"
-                            : isDocx
-                              ? "Mở & chỉnh sửa tài liệu Word (SuperDoc)"
-                              : isLegacyWord
-                                ? "Xem trước nội dung tài liệu"
-                                : isEditableText
-                                  ? "Mở trình đọc & soạn thảo trực tiếp"
-                                  : "Xem hình ảnh"
+                    <button
+                      type="button"
+                      data-menu-trigger="true"
+                      aria-haspopup="menu"
+                      aria-expanded={menuState?.docId === doc.id}
+                      aria-label={`Tùy chọn cho ${doc.file_name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (menuState?.docId === doc.id) {
+                          setMenuState(null);
+                          return;
                         }
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 shadow-2xs transition-[background-color,transform,color] duration-150 motion-reduce:transition-none hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </button>
-                    )}
-
-                    {/* Nút Tải về */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDownload?.(doc.id, doc.file_name);
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setMenuState({
+                          docId: doc.id,
+                          position: computeFloatingMenuPosition(rect, {
+                            menuWidth: 208,
+                            menuHeight: 196,
+                          }),
+                        });
                       }}
-                      aria-label="Tải về tệp gốc"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 shadow-2xs transition-[background-color,transform,color] duration-150 motion-reduce:transition-none hover:bg-neutral-200/80 dark:hover:bg-white/[0.12] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-500/30 focus-visible:outline-none"
+                      className={`flex h-9 w-9 items-center justify-center rounded-full border transition-[background-color,transform,color] duration-150 motion-reduce:transition-none active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none ${
+                        menuState?.docId === doc.id
+                          ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
+                          : "border-border-default bg-bg-subtle/75 text-text-secondary hover:bg-bg-subtle hover:text-text-primary"
+                      }`}
                     >
-                      <Download className="h-4 w-4" />
-                    </button>
-
-                    {/* Nút Xóa */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        confirmDelete(doc.id);
-                      }}
-                      aria-label="Xóa tài liệu"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-400 shadow-2xs transition-[background-color,transform,color] duration-150 motion-reduce:transition-none hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-rose-500/30 focus-visible:outline-none"
-                    >
-                      <Trash2 className="h-4 w-4" />
+                      <MoreVertical aria-hidden="true" className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })
+          )}
+        </div>
+        </div>
 
-      {/* Modal nhập nhanh từ Google Docs */}
-      {onImportGoogleDoc && (
-        <ImportGoogleDocModal
-          isOpen={showImportGoogleModal}
-          onClose={() => setShowImportGoogleModal(false)}
-          onImport={onImportGoogleDoc}
-        />
-      )}
-
-      {/* Modal xác nhận xóa chuẩn Apple Destructive Alert (ConfirmDialog dùng chung) */}
-      <ConfirmDialog
-        isOpen={!!deletingId}
-        title="Xác nhận xóa tài liệu"
-        description="Bạn có chắc chắn muốn xóa tài liệu này không? File gốc trên Cloudflare R2 và toàn bộ dữ liệu văn bản đã trích xuất sẽ bị xóa vĩnh viễn."
-        confirmLabel="Xác nhận xóa"
-        cancelLabel="Hủy bỏ"
-        tone="danger"
-        onClose={() => setDeletingId(null)}
-        onConfirm={() => {
-          if (deletingId) {
-            onDelete?.(deletingId);
-            setDeletingId(null);
+        {/* Menu thao tác cho thẻ tài liệu */}
+        <FloatingActionMenu
+          isOpen={!!activeMenuDoc && !!menuState}
+          position={menuState?.position ?? null}
+          onClose={() => setMenuState(null)}
+          widthClass="w-52"
+          ariaLabel={
+            activeMenuDoc
+              ? `Hành động cho ${activeMenuDoc.file_name}`
+              : "Hành động tài liệu"
           }
-        }}
-      />
-    </div>
+        >
+          {activeMenuDoc && (
+            <>
+              {activeMenuDocCanPreview && (
+                <FloatingActionMenuItem
+                  icon={<Eye className="h-4 w-4" />}
+                  onClick={() => {
+                    const doc = activeMenuDoc;
+                    setMenuState(null);
+                    handleCardClick(doc);
+                  }}
+                >
+                  Mở xem / sửa
+                </FloatingActionMenuItem>
+              )}
+
+              {onRename && (
+                <FloatingActionMenuItem
+                  icon={<Pencil className="h-4 w-4" />}
+                  onClick={() => {
+                    const doc = activeMenuDoc;
+                    setMenuState(null);
+                    setRenamingDoc(doc);
+                  }}
+                >
+                  Đổi tên tài liệu
+                </FloatingActionMenuItem>
+              )}
+
+              {onDownload && (
+                <FloatingActionMenuItem
+                  icon={<Download className="h-4 w-4" />}
+                  onClick={() => {
+                    const doc = activeMenuDoc;
+                    setMenuState(null);
+                    onDownload(doc.id, doc.file_name);
+                  }}
+                >
+                  Tải tệp gốc
+                </FloatingActionMenuItem>
+              )}
+
+              <div
+                className="my-1 border-t border-border-subtle"
+                role="separator"
+              />
+
+              <FloatingActionMenuItem
+                icon={<Trash2 className="h-4 w-4" />}
+                tone="danger"
+                onClick={() => {
+                  const doc = activeMenuDoc;
+                  setMenuState(null);
+                  confirmDelete(doc.id);
+                }}
+              >
+                Xóa tài liệu
+              </FloatingActionMenuItem>
+            </>
+          )}
+        </FloatingActionMenu>
+
+        {/* Modal nhập nhanh từ Google Docs */}
+        {onImportGoogleDoc && (
+          <ImportGoogleDocModal
+            isOpen={showImportGoogleModal}
+            onClose={() => setShowImportGoogleModal(false)}
+            onImport={onImportGoogleDoc}
+            onImported={(created) =>
+              onNotify?.("success", `Đã nhập "${created.file_name}" từ Google Docs.`)
+            }
+          />
+        )}
+
+        {/* Modal đổi tên tài liệu */}
+        {onRename && renamingDoc && (
+          <RenameDocumentModal
+            isOpen={!!renamingDoc}
+            currentFileName={renamingDoc.file_name}
+            onClose={() => setRenamingDoc(null)}
+            onSubmit={async (nextFileName) => {
+              await onRename(renamingDoc.id, nextFileName);
+              onNotify?.("success", `Đã đổi tên thành "${nextFileName}".`);
+            }}
+          />
+        )}
+
+        {/* Modal xác nhận xóa chuẩn Apple Destructive Alert (ConfirmDialog dùng chung) */}
+        <ConfirmDialog
+          isOpen={!!deletingId}
+          title="Xác nhận xóa tài liệu"
+          description="Bạn có chắc chắn muốn xóa tài liệu này không? File gốc trên Cloudflare R2 và toàn bộ dữ liệu văn bản đã trích xuất sẽ bị xóa vĩnh viễn."
+          confirmLabel="Xác nhận xóa"
+          cancelLabel="Hủy bỏ"
+          tone="danger"
+          onClose={() => setDeletingId(null)}
+          onConfirm={() => {
+            if (deletingId) {
+              onDelete?.(deletingId);
+              setDeletingId(null);
+            }
+          }}
+        />
+      </div>
+    </DirectionalViewTransition>
   );
 }

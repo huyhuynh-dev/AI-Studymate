@@ -23,16 +23,16 @@ export default function SummarySkeleton({
         <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto mb-8 sm:mb-12">
           <div className="relative mb-5 flex items-center justify-center">
             {/* Outer Pulsing Glow */}
-            <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-indigo-500/30 to-purple-600/30 blur-lg animate-pulse" />
+            <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-indigo-500/30 to-purple-600/30 blur-lg animate-pulse motion-reduce:animate-none" />
 
             <StudyMateAiIcon
               variant="full"
-              className="relative h-16 w-16 sm:h-20 sm:w-20 animate-pulse"
+              className="relative h-16 w-16 sm:h-20 sm:w-20 animate-pulse motion-reduce:animate-none"
             />
           </div>
 
           <h3 className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-            AI đang đọc tài liệu và xây dựng bản tóm tắt...
+            AI đang đọc tài liệu và xây dựng bản tóm tắt…
           </h3>
           <p className="mt-2 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed max-w-sm">
             Đang phân tích cấu trúc, trích xuất luận điểm cốt lõi, công thức và thiết lập các khối ghi chú thông minh cho bạn.
@@ -40,7 +40,7 @@ export default function SummarySkeleton({
 
           {/* Progress indicator bar Apple Pill */}
           <div className="w-48 h-1.5 bg-black/[0.04] dark:bg-white/[0.08] rounded-full mt-5 overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full animate-[progress_1.5s_ease-in-out_infinite]" />
+            <div className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full animate-[progress_1.5s_ease-in-out_infinite] motion-reduce:animate-none" />
           </div>
         </div>
       )}
@@ -49,8 +49,8 @@ export default function SummarySkeleton({
       <div className="w-full max-w-3xl space-y-6 opacity-75">
         {/* Title Shimmer */}
         <div className="space-y-2">
-          <div className="h-8 w-2/3 rounded-xl bg-black/[0.06] dark:bg-white/[0.08] animate-pulse" />
-          <div className="h-3.5 w-1/3 rounded-lg bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+          <div className="h-8 w-2/3 rounded-xl bg-black/[0.06] dark:bg-white/[0.08] animate-pulse motion-reduce:animate-none" />
+          <div className="h-3.5 w-1/3 rounded-lg bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
         </div>
 
         {/* Hairline Divider */}
@@ -58,36 +58,36 @@ export default function SummarySkeleton({
 
         {/* Section 1 */}
         <div className="space-y-3">
-          <div className="h-5 w-1/2 rounded-lg bg-black/[0.06] dark:bg-white/[0.08] animate-pulse" />
+          <div className="h-5 w-1/2 rounded-lg bg-black/[0.06] dark:bg-white/[0.08] animate-pulse motion-reduce:animate-none" />
           <div className="space-y-2">
-            <div className="h-3.5 w-full rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
-            <div className="h-3.5 w-11/12 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
-            <div className="h-3.5 w-4/5 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+            <div className="h-3.5 w-full rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-11/12 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-4/5 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
           </div>
         </div>
 
         {/* Section 2 (Bullet items) */}
         <div className="space-y-3 pl-4 border-l-2 border-indigo-400/40 dark:border-indigo-500/30">
           <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-indigo-500/60 animate-pulse" />
-            <div className="h-3.5 w-2/3 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+            <div className="h-2 w-2 rounded-full bg-indigo-500/60 animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-2/3 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-indigo-500/60 animate-pulse" />
-            <div className="h-3.5 w-4/5 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+            <div className="h-2 w-2 rounded-full bg-indigo-500/60 animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-4/5 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-indigo-500/60 animate-pulse" />
-            <div className="h-3.5 w-1/2 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+            <div className="h-2 w-2 rounded-full bg-indigo-500/60 animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-1/2 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
           </div>
         </div>
 
         {/* Section 3 */}
         <div className="space-y-3">
-          <div className="h-5 w-2/5 rounded-lg bg-black/[0.06] dark:bg-white/[0.08] animate-pulse" />
+          <div className="h-5 w-2/5 rounded-lg bg-black/[0.06] dark:bg-white/[0.08] animate-pulse motion-reduce:animate-none" />
           <div className="space-y-2">
-            <div className="h-3.5 w-full rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
-            <div className="h-3.5 w-5/6 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+            <div className="h-3.5 w-full rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
+            <div className="h-3.5 w-5/6 rounded-md bg-black/[0.04] dark:bg-white/[0.05] animate-pulse motion-reduce:animate-none" />
           </div>
         </div>
       </div>

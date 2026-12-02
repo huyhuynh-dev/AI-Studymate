@@ -5,6 +5,7 @@ import {
     Get,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
     Put,
     Query,
@@ -20,6 +21,7 @@ import { CompleteUploadDto } from './dto/complete-upload.dto.js';
 import { UpdateDocumentContentDto } from './dto/update-document-content.dto.js';
 import { OverwriteVersionDto } from './dto/complete-overwrite.dto.js';
 import { ImportGoogleDocDto } from './dto/import-google-doc.dto.js';
+import { RenameDocumentDto } from './dto/rename-document.dto.js';
 import { StageAgentSnapshotDto } from './dto/stage-agent-snapshot.dto.js';
 
 @Controller('documents')
@@ -188,6 +190,15 @@ export class DocumentsController {
             this.getUserId(req),
             id,
         );
+    }
+
+    @Patch(':id')
+    async renameDocument(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: RenameDocumentDto,
+    ) {
+        return this.documentsService.renameDocument(this.getUserId(req), id, dto);
     }
 
     @Delete(':id')

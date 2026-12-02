@@ -246,6 +246,55 @@ body {
   font-family: var(--font-sans), sans-serif !important;
 }
 
+/* BlockNote editor surface & typography scoped seamlessly to StudyMate Dark/Light theme */
+.bn-container .bn-editor {
+  background: transparent !important;
+  color: var(--text-primary);
+  padding-inline: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .bn-container .bn-editor {
+    padding-inline: 1.5rem;
+  }
+}
+
+:is(.dark, [data-theme="dark"]) .bn-container[data-color-scheme="dark"],
+:is(.dark, [data-theme="dark"]) .bn-container {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--text-primary);
+  --bn-colors-menu-background: #181c27;
+  --bn-colors-menu-text: var(--text-primary);
+  --bn-colors-tooltip-background: #1f2433;
+  --bn-colors-tooltip-text: var(--text-primary);
+  --bn-colors-hovered-background: rgba(255, 255, 255, 0.06);
+  --bn-colors-hovered-text: #ffffff;
+  --bn-colors-selected-background: rgba(99, 102, 241, 0.2);
+  --bn-colors-selected-text: #c7d2fe;
+  --bn-colors-border: rgba(255, 255, 255, 0.09);
+  --bn-colors-side-menu: rgba(255, 255, 255, 0.45);
+  --bn-colors-shadow: rgba(0, 0, 0, 0.52);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .bn-container[data-color-scheme="dark"],
+  :root:not(.light) .bn-container {
+    --bn-colors-editor-background: transparent;
+    --bn-colors-editor-text: var(--text-primary);
+    --bn-colors-menu-background: #181c27;
+    --bn-colors-menu-text: var(--text-primary);
+    --bn-colors-tooltip-background: #1f2433;
+    --bn-colors-tooltip-text: var(--text-primary);
+    --bn-colors-hovered-background: rgba(255, 255, 255, 0.06);
+    --bn-colors-hovered-text: #ffffff;
+    --bn-colors-selected-background: rgba(99, 102, 241, 0.2);
+    --bn-colors-selected-text: #c7d2fe;
+    --bn-colors-border: rgba(255, 255, 255, 0.09);
+    --bn-colors-side-menu: rgba(255, 255, 255, 0.45);
+    --bn-colors-shadow: rgba(0, 0, 0, 0.52);
+  }
+}
+
 /* Bảo đảm tiêu đề trong Markdown Prose và BlockNote sử dụng font-heading */
 .prose h1,
 .prose h2,

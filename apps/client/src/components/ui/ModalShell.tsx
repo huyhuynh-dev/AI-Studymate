@@ -27,7 +27,8 @@ export interface ModalShellProps {
   isOpen: boolean;
   onClose: () => void;
   role?: "dialog" | "alertdialog";
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
+  noPadding?: boolean;
   disableDismiss?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   labelledBy?: string;
@@ -39,6 +40,7 @@ export interface ModalShellProps {
 const SIZE_CLASSES: Record<NonNullable<ModalShellProps["size"]>, string> = {
   sm: "max-w-sm",
   md: "max-w-md",
+  lg: "max-w-2xl",
 };
 
 /**
@@ -50,6 +52,7 @@ export function ModalShell({
   onClose,
   role = "dialog",
   size = "md",
+  noPadding = false,
   disableDismiss = false,
   initialFocusRef,
   labelledBy,
@@ -147,7 +150,9 @@ export function ModalShell({
         aria-labelledby={resolvedLabelledBy}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className={`relative z-10 my-auto w-full ${SIZE_CLASSES[size]} rounded-[20px] bg-white dark:bg-[#12151C] p-6 shadow-2xl border border-[#E5EEFF] dark:border-white/[0.12] overscroll-contain outline-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${className}`.trim()}
+        className={`relative z-10 my-auto w-full ${SIZE_CLASSES[size]} max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] rounded-[20px] sm:rounded-[22px] bg-white dark:bg-[#12151C] ${
+          noPadding ? "flex flex-col overflow-hidden" : "p-6 overflow-y-auto"
+        } shadow-2xl border border-[#E5EEFF] dark:border-white/[0.12] overscroll-contain outline-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${className}`.trim()}
       >
         {children}
       </div>
@@ -164,6 +169,7 @@ export interface ModalHeaderProps {
   titleId?: string;
   onClose?: () => void;
   closeDisabled?: boolean;
+  className?: string;
 }
 
 export function ModalHeader({
@@ -174,9 +180,10 @@ export function ModalHeader({
   titleId,
   onClose,
   closeDisabled = false,
+  className = "",
 }: ModalHeaderProps) {
   return (
-    <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E5EEFF] dark:border-white/[0.08] select-none">
+    <div className={`flex items-start justify-between gap-3 pb-4 border-b border-[#E5EEFF] dark:border-white/[0.08] select-none ${className}`.trim()}>
       <div className="flex items-center gap-3 min-w-0">
         {icon ? (
           <div

@@ -9,6 +9,15 @@ export class SummariesRepoService {
     async createSummary(data: Prisma.SummaryUncheckedCreateInput): Promise<Summary> {
         return await this.prisma.summary.create({
             data,
+            include: {
+                document: {
+                    select: {
+                        id: true,
+                        file_name: true,
+                        mime_type: true,
+                    },
+                },
+            },
         });
     }
 
@@ -16,6 +25,15 @@ export class SummariesRepoService {
         return await this.prisma.summary.findMany({
             where: { conversation_id: conversationId },
             orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+            include: {
+                document: {
+                    select: {
+                        id: true,
+                        file_name: true,
+                        mime_type: true,
+                    },
+                },
+            },
         });
     }
 
@@ -28,7 +46,7 @@ export class SummariesRepoService {
     async getSummaryListL1ByConversationId(
         conversationId: string,
         limit = 15,
-    ): Promise<Array<{ id: string; title: string; document_id: string | null; updated_at: Date }>> {
+    ): Promise<Array<{ id: string; title: string; document_id: string | null; source: string; updated_at: Date }>> {
         return await this.prisma.summary.findMany({
             where: { conversation_id: conversationId },
             orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
@@ -37,6 +55,7 @@ export class SummariesRepoService {
                 id: true,
                 title: true,
                 document_id: true,
+                source: true,
                 updated_at: true,
             },
         });

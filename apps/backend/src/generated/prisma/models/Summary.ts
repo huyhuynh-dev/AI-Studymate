@@ -28,6 +28,7 @@ export type SummaryMinAggregateOutputType = {
   id: string | null
   conversation_id: string | null
   document_id: string | null
+  source: string | null
   title: string | null
   pdf_storage_key: string | null
   created_at: Date | null
@@ -38,6 +39,7 @@ export type SummaryMaxAggregateOutputType = {
   id: string | null
   conversation_id: string | null
   document_id: string | null
+  source: string | null
   title: string | null
   pdf_storage_key: string | null
   created_at: Date | null
@@ -48,6 +50,8 @@ export type SummaryCountAggregateOutputType = {
   id: number
   conversation_id: number
   document_id: number
+  source: number
+  source_meta: number
   title: number
   content_json: number
   pdf_storage_key: number
@@ -61,6 +65,7 @@ export type SummaryMinAggregateInputType = {
   id?: true
   conversation_id?: true
   document_id?: true
+  source?: true
   title?: true
   pdf_storage_key?: true
   created_at?: true
@@ -71,6 +76,7 @@ export type SummaryMaxAggregateInputType = {
   id?: true
   conversation_id?: true
   document_id?: true
+  source?: true
   title?: true
   pdf_storage_key?: true
   created_at?: true
@@ -81,6 +87,8 @@ export type SummaryCountAggregateInputType = {
   id?: true
   conversation_id?: true
   document_id?: true
+  source?: true
+  source_meta?: true
   title?: true
   content_json?: true
   pdf_storage_key?: true
@@ -165,6 +173,8 @@ export type SummaryGroupByOutputType = {
   id: string
   conversation_id: string
   document_id: string | null
+  source: string
+  source_meta: runtime.JsonValue | null
   title: string
   content_json: runtime.JsonValue
   pdf_storage_key: string | null
@@ -197,6 +207,8 @@ export type SummaryWhereInput = {
   id?: Prisma.UuidFilter<"Summary"> | string
   conversation_id?: Prisma.UuidFilter<"Summary"> | string
   document_id?: Prisma.UuidNullableFilter<"Summary"> | string | null
+  source?: Prisma.StringFilter<"Summary"> | string
+  source_meta?: Prisma.JsonNullableFilter<"Summary">
   title?: Prisma.StringFilter<"Summary"> | string
   content_json?: Prisma.JsonFilter<"Summary">
   pdf_storage_key?: Prisma.StringNullableFilter<"Summary"> | string | null
@@ -210,6 +222,8 @@ export type SummaryOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   conversation_id?: Prisma.SortOrder
   document_id?: Prisma.SortOrderInput | Prisma.SortOrder
+  source?: Prisma.SortOrder
+  source_meta?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   content_json?: Prisma.SortOrder
   pdf_storage_key?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -226,6 +240,8 @@ export type SummaryWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.SummaryWhereInput | Prisma.SummaryWhereInput[]
   conversation_id?: Prisma.UuidFilter<"Summary"> | string
   document_id?: Prisma.UuidNullableFilter<"Summary"> | string | null
+  source?: Prisma.StringFilter<"Summary"> | string
+  source_meta?: Prisma.JsonNullableFilter<"Summary">
   title?: Prisma.StringFilter<"Summary"> | string
   content_json?: Prisma.JsonFilter<"Summary">
   pdf_storage_key?: Prisma.StringNullableFilter<"Summary"> | string | null
@@ -239,6 +255,8 @@ export type SummaryOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   conversation_id?: Prisma.SortOrder
   document_id?: Prisma.SortOrderInput | Prisma.SortOrder
+  source?: Prisma.SortOrder
+  source_meta?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   content_json?: Prisma.SortOrder
   pdf_storage_key?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -256,6 +274,8 @@ export type SummaryScalarWhereWithAggregatesInput = {
   id?: Prisma.UuidWithAggregatesFilter<"Summary"> | string
   conversation_id?: Prisma.UuidWithAggregatesFilter<"Summary"> | string
   document_id?: Prisma.UuidNullableWithAggregatesFilter<"Summary"> | string | null
+  source?: Prisma.StringWithAggregatesFilter<"Summary"> | string
+  source_meta?: Prisma.JsonNullableWithAggregatesFilter<"Summary">
   title?: Prisma.StringWithAggregatesFilter<"Summary"> | string
   content_json?: Prisma.JsonWithAggregatesFilter<"Summary">
   pdf_storage_key?: Prisma.StringNullableWithAggregatesFilter<"Summary"> | string | null
@@ -265,6 +285,8 @@ export type SummaryScalarWhereWithAggregatesInput = {
 
 export type SummaryCreateInput = {
   id?: string
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -278,6 +300,8 @@ export type SummaryUncheckedCreateInput = {
   id?: string
   conversation_id: string
   document_id?: string | null
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -287,6 +311,8 @@ export type SummaryUncheckedCreateInput = {
 
 export type SummaryUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -300,6 +326,8 @@ export type SummaryUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
   document_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -311,6 +339,8 @@ export type SummaryCreateManyInput = {
   id?: string
   conversation_id: string
   document_id?: string | null
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -320,6 +350,8 @@ export type SummaryCreateManyInput = {
 
 export type SummaryUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -331,6 +363,8 @@ export type SummaryUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
   document_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -352,6 +386,8 @@ export type SummaryCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   conversation_id?: Prisma.SortOrder
   document_id?: Prisma.SortOrder
+  source?: Prisma.SortOrder
+  source_meta?: Prisma.SortOrder
   title?: Prisma.SortOrder
   content_json?: Prisma.SortOrder
   pdf_storage_key?: Prisma.SortOrder
@@ -363,6 +399,7 @@ export type SummaryMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   conversation_id?: Prisma.SortOrder
   document_id?: Prisma.SortOrder
+  source?: Prisma.SortOrder
   title?: Prisma.SortOrder
   pdf_storage_key?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
@@ -373,6 +410,7 @@ export type SummaryMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   conversation_id?: Prisma.SortOrder
   document_id?: Prisma.SortOrder
+  source?: Prisma.SortOrder
   title?: Prisma.SortOrder
   pdf_storage_key?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
@@ -465,6 +503,8 @@ export type SummaryUncheckedUpdateManyWithoutDocumentNestedInput = {
 
 export type SummaryCreateWithoutConversationInput = {
   id?: string
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -476,6 +516,8 @@ export type SummaryCreateWithoutConversationInput = {
 export type SummaryUncheckedCreateWithoutConversationInput = {
   id?: string
   document_id?: string | null
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -516,6 +558,8 @@ export type SummaryScalarWhereInput = {
   id?: Prisma.UuidFilter<"Summary"> | string
   conversation_id?: Prisma.UuidFilter<"Summary"> | string
   document_id?: Prisma.UuidNullableFilter<"Summary"> | string | null
+  source?: Prisma.StringFilter<"Summary"> | string
+  source_meta?: Prisma.JsonNullableFilter<"Summary">
   title?: Prisma.StringFilter<"Summary"> | string
   content_json?: Prisma.JsonFilter<"Summary">
   pdf_storage_key?: Prisma.StringNullableFilter<"Summary"> | string | null
@@ -525,6 +569,8 @@ export type SummaryScalarWhereInput = {
 
 export type SummaryCreateWithoutDocumentInput = {
   id?: string
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -536,6 +582,8 @@ export type SummaryCreateWithoutDocumentInput = {
 export type SummaryUncheckedCreateWithoutDocumentInput = {
   id?: string
   conversation_id: string
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -572,6 +620,8 @@ export type SummaryUpdateManyWithWhereWithoutDocumentInput = {
 export type SummaryCreateManyConversationInput = {
   id?: string
   document_id?: string | null
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -581,6 +631,8 @@ export type SummaryCreateManyConversationInput = {
 
 export type SummaryUpdateWithoutConversationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -592,6 +644,8 @@ export type SummaryUpdateWithoutConversationInput = {
 export type SummaryUncheckedUpdateWithoutConversationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   document_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -602,6 +656,8 @@ export type SummaryUncheckedUpdateWithoutConversationInput = {
 export type SummaryUncheckedUpdateManyWithoutConversationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   document_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -612,6 +668,8 @@ export type SummaryUncheckedUpdateManyWithoutConversationInput = {
 export type SummaryCreateManyDocumentInput = {
   id?: string
   conversation_id: string
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: string | null
@@ -621,6 +679,8 @@ export type SummaryCreateManyDocumentInput = {
 
 export type SummaryUpdateWithoutDocumentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -632,6 +692,8 @@ export type SummaryUpdateWithoutDocumentInput = {
 export type SummaryUncheckedUpdateWithoutDocumentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -642,6 +704,8 @@ export type SummaryUncheckedUpdateWithoutDocumentInput = {
 export type SummaryUncheckedUpdateManyWithoutDocumentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -655,6 +719,8 @@ export type SummarySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   id?: boolean
   conversation_id?: boolean
   document_id?: boolean
+  source?: boolean
+  source_meta?: boolean
   title?: boolean
   content_json?: boolean
   pdf_storage_key?: boolean
@@ -668,6 +734,8 @@ export type SummarySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   id?: boolean
   conversation_id?: boolean
   document_id?: boolean
+  source?: boolean
+  source_meta?: boolean
   title?: boolean
   content_json?: boolean
   pdf_storage_key?: boolean
@@ -681,6 +749,8 @@ export type SummarySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   id?: boolean
   conversation_id?: boolean
   document_id?: boolean
+  source?: boolean
+  source_meta?: boolean
   title?: boolean
   content_json?: boolean
   pdf_storage_key?: boolean
@@ -694,6 +764,8 @@ export type SummarySelectScalar = {
   id?: boolean
   conversation_id?: boolean
   document_id?: boolean
+  source?: boolean
+  source_meta?: boolean
   title?: boolean
   content_json?: boolean
   pdf_storage_key?: boolean
@@ -701,7 +773,7 @@ export type SummarySelectScalar = {
   updated_at?: boolean
 }
 
-export type SummaryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversation_id" | "document_id" | "title" | "content_json" | "pdf_storage_key" | "created_at" | "updated_at", ExtArgs["result"]["summary"]>
+export type SummaryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversation_id" | "document_id" | "source" | "source_meta" | "title" | "content_json" | "pdf_storage_key" | "created_at" | "updated_at", ExtArgs["result"]["summary"]>
 export type SummaryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
   document?: boolean | Prisma.Summary$documentArgs<ExtArgs>
@@ -725,6 +797,8 @@ export type $SummaryPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     id: string
     conversation_id: string
     document_id: string | null
+    source: string
+    source_meta: runtime.JsonValue | null
     title: string
     content_json: runtime.JsonValue
     pdf_storage_key: string | null
@@ -1158,6 +1232,8 @@ export interface SummaryFieldRefs {
   readonly id: Prisma.FieldRef<"Summary", 'String'>
   readonly conversation_id: Prisma.FieldRef<"Summary", 'String'>
   readonly document_id: Prisma.FieldRef<"Summary", 'String'>
+  readonly source: Prisma.FieldRef<"Summary", 'String'>
+  readonly source_meta: Prisma.FieldRef<"Summary", 'Json'>
   readonly title: Prisma.FieldRef<"Summary", 'String'>
   readonly content_json: Prisma.FieldRef<"Summary", 'Json'>
   readonly pdf_storage_key: Prisma.FieldRef<"Summary", 'String'>

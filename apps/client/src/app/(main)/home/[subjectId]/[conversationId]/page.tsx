@@ -582,6 +582,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
     clearError: clearDocumentsError,
     uploadFiles,
     importGoogleDoc,
+    renameDocument,
     deleteDocument,
     downloadDocument,
     updateDocumentInCache,
@@ -848,13 +849,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
           ) : (
             <FadeViewTransition key={activeTab}>
               {activeTab === "documents" ? (
-                <div
-                  className={
-                    isDocumentViewerActive
-                      ? "flex flex-1 min-h-0 flex-col overflow-hidden"
-                      : "flex flex-1 min-h-0 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6"
-                  }
-                >
+                <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
                   <DocumentsTab
                     documents={documents}
                     isLoading={isDocumentsLoading}
@@ -864,9 +859,11 @@ export default function ConversationPage({ params }: ConversationPageProps) {
                     onClearError={clearDocumentsError}
                     onUpload={uploadFiles}
                     onImportGoogleDoc={importGoogleDoc}
+                    onRename={renameDocument}
                     onDelete={deleteDocument}
                     onDownload={downloadDocument}
                     onDocumentUpdated={updateDocumentInCache}
+                    onNotify={showToast}
                     restoreDocument={restoredDoc}
                     onRestoreDocumentConsumed={handleRestoreDocumentConsumed}
                     onActiveDocumentChange={handleActiveDocumentChange}
@@ -888,6 +885,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
                   initialSummaryId={summaryOpenRequest?.summaryId ?? restoredSummaryId ?? undefined}
                   onActiveSummaryChange={handleActiveSummaryChange}
                   onUploadDocument={handleGoToDocuments}
+                  onNotify={showToast}
                   className="w-full flex-1 min-h-0"
                 />
               ) : activeTab === "flashcard" ? (

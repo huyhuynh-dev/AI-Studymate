@@ -18,16 +18,23 @@ import {
   Loader2,
   AlertCircle,
   Download,
+  Pencil,
 } from "lucide-react";
 import { DocumentItem } from "@/types";
 import { documentsApi } from "@/services/documents.api";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
+import DocumentViewerHeader, {
+  type DocumentViewerOverflowItem,
+} from "./shared/DocumentViewerHeader";
+import { RenameDocumentModal } from "./RenameDocumentModal";
 
 export interface DocumentImageViewerProps {
   documents: DocumentItem[];
   initialDocumentId: string;
   onClose: () => void;
   onDownload?: (documentId: string, fileName: string) => void;
+  onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
+  onNotify?: (variant: "success" | "error", message: string) => void;
   onActiveImageChange?: (docId: string) => void;
   compactReaderMode?: boolean;
   className?: string;
@@ -40,6 +47,8 @@ export default function DocumentImageViewer({
   initialDocumentId,
   onClose,
   onDownload,
+  onRename,
+  onNotify,
   onActiveImageChange,
   compactReaderMode = false,
   className = "",
@@ -57,6 +66,7 @@ export default function DocumentImageViewer({
 
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [urlMap, setUrlMap] = useState<Record<string, string>>({});
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
   const [errorMap, setErrorMap] = useState<Record<string, string>>({});
@@ -196,6 +206,15 @@ export default function DocumentImageViewer({
   // Bắt sự kiện bàn phím: Escape để thoát, Mũi tên trái/phải để chuyển ảnh khi không zoom
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isRenameModalOpen) return;
+      const target = e.target as HTMLElement | null;
+      const isEditingInput =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.isContentEditable ||
+        Boolean(target?.closest('[role="dialog"], [role="alertdialog"]'));
+      if (isEditingInput) return;
+
       if (e.key === "Escape") {
         onClose();
       } else if (e.key === "ArrowLeft" && imageDocs.length > 1 && zoomLevel <= 1.05) {
@@ -207,7 +226,7 @@ export default function DocumentImageViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, imageDocs.length, zoomLevel, currentIndex, handlePrev, handleNext]);
+  }, [onClose, imageDocs.length, zoomLevel, currentIndex, handlePrev, handleNext, isRenameModalOpen]);
 
   // Slides cấu hình cho yet-another-react-lightbox
   const slides = useMemo(() => {
@@ -238,17 +257,14 @@ export default function DocumentImageViewer({
   if (imageDocs.length === 0) {
     return (
       <div className={`flex h-full min-h-0 w-full flex-1 flex-col select-none ${className}`}>
-        <div className="flex min-h-13 w-full items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 sm:px-4">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
-            className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-            <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
-          </button>
-        </div>
+        <DocumentViewerHeader
+          onBack={onClose}
+          backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+          backAriaLabel={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+          badgeLabel="IMG"
+          badgeClassName="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          fileName="Không có hình ảnh"
+        />
         <div className="relative flex min-h-[280px] flex-1 w-full flex-col items-center justify-center overflow-hidden bg-neutral-950 text-neutral-400">
           <AlertCircle aria-hidden="true" className="h-8 w-8 text-neutral-500 mb-2" />
           <p className="text-sm">Không tìm thấy tài liệu hình ảnh nào</p>
@@ -263,35 +279,48 @@ export default function DocumentImageViewer({
     ? Boolean(loadingMap[currentDoc.id] || (!hasCurrentUrl && !currentError))
     : false;
 
+  const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(onRename && currentDoc && !compactReaderMode
+      ? [
+          {
+            id: "rename",
+            label: "Đổi tên tài liệu",
+            icon: <Pencil className="h-4 w-4" />,
+            onSelect: () => setIsRenameModalOpen(true),
+          },
+        ]
+      : []),
+    ...(onDownload && currentDoc
+      ? [
+          {
+            id: "download",
+            label: "Tải tệp ảnh gốc",
+            icon: <Download className="h-4 w-4" />,
+            onSelect: () => onDownload(currentDoc.id, currentDoc.file_name),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className={`flex h-full min-h-0 w-full flex-1 flex-col select-none ${className}`}>
-      {/* 1. Unified Apple HIG Header */}
-      <div className="flex min-h-13 shrink-0 w-full items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
-            className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-            <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
-          </button>
-
-          <span className="inline-flex shrink-0 items-center rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400">
-            IMG
-          </span>
-
-          {currentDoc && (
-            <h3
-              title={currentDoc.file_name}
-              className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white truncate max-w-[220px] sm:max-w-[320px]"
-            >
-              {currentDoc.file_name}
-            </h3>
-          )}
-        </div>
-      </div>
+      {/* 1. Unified Apple Liquid Glass Header */}
+      <DocumentViewerHeader
+        onBack={onClose}
+        backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+        backAriaLabel={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+        badgeLabel="IMG"
+        badgeClassName="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+        fileName={currentDoc?.file_name ?? "Hình ảnh"}
+        statusSlot={
+          imageDocs.length > 1 ? (
+            <span className="hidden sm:inline-flex items-center rounded-full border border-border-default bg-bg-subtle/75 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-text-secondary">
+              {currentIndex + 1} / {imageDocs.length}
+            </span>
+          ) : null
+        }
+        overflowItems={overflowItems}
+      />
 
       {/* 2. Vùng xem ảnh trung tâm (Apple Image Canvas) */}
       <div className="relative flex min-h-[280px] flex-1 w-full flex-col items-center justify-center overflow-hidden bg-neutral-950">
@@ -412,7 +441,7 @@ export default function DocumentImageViewer({
         )}
 
         {/* 3. Thanh công cụ nổi Floating Pill Toolbar phong cách Apple Dynamic Island */}
-        <div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 sm:gap-1.5 rounded-full border border-white/15 bg-neutral-900/90 px-3 py-1.5 text-white shadow-2xl backdrop-blur-xl transition-colors hover:bg-neutral-900/98">
+        <div className="absolute bottom-5 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar rounded-full border border-white/15 bg-neutral-900/90 px-3 py-1.5 text-white shadow-2xl backdrop-blur-xl transition-colors duration-150 motion-reduce:transition-none hover:bg-neutral-900/98">
           {/* Nút lùi ảnh nếu có nhiều ảnh */}
           {imageDocs.length > 1 && (
             <>
@@ -421,11 +450,11 @@ export default function DocumentImageViewer({
                 onClick={handlePrev}
                 aria-label="Ảnh trước"
                 title="Ảnh trước (Phím mũi tên trái)"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               >
                 <ChevronLeft aria-hidden="true" className="h-4 w-4" />
               </button>
-              <div className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
+              <div className="h-4 w-px bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
             </>
           )}
 
@@ -435,7 +464,7 @@ export default function DocumentImageViewer({
             onClick={handleZoomOut}
             aria-label="Thu nhỏ ảnh"
             title="Thu nhỏ (-)"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
             <ZoomOut aria-hidden="true" className="h-4 w-4" />
           </button>
@@ -446,7 +475,7 @@ export default function DocumentImageViewer({
             onClick={handleResetZoom}
             aria-label={`Đặt lại kích thước gốc, hiện tại ${Math.round(zoomLevel * 100)}%`}
             title="Nhấp để đặt lại kích thước gốc 100%"
-            className="flex h-8 min-w-[54px] items-center justify-center rounded-full px-2 text-xs font-semibold text-neutral-200 tabular-nums transition-colors hover:bg-white/10 hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+            className="flex h-8 min-w-[54px] shrink-0 items-center justify-center rounded-full px-2 text-xs font-semibold text-neutral-200 tabular-nums transition-colors duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
             {Math.round(zoomLevel * 100)}%
           </button>
@@ -457,7 +486,7 @@ export default function DocumentImageViewer({
             onClick={handleZoomIn}
             aria-label="Phóng to ảnh"
             title="Phóng to (+)"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
             <ZoomIn aria-hidden="true" className="h-4 w-4" />
           </button>
@@ -468,21 +497,21 @@ export default function DocumentImageViewer({
             onClick={handleFit}
             aria-label="Vừa khung hình"
             title="Vừa khung hình"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
             <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
 
           {/* Nút Tải về (nếu có onDownload) */}
-          {onDownload && (
+          {onDownload && currentDoc && (
             <>
-              <div className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
+              <div className="h-4 w-px bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => onDownload(currentDoc.id, currentDoc.file_name)}
                 aria-label="Tải tệp ảnh về thiết bị"
                 title="Tải tệp về thiết bị"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               >
                 <Download aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -492,13 +521,13 @@ export default function DocumentImageViewer({
           {/* Nút tiến ảnh nếu có nhiều ảnh */}
           {imageDocs.length > 1 && (
             <>
-              <div className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
+              <div className="h-4 w-px bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
               <button
                 type="button"
                 onClick={handleNext}
                 aria-label="Ảnh tiếp theo"
                 title="Ảnh tiếp theo (Phím mũi tên phải)"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               >
                 <ChevronRight aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -506,6 +535,18 @@ export default function DocumentImageViewer({
           )}
         </div>
       </div>
+
+      {onRename && currentDoc && (
+        <RenameDocumentModal
+          isOpen={isRenameModalOpen}
+          currentFileName={currentDoc.file_name}
+          onClose={() => setIsRenameModalOpen(false)}
+          onSubmit={async (nextFileName) => {
+            await onRename(currentDoc.id, nextFileName);
+            onNotify?.("success", `Đã đổi tên thành "${nextFileName}".`);
+          }}
+        />
+      )}
     </div>
   );
 }

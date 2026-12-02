@@ -2365,6 +2365,8 @@ export const SummaryScalarFieldEnum = {
   id: 'id',
   conversation_id: 'conversation_id',
   document_id: 'document_id',
+  source: 'source',
+  source_meta: 'source_meta',
   title: 'title',
   content_json: 'content_json',
   pdf_storage_key: 'pdf_storage_key',

@@ -203,6 +203,8 @@ export function FloatingActionMenu({
 export interface FloatingActionMenuItemProps {
   icon?: React.ReactNode;
   tone?: "default" | "danger";
+  disabled?: boolean;
+  description?: string;
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
 }
@@ -210,6 +212,8 @@ export interface FloatingActionMenuItemProps {
 export function FloatingActionMenuItem({
   icon,
   tone = "default",
+  disabled = false,
+  description,
   onClick,
   children,
 }: FloatingActionMenuItemProps) {
@@ -222,11 +226,19 @@ export function FloatingActionMenuItem({
     <button
       type="button"
       role="menuitem"
+      disabled={disabled}
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 sm:py-1.5 text-xs font-medium active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 transition-[color,background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer text-left ${toneClasses}`}
+      className={`group/item flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 sm:py-1.5 text-xs font-medium active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 transition-[color,background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer text-left disabled:opacity-45 disabled:pointer-events-none ${toneClasses}`}
     >
-      {icon ? <span aria-hidden="true" className="shrink-0">{icon}</span> : null}
-      <span>{children}</span>
+      {icon ? <span aria-hidden="true" className="mt-0.5 shrink-0">{icon}</span> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{children}</span>
+        {description ? (
+          <span className="mt-0.5 block text-[11px] font-normal text-[#5E5C6E] dark:text-[#9DA3AF] group-hover/item:text-white/80">
+            {description}
+          </span>
+        ) : null}
+      </span>
     </button>
   );
 }

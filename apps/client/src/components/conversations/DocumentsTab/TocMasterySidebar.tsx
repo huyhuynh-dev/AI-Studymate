@@ -96,7 +96,7 @@ export default function TocMasterySidebar({
 
       {/* Body */}
       {isLoading ? (
-        <div className="flex-1 space-y-3 p-4 animate-pulse">
+        <div className="flex-1 space-y-3 p-4 animate-pulse motion-reduce:animate-none">
           <div className="h-20 rounded-2xl bg-neutral-100 dark:bg-white/[0.05]" />
           <div className="h-9 rounded-xl bg-neutral-100 dark:bg-white/[0.05]" />
           {[0, 1, 2, 3].map((i) => (
@@ -145,7 +145,7 @@ export default function TocMasterySidebar({
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200/80 dark:bg-white/[0.08]">
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${
+                  className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${
                     MASTERY_STATUS_META[mastery.overallStatus].barClass
                   }`}
                   style={{
@@ -171,7 +171,8 @@ export default function TocMasterySidebar({
               <button
                 type="button"
                 onClick={() => setFilterMode('all')}
-                className={`rounded-lg py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer tabular-nums ${
+                aria-pressed={filterMode === 'all'}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer tabular-nums ${
                   filterMode === 'all'
                     ? 'bg-white dark:bg-[#242938] text-[#4F46E5] dark:text-[#818CF8] shadow-2xs'
                     : 'text-neutral-500 dark:text-[#9DA3AF] hover:text-neutral-800 dark:hover:text-[#EFF0F6]'
@@ -182,7 +183,8 @@ export default function TocMasterySidebar({
               <button
                 type="button"
                 onClick={() => setFilterMode('weak')}
-                className={`rounded-lg py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer tabular-nums ${
+                aria-pressed={filterMode === 'weak'}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer tabular-nums ${
                   filterMode === 'weak'
                     ? 'bg-white dark:bg-[#242938] text-[#4F46E5] dark:text-[#818CF8] shadow-2xs'
                     : 'text-neutral-500 dark:text-[#9DA3AF] hover:text-neutral-800 dark:hover:text-[#EFF0F6]'
@@ -212,33 +214,57 @@ export default function TocMasterySidebar({
                     onJumpToPage(section.startPage, section.bboxes);
                   }
                 };
+                const sectionSummaryBody = (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[12.5px] font-semibold leading-snug text-neutral-800 dark:text-[#EFF0F6] line-clamp-2">
+                        {section.text}
+                      </p>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${meta.badgeClass}`}
+                      >
+                        {section.masteryScore !== null
+                          ? `${section.masteryScore}%`
+                          : meta.shortLabel}
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-neutral-500 dark:text-[#9DA3AF] tabular-nums">
+                      <span>{formatPageRange(section.startPage, section.endPage)}</span>
+                      {section.quizTotal > 0 && (
+                        <span>
+                          Quiz {section.quizCorrect}/{section.quizTotal}
+                        </span>
+                      )}
+                      {section.cardTotal > 0 && (
+                        <span>
+                          Thẻ {section.cardReviewed}/{section.cardTotal}
+                        </span>
+                      )}
+                      {section.leechCount > 0 && (
+                        <span className="font-semibold text-rose-600 dark:text-rose-400">
+                          {section.leechCount} khó nhớ
+                        </span>
+                      )}
+                    </div>
+
+                    {section.missingPoints.length > 0 && (
+                      <p className="mt-1 text-[11px] leading-4 text-rose-700/90 dark:text-rose-300/90 line-clamp-2">
+                        Hay thiếu: {section.missingPoints[0]}
+                      </p>
+                    )}
+                  </>
+                );
+
                 return (
                   <div
                     key={`${section.index}-${section.text}`}
                     className={`${indentClass(section.level)}`}
                   >
                     <div
-                      role={canJump ? 'button' : undefined}
-                      tabIndex={canJump ? 0 : undefined}
-                      onClick={(e) => {
-                        if (canJump) {
-                          e.stopPropagation();
-                          handleSectionActivate();
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (
-                          canJump &&
-                          (e.key === 'Enter' || e.key === ' ')
-                        ) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleSectionActivate();
-                        }
-                      }}
-                      className={`group relative flex flex-col gap-1.5 rounded-xl border border-black/[0.05] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-2.5 pl-3.5 transition-all duration-200 ${
+                      className={`group relative flex flex-col gap-1.5 rounded-xl border border-black/[0.05] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-2.5 pl-3.5 transition-[background-color,border-color] duration-150 motion-reduce:transition-none ${
                         canJump
-                          ? 'hover:border-indigo-500/35 dark:hover:border-indigo-400/35 hover:bg-neutral-50 dark:hover:bg-[#1D212B] active:scale-[0.99] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+                          ? 'hover:border-indigo-500/35 dark:hover:border-indigo-400/35 hover:bg-neutral-50 dark:hover:bg-[#1D212B]'
                           : ''
                       }`}
                     >
@@ -248,42 +274,16 @@ export default function TocMasterySidebar({
                         className={`absolute left-1.5 top-2.5 bottom-2.5 w-1 rounded-full ${meta.stripClass}`}
                       />
 
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-[12.5px] font-semibold leading-snug text-neutral-800 dark:text-[#EFF0F6] line-clamp-2">
-                          {section.text}
-                        </p>
-                        <span
-                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${meta.badgeClass}`}
+                      {canJump ? (
+                        <button
+                          type="button"
+                          onClick={handleSectionActivate}
+                          className="w-full rounded-lg text-left transition-transform duration-150 motion-reduce:transition-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
                         >
-                          {section.masteryScore !== null
-                            ? `${section.masteryScore}%`
-                            : meta.shortLabel}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-neutral-500 dark:text-[#9DA3AF] tabular-nums">
-                        <span>{formatPageRange(section.startPage, section.endPage)}</span>
-                        {section.quizTotal > 0 && (
-                          <span>
-                            Quiz {section.quizCorrect}/{section.quizTotal}
-                          </span>
-                        )}
-                        {section.cardTotal > 0 && (
-                          <span>
-                            Thẻ {section.cardReviewed}/{section.cardTotal}
-                          </span>
-                        )}
-                        {section.leechCount > 0 && (
-                          <span className="font-semibold text-rose-600 dark:text-rose-400">
-                            {section.leechCount} khó nhớ
-                          </span>
-                        )}
-                      </div>
-
-                      {section.missingPoints.length > 0 && (
-                        <p className="text-[11px] leading-4 text-rose-700/90 dark:text-rose-300/90 line-clamp-2">
-                          Hay thiếu: {section.missingPoints[0]}
-                        </p>
+                          {sectionSummaryBody}
+                        </button>
+                      ) : (
+                        <div>{sectionSummaryBody}</div>
                       )}
 
                       {onCreateTargetedQuiz &&
@@ -299,7 +299,7 @@ export default function TocMasterySidebar({
                                 sectionTitle: section.text,
                               });
                             }}
-                            className="mt-0.5 inline-flex h-7 w-fit items-center gap-1 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/[0.14] border border-transparent dark:border-indigo-400/20 px-2.5 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-indigo-500/20 dark:hover:bg-indigo-500/[0.22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] transition-all cursor-pointer"
+                            className="mt-0.5 inline-flex h-8 w-fit items-center gap-1 rounded-lg bg-indigo-500/10 dark:bg-indigo-500/[0.14] border border-transparent dark:border-indigo-400/20 px-2.5 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-indigo-500/20 dark:hover:bg-indigo-500/[0.22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
                           >
                             <Target className="h-3 w-3" />
                             <span>Luyện mục này</span>

@@ -23,6 +23,8 @@ import { CompleteUploadDto } from './dto/complete-upload.dto.js';
 import { UpdateDocumentContentDto } from './dto/update-document-content.dto.js';
 import { OverwriteVersionDto } from './dto/complete-overwrite.dto.js';
 import { ImportGoogleDocDto } from './dto/import-google-doc.dto.js';
+import { RenameDocumentDto } from './dto/rename-document.dto.js';
+import { resolveRenamedFileName } from './helpers/document-filename.helper.js';
 import {
     DOCX_MIME_TYPE,
     MAX_EDITABLE_TEXT_BYTES,
@@ -687,6 +689,26 @@ export class DocumentsService {
         });
 
         return document;
+    }
+
+    /**
+     * Đổi tên hiển thị/tải xuống của tài liệu trong DB mà không thay đổi storage_key R2 hay RAG index.
+     */
+    async renameDocument(
+        userId: string,
+        documentId: string,
+        dto: RenameDocumentDto,
+    ): Promise<DocumentResponse> {
+        const doc = await this.getDocumentById(userId, documentId);
+        const nextFileName = resolveRenamedFileName(doc.file_name, dto.fileName);
+
+        if (nextFileName === doc.file_name) {
+            return doc;
+        }
+
+        return await this.documentsRepo.updateDocument(documentId, userId, {
+            file_name: nextFileName,
+        });
     }
 
     async deleteDocument(

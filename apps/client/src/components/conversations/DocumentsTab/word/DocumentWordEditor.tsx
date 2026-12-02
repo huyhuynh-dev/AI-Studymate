@@ -19,8 +19,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
-  ChevronDown,
-  ChevronLeft,
   CloudCheck,
   Download,
   ExternalLink,
@@ -31,6 +29,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Pencil,
   RefreshCw,
   Save,
   Sparkles,
@@ -38,7 +37,13 @@ import {
 } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useFocusMode } from "@/components/layout";
+import { useBeforeUnloadWarning } from "@/hooks/useBeforeUnloadWarning";
+import { UnsavedChangesDialog } from "@/components/ui";
 import { documentsApi } from "@/services/documents.api";
+import DocumentViewerHeader, {
+  type DocumentViewerOverflowItem,
+} from "../shared/DocumentViewerHeader";
+import { RenameDocumentModal } from "../RenameDocumentModal";
 import { CitationEvidenceBanner } from "../editor/CitationEvidenceBanner";
 import type {
   CitationResolutionTier,
@@ -79,6 +84,8 @@ export interface DocumentWordEditorProps {
   document: DocumentItem;
   onClose: () => void;
   onDownload?: (documentId: string, fileName: string) => void;
+  onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
+  onNotify?: (variant: "success" | "error", message: string) => void;
   onDocumentUpdated?: (doc: DocumentItem) => void;
   onCreateTargetedQuiz?: (opts: {
     chunkIds: string[];
@@ -508,6 +515,8 @@ function DocumentWordWorkspace({
   document,
   onClose,
   onDownload,
+  onRename,
+  onNotify,
   onDocumentUpdated,
   onCreateTargetedQuiz,
   citationTarget = null,
@@ -546,6 +555,8 @@ function DocumentWordWorkspace({
     markDirty,
   } = persistence;
 
+  useBeforeUnloadWarning(isDirty && !compactReaderMode);
+
   const [collabConnectionState, setCollabConnectionState] = useState<
     "idle" | "connecting" | "synced" | "disconnected"
   >("idle");
@@ -567,7 +578,7 @@ function DocumentWordWorkspace({
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [fatalEditorError, setFatalEditorError] = useState<string | null>(null);
   const [transientNotice, setTransientNotice] = useState<string | null>(null);
-  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [showTocSidebar, setShowTocSidebar] = useState(false);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
@@ -586,7 +597,6 @@ function DocumentWordWorkspace({
   const editorOverlayRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const rulerRef = useRef<HTMLDivElement | null>(null);
-  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const isReadyRef = useRef(false);
   const [reviewExpandSignal, setReviewExpandSignal] = useState(0);
   const [isAiStreamingText, setIsAiStreamingText] = useState(false);
@@ -1105,22 +1115,6 @@ function DocumentWordWorkspace({
     };
   }, [isEditorReady]);
 
-  // Đóng dropdown xuất file khi click ra ngoài
-  useEffect(() => {
-    if (!showExportMenu) return;
-    const handlePointerDown = (e: MouseEvent) => {
-      if (
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(e.target as Node)
-      ) {
-        setShowExportMenu(false);
-      }
-    };
-    window.document.addEventListener("mousedown", handlePointerDown);
-    return () =>
-      window.document.removeEventListener("mousedown", handlePointerDown);
-  }, [showExportMenu]);
-
   // Phím tắt Ctrl+S / Cmd+S để lưu & Esc để đóng popup/banner
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1133,12 +1127,7 @@ function DocumentWordWorkspace({
       }
 
       if (e.key === "Escape") {
-        if (showUnsavedDialog) {
-          setShowUnsavedDialog(false);
-          return;
-        }
-        if (showExportMenu) {
-          setShowExportMenu(false);
+        if (showUnsavedDialog || isRenameModalOpen) {
           return;
         }
         if (citationTarget) {
@@ -1157,10 +1146,9 @@ function DocumentWordWorkspace({
     compactReaderMode,
     saveDocument,
     showUnsavedDialog,
-    showExportMenu,
+    isRenameModalOpen,
     citationTarget,
     onCitationDismiss,
-    compactReaderMode,
     isFocusMode,
     setFocusMode,
   ]);
@@ -1276,17 +1264,17 @@ function DocumentWordWorkspace({
   const handleSaveAndClose = useCallback(async () => {
     const ok = await saveDocument();
     if (ok) {
+      onNotify?.("success", "Đã lưu thay đổi tài liệu Word.");
       setShowUnsavedDialog(false);
       onClose();
     }
-  }, [saveDocument, onClose]);
+  }, [saveDocument, onClose, onNotify]);
 
   const handleExportDocx = useCallback(
     async (cleanFinal: boolean) => {
       const instance = superdocInstanceRef.current;
       if (!instance || isExporting) return;
 
-      setShowExportMenu(false);
       setIsExporting(true);
       try {
         const baseName = stripExtensionForExport(document.file_name);
@@ -1306,16 +1294,18 @@ function DocumentWordWorkspace({
                 contentControls: "preserve",
               },
         });
+        onNotify?.("success", "Đã xuất tệp DOCX.");
       } catch (err) {
         console.error("[DocumentWordEditor] Export DOCX failed:", err);
         setTransientNotice(
           "Không thể xuất tệp DOCX lúc này. Vui lòng thử lại.",
         );
+        onNotify?.("error", "Không thể xuất tệp DOCX lúc này. Vui lòng thử lại.");
       } finally {
         setIsExporting(false);
       }
     },
-    [document.file_name, isExporting],
+    [document.file_name, isExporting, onNotify],
   );
 
   const handleSelectTocSection = useCallback(
@@ -1332,38 +1322,192 @@ function DocumentWordWorkspace({
     [scrollToQueries],
   );
 
-  const containerClass = `flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-neutral-100/75 dark:bg-[#0F1218] ${className}`;
+  const containerClass = `relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-neutral-100/75 dark:bg-[#0F1218] ${className}`;
 
   const showEditorSurface =
     !isLoadingBlob && !loadError && !fatalEditorError && Boolean(documentBlob);
 
+  const overflowItems: DocumentViewerOverflowItem[] = compactReaderMode
+    ? onDownload
+      ? [
+          {
+            id: "download",
+            label: "Tải tệp DOCX gốc",
+            icon: <Download className="h-4 w-4" />,
+            onSelect: () => onDownload(document.id, document.file_name),
+          },
+        ]
+      : []
+    : [
+        {
+          id: "mode-editing",
+          label:
+            documentMode === "editing"
+              ? "Chế độ: Chỉnh sửa (Đang chọn)"
+              : "Chuyển sang chế độ Chỉnh sửa",
+          icon: <FileEdit className="h-4 w-4" />,
+          onSelect: () => handleChangeDocumentMode("editing"),
+        },
+        {
+          id: "mode-suggesting",
+          label:
+            documentMode === "suggesting"
+              ? "Chế độ: Đề xuất (Đang chọn)"
+              : "Chuyển sang chế độ Đề xuất",
+          icon: <GitPullRequest className="h-4 w-4" />,
+          onSelect: () => handleChangeDocumentMode("suggesting"),
+        },
+        {
+          id: "mode-viewing",
+          label:
+            documentMode === "viewing"
+              ? "Chế độ: Xem (Đang chọn)"
+              : "Chuyển sang chế độ Xem",
+          icon: <Eye className="h-4 w-4" />,
+          onSelect: () => handleChangeDocumentMode("viewing"),
+        },
+        {
+          id: "export-review",
+          label: "Xuất DOCX (Bản đầy đủ Review)",
+          description: "Giữ nguyên Nhận xét & Theo dõi thay đổi",
+          icon: <Download className="h-4 w-4" />,
+          disabled: !isEditorReady || isExporting,
+          onSelect: () => void handleExportDocx(false),
+        },
+        {
+          id: "export-final",
+          label: "Xuất DOCX (Bản sạch Final)",
+          description: "Áp dụng mọi chỉnh sửa & xóa nhận xét",
+          icon: <Download className="h-4 w-4" />,
+          disabled: !isEditorReady || isExporting,
+          onSelect: () => void handleExportDocx(true),
+        },
+        ...(onRename
+          ? [
+              {
+                id: "rename",
+                label: "Đổi tên tài liệu",
+                icon: <Pencil className="h-4 w-4" />,
+                onSelect: () => setIsRenameModalOpen(true),
+              },
+            ]
+          : []),
+        ...(onDownload
+          ? [
+              {
+                id: "download",
+                label: "Tải tệp gốc",
+                icon: <Download className="h-4 w-4" />,
+                onSelect: () => onDownload(document.id, document.file_name),
+              },
+            ]
+          : []),
+        ...(handleToggleFullscreen
+          ? [
+              {
+                id: "fullscreen",
+                label: isFullscreen
+                  ? "Thu nhỏ trình soạn thảo"
+                  : "Toàn màn hình trình soạn thảo",
+                icon: isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                ),
+                onSelect: () => handleToggleFullscreen(),
+              },
+            ]
+          : []),
+      ];
+
+  const headerStatusSlot = !compactReaderMode ? (
+    <div className="hidden xl:flex items-center gap-1.5 mr-1">
+      {collabConnectionState === "synced" ? (
+        <span
+          title="Đang đồng bộ thời gian thực qua phòng cộng tác Hocuspocus"
+          className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300"
+        >
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Live
+        </span>
+      ) : collabConnectionState === "connecting" ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+          <Loader2
+            className="h-3 w-3 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Đang kết nối…
+        </span>
+      ) : null}
+
+      {isSaving ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1 text-[11px] font-medium text-blue-600 dark:text-blue-400">
+          <Loader2
+            className="h-3 w-3 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Đang lưu…
+        </span>
+      ) : isDirty ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Chưa lưu
+        </span>
+      ) : lastSavedAt ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+          <Check className="h-3 w-3" aria-hidden="true" />
+          Đã lưu
+        </span>
+      ) : null}
+
+      {syncError || embedStatus === "failed" || ocrStatus === "failed" ? (
+        <span
+          title={
+            syncError ??
+            document.processing_error ??
+            "Lỗi đồng bộ chỉ mục AI"
+          }
+          className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+        >
+          <AlertCircle className="h-3 w-3" aria-hidden="true" />
+          Lỗi Sync AI
+        </span>
+      ) : isAiSyncing ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
+          <Sparkles
+            className="h-3 w-3 animate-pulse motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          Đang đồng bộ AI…
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
+          <CloudCheck className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+          AI đã đồng bộ
+        </span>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div className={containerClass}>
-      {/* Unified Apple HIG Header */}
-      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#141720]/90 px-3 sm:px-4 backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={handleAttemptClose}
-            aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
-            className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
-          </button>
-
-          <span className="inline-flex shrink-0 items-center rounded-md border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-blue-600 dark:text-blue-400">
-            {isGoogleDoc ? "GDOCS" : "DOCX"}
-          </span>
-
-          <h3
-            title={document.file_name}
-            className="min-w-0 truncate text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white"
-          >
-            {document.file_name}
-          </h3>
-
-          {googleDocUrl && !compactReaderMode && (
+      {/* Unified Apple Liquid Glass Header */}
+      <DocumentViewerHeader
+        onBack={handleAttemptClose}
+        backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+        backAriaLabel={
+          compactReaderMode
+            ? "Đóng trình xem nguồn"
+            : "Quay lại danh sách tài liệu"
+        }
+        badgeLabel={isGoogleDoc ? "GDOCS" : "DOCX"}
+        badgeClassName="border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+        fileName={document.file_name}
+        fileNameAdornment={
+          googleDocUrl && !compactReaderMode ? (
             <a
               href={googleDocUrl}
               target="_blank"
@@ -1374,279 +1518,163 @@ function DocumentWordWorkspace({
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
-          )}
-        </div>
-
-        {/* Giữa: Apple Segmented Mode Switcher */}
-        {!compactReaderMode && (
-          <div className="hidden md:flex items-center gap-2">
-            <div
-              role="group"
-              aria-label="Chế độ soạn thảo Word"
-              className="inline-flex h-8 items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/90 dark:bg-white/[0.05] p-0.5"
-            >
-              {(
-                [
-                  { id: "editing", label: "Chỉnh sửa", Icon: FileEdit },
-                  { id: "suggesting", label: "Đề xuất", Icon: GitPullRequest },
-                  { id: "viewing", label: "Xem", Icon: Eye },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const active = documentMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => handleChangeDocumentMode(id)}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                      active
-                        ? "bg-white dark:bg-[#1E222D] text-blue-600 dark:text-blue-400 shadow-2xs"
-                        : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
-                    }`}
-                  >
-                    <Icon className="h-3 w-3" aria-hidden="true" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {documentMode === "viewing" && (
+          ) : null
+        }
+        centerSlot={
+          !compactReaderMode ? (
+            <div className="hidden 2xl:flex items-center gap-2">
               <div
                 role="group"
-                aria-label="Hiển thị Track Changes"
-                className="inline-flex h-8 items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] p-0.5"
+                aria-label="Chế độ soạn thảo Word"
+                className="inline-flex h-8 items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/90 dark:bg-white/[0.05] p-0.5"
               >
                 {(
                   [
-                    { id: "markup", label: "Đánh dấu" },
-                    { id: "final", label: "Bản cuối" },
-                    { id: "original", label: "Bản gốc" },
+                    { id: "editing", label: "Chỉnh sửa", Icon: FileEdit },
+                    { id: "suggesting", label: "Đề xuất", Icon: GitPullRequest },
+                    { id: "viewing", label: "Xem", Icon: Eye },
                   ] as const
-                ).map(({ id, label }) => {
-                  const active = trackedChangesView === id;
+                ).map(({ id, label, Icon }) => {
+                  const active = documentMode === id;
                   return (
                     <button
                       key={id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => handleChangeTrackedChangesView(id)}
-                      className={`h-7 rounded-full px-2 text-[11px] font-medium transition-[background-color,color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                      onClick={() => handleChangeDocumentMode(id)}
+                      className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                         active
-                          ? "bg-white dark:bg-[#1E222D] text-neutral-900 dark:text-white shadow-2xs"
-                          : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
+                          ? "bg-white dark:bg-[#1E222D] text-blue-600 dark:text-blue-400 shadow-2xs"
+                          : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
                       }`}
                     >
-                      {label}
+                      <Icon className="h-3 w-3" aria-hidden="true" />
+                      <span>{label}</span>
                     </button>
                   );
                 })}
               </div>
-            )}
-          </div>
-        )}
 
-        {/* Phải: Trạng thái 2 tầng + Lưu + Export + Mục lục + Toàn màn hình */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          {!compactReaderMode && (
-            <div className="hidden xl:flex items-center gap-1.5 mr-1">
-              {collabConnectionState === "synced" ? (
-                <span
-                  title="Đang đồng bộ thời gian thực qua phòng cộng tác Hocuspocus"
-                  className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
-                  Live
-                </span>
-              ) : collabConnectionState === "connecting" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                  <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  Đang kết nối…
-                </span>
-              ) : null}
-
-              {isSaving ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-1 text-[11px] font-medium text-blue-600 dark:text-blue-400">
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                  Đang lưu…
-                </span>
-              ) : isDirty ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                  Chưa lưu
-                </span>
-              ) : lastSavedAt ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                  <Check className="h-3 w-3" aria-hidden="true" />
-                  Đã lưu
-                </span>
-              ) : null}
-
-              {syncError ||
-              embedStatus === "failed" ||
-              ocrStatus === "failed" ? (
-                <span
-                  title={
-                    syncError ??
-                    document.processing_error ??
-                    "Lỗi đồng bộ chỉ mục AI"
-                  }
-                  className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
-                >
-                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                  Lỗi Sync AI
-                </span>
-              ) : isAiSyncing ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
-                  <Sparkles className="h-3 w-3 animate-pulse" aria-hidden="true" />
-                  Đang đồng bộ AI…
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
-                  <CloudCheck
-                    className="h-3 w-3 text-emerald-500"
-                    aria-hidden="true"
-                  />
-                  AI đã đồng bộ
-                </span>
-              )}
-            </div>
-          )}
-
-          {!compactReaderMode && (
-            <button
-              type="button"
-              disabled={!isDirty || isSaving || !isEditorReady}
-              onClick={() => void saveDocument()}
-              title="Lưu tài liệu lên đám mây (Ctrl+S)"
-              aria-label="Lưu tài liệu"
-              className={`inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                isDirty && !isSaving && isEditorReady
-                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-[0.97]"
-                  : "border border-black/[0.07] dark:border-white/[0.1] bg-neutral-100/70 dark:bg-white/[0.04] text-neutral-400 dark:text-neutral-500 cursor-not-allowed"
-              }`}
-            >
-              {isSaving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span className="hidden sm:inline">Lưu</span>
-            </button>
-          )}
-
-          {!compactReaderMode && (
-            <div ref={exportMenuRef} className="relative">
-              <button
-                type="button"
-                disabled={!isEditorReady || isExporting}
-                onClick={() => setShowExportMenu((prev) => !prev)}
-                aria-haspopup="menu"
-                aria-expanded={showExportMenu}
-                aria-label="Xuất tệp DOCX về máy"
-                title="Xuất tệp DOCX về máy"
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] disabled:opacity-50 cursor-pointer"
-              >
-                {isExporting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span className="hidden lg:inline">Xuất DOCX</span>
-                <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
-              </button>
-
-              {showExportMenu && (
+              {documentMode === "viewing" && (
                 <div
-                  role="menu"
-                  aria-label="Tùy chọn xuất DOCX"
-                  className="absolute right-0 top-10 z-40 w-64 overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#1A1D28] p-1.5 shadow-xl"
+                  role="group"
+                  aria-label="Hiển thị Track Changes"
+                  className="inline-flex h-8 items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] p-0.5"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportDocx(false)}
-                    className="flex w-full flex-col items-start rounded-xl px-3 py-2 text-left hover:bg-neutral-100 dark:hover:bg-white/[0.07] cursor-pointer"
-                  >
-                    <span className="text-xs font-semibold text-neutral-900 dark:text-white">
-                      Bản đầy đủ (Review)
-                    </span>
-                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                      Giữ nguyên Nhận xét & Theo dõi thay đổi
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExportDocx(true)}
-                    className="flex w-full flex-col items-start rounded-xl px-3 py-2 text-left hover:bg-neutral-100 dark:hover:bg-white/[0.07] cursor-pointer"
-                  >
-                    <span className="text-xs font-semibold text-neutral-900 dark:text-white">
-                      Bản sạch hoàn chỉnh (Final)
-                    </span>
-                    <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                      Áp dụng mọi chỉnh sửa & xóa nhận xét
-                    </span>
-                  </button>
+                  {(
+                    [
+                      { id: "markup", label: "Đánh dấu" },
+                      { id: "final", label: "Bản cuối" },
+                      { id: "original", label: "Bản gốc" },
+                    ] as const
+                  ).map(({ id, label }) => {
+                    const active = trackedChangesView === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleChangeTrackedChangesView(id)}
+                        className={`h-7 rounded-full px-2 text-[11px] font-medium transition-[background-color,color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                          active
+                            ? "bg-white dark:bg-[#1E222D] text-neutral-900 dark:text-white shadow-2xs"
+                            : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          )}
-
-          {!compactReaderMode && (
-            <button
-              type="button"
-              onClick={() => setShowTocSidebar((prev) => !prev)}
-              aria-pressed={showTocSidebar}
-              aria-label="Mục lục và tiến độ nắm vững"
-              title="Mục lục & Tiến độ nắm vững"
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
-                showTocSidebar
-                  ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-                  : "border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1]"
-              }`}
-            >
-              <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden lg:inline">Mục lục</span>
-            </button>
-          )}
-
-          {!compactReaderMode && (
-            <button
-              type="button"
-              onClick={() =>
-                triggerQuickPrompt({ action: "custom", autoSend: false })
-              }
-              aria-label="Mở AI Agent chỉnh sửa tài liệu Word"
-              title="Mở trợ lý AI Agent để thêm, sửa hoặc đề xuất thay đổi trực tiếp trên tài liệu"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-500/20 transition-colors cursor-pointer"
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden lg:inline">AI Agent</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            aria-pressed={isFullscreen}
-            aria-label={
-              isFullscreen
-                ? "Thu nhỏ trình soạn thảo"
-                : "Toàn màn hình trình soạn thảo"
-            }
-            title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
-            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : null
+        }
+        statusSlot={headerStatusSlot}
+        actionsSlot={
+          <>
+            {!compactReaderMode && (
+              <button
+                type="button"
+                disabled={!isDirty || isSaving || !isEditorReady}
+                onClick={() => void saveDocument()}
+                title="Lưu tài liệu lên đám mây (Ctrl+S)"
+                aria-label="Lưu tài liệu"
+                className={`inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                  isDirty && !isSaving && isEditorReady
+                    ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-[0.97]"
+                    : "border border-black/[0.07] dark:border-white/[0.1] bg-neutral-100/70 dark:bg-white/[0.04] text-neutral-400 dark:text-neutral-500 cursor-not-allowed"
+                }`}
+              >
+                {isSaving ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">Lưu</span>
+              </button>
             )}
-          </button>
-        </div>
-      </div>
+
+            {!compactReaderMode && (
+              <button
+                type="button"
+                onClick={() => setShowTocSidebar((prev) => !prev)}
+                aria-pressed={showTocSidebar}
+                aria-label="Mục lục và tiến độ nắm vững"
+                title="Mục lục & Tiến độ nắm vững"
+                className={`inline-flex h-8.5 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                  showTocSidebar
+                    ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                    : "border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1]"
+                }`}
+              >
+                <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Mục lục</span>
+              </button>
+            )}
+
+            {!compactReaderMode && (
+              <button
+                type="button"
+                onClick={() =>
+                  triggerQuickPrompt({ action: "custom", autoSend: false })
+                }
+                aria-label="Mở AI Agent chỉnh sửa tài liệu Word"
+                title="Mở trợ lý AI Agent để thêm, sửa hoặc đề xuất thay đổi trực tiếp trên tài liệu"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-500/20 transition-colors motion-reduce:transition-none cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">AI Agent</span>
+              </button>
+            )}
+
+            {compactReaderMode && handleToggleFullscreen && (
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-pressed={isFullscreen}
+                aria-label={
+                  isFullscreen
+                    ? "Thu nhỏ trình soạn thảo"
+                    : "Toàn màn hình trình soạn thảo"
+                }
+                title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
+                className="flex h-8.5 w-8.5 items-center justify-center rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
+          </>
+        }
+        overflowItems={overflowItems}
+      />
 
       {/* Thanh công cụ React thuần (thay thế hoàn toàn Vue toolbar mặc định của SuperDoc) */}
       {!compactReaderMode && <WordDocumentToolbar />}
@@ -1862,13 +1890,21 @@ function DocumentWordWorkspace({
         ) : null}
 
         {showTocSidebar && !compactReaderMode && (
-          <div className="h-full w-80 shrink-0 border-l border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#141720]">
-            <TocMasterySidebar
-              documentId={document.id}
-              onJumpToPage={() => undefined}
-              onSelectSection={handleSelectTocSection}
-              onCreateTargetedQuiz={onCreateTargetedQuiz}
-              onClose={() => setShowTocSidebar(false)}
+          <div className="absolute inset-0 z-30 flex md:static md:inset-auto md:z-auto h-full">
+            <div className="relative z-10 flex h-full w-80 max-w-[85vw] shrink-0 border-l border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#141720]">
+              <TocMasterySidebar
+                documentId={document.id}
+                onJumpToPage={() => undefined}
+                onSelectSection={handleSelectTocSection}
+                onCreateTargetedQuiz={onCreateTargetedQuiz}
+                onClose={() => setShowTocSidebar(false)}
+              />
+            </div>
+            <button
+              type="button"
+              aria-label="Đóng mục lục"
+              onClick={() => setShowTocSidebar(false)}
+              className="flex-1 bg-black/25 backdrop-blur-[1px] md:hidden"
             />
           </div>
         )}
@@ -1889,75 +1925,38 @@ function DocumentWordWorkspace({
       )}
 
       {!compactReaderMode && isAiStreamingText && (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-indigo-500/30 bg-white/95 dark:bg-[#171b26]/95 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200 shadow-lg backdrop-blur-md flex items-center gap-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+        <div className="pointer-events-none apple-liquid-glass absolute bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200 shadow-lg flex items-center gap-2">
+          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
           <span>StudyMate AI đang viết trực tiếp lên tài liệu…</span>
         </div>
       )}
 
-      {/* Hộp thoại xác nhận khi đóng lúc chưa lưu */}
-      {showUnsavedDialog && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-          onClick={() => {
-            if (!isSaving) setShowUnsavedDialog(false);
+      {onRename && (
+        <RenameDocumentModal
+          isOpen={isRenameModalOpen}
+          currentFileName={document.file_name}
+          onClose={() => setIsRenameModalOpen(false)}
+          onSubmit={async (nextFileName) => {
+            await onRename(document.id, nextFileName);
+            onNotify?.("success", `Đã đổi tên thành "${nextFileName}".`);
           }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="word-unsaved-dialog-title"
-        >
-          <div
-            className="w-full max-w-sm rounded-[22px] border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#161922] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h4
-              id="word-unsaved-dialog-title"
-              className="text-base font-semibold text-neutral-900 dark:text-white"
-            >
-              Bạn có thay đổi chưa lưu
-            </h4>
-            <p className="mt-1.5 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-              Bạn đã chỉnh sửa tài liệu Word này. Lưu thay đổi để cập nhật tệp
-              gốc và đồng bộ lại chỉ mục AI?
-            </p>
-
-            <div className="mt-5 flex flex-col gap-2">
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={() => void handleSaveAndClose()}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-              >
-                {isSaving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>Lưu & Đóng</span>
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={() => {
-                  setShowUnsavedDialog(false);
-                  onClose();
-                }}
-                className="inline-flex h-10 items-center justify-center rounded-full border border-rose-500/25 bg-rose-500/[0.06] hover:bg-rose-500/[0.12] text-xs font-semibold text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-60"
-              >
-                Bỏ thay đổi
-              </button>
-              <button
-                type="button"
-                disabled={isSaving}
-                onClick={() => setShowUnsavedDialog(false)}
-                className="inline-flex h-9 items-center justify-center rounded-full text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.06] cursor-pointer"
-              >
-                Tiếp tục soạn
-              </button>
-            </div>
-          </div>
-        </div>
+        />
       )}
+
+      <UnsavedChangesDialog
+        isOpen={showUnsavedDialog}
+        description="Bạn đã chỉnh sửa tài liệu Word này. Lưu thay đổi để cập nhật tệp gốc và đồng bộ lại chỉ mục AI?"
+        isSaving={isSaving}
+        errorMessage={saveError}
+        onSaveAndClose={handleSaveAndClose}
+        onDiscardAndClose={() => {
+          setShowUnsavedDialog(false);
+          onClose();
+        }}
+        onClose={() => {
+          if (!isSaving) setShowUnsavedDialog(false);
+        }}
+      />
     </div>
   );
 }

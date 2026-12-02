@@ -9,61 +9,12 @@ import type {
   InitNoteMediaUploadResponse,
   RefineSummaryRequest,
   ResolveNoteMediaUrlsResponse,
-  SummaryDocumentRef,
   SummaryItem,
   UpdateSummaryRequest,
 } from '@/types';
+import { mapSummary, type RawSummaryResponse } from './summaries.mapper';
 
-interface RawSummaryDocumentResponse {
-  id: string;
-  file_name: string;
-  mime_type: string;
-}
-
-interface RawSummaryResponse {
-  id: string;
-  conversation_id: string;
-  document_id?: string | null;
-  title?: string | null;
-  content_json?: unknown;
-  pdf_storage_key?: string | null;
-  created_at?: string | Date;
-  updated_at?: string | Date;
-  document?: RawSummaryDocumentResponse | null;
-}
-
-function toIso(value: string | Date | undefined): string {
-  if (!value) return new Date().toISOString();
-  return typeof value === 'string' ? value : value.toISOString();
-}
-
-function mapSummaryDocument(
-  raw: RawSummaryDocumentResponse | null | undefined,
-): SummaryDocumentRef | null {
-  if (!raw) return null;
-  return {
-    id: raw.id,
-    fileName: raw.file_name,
-    mimeType: raw.mime_type,
-  };
-}
-
-/**
- * Chuyển đổi bản ghi Summary/Note từ snake_case của Backend sang camelCase cho UI Client.
- */
-function mapSummary(raw: RawSummaryResponse): SummaryItem {
-  return {
-    id: raw.id,
-    conversationId: raw.conversation_id,
-    documentId: raw.document_id ?? null,
-    title: typeof raw.title === 'string' ? raw.title : '',
-    contentJson: Array.isArray(raw.content_json) ? raw.content_json : [],
-    pdfStorageKey: raw.pdf_storage_key ?? null,
-    createdAt: toIso(raw.created_at),
-    updatedAt: toIso(raw.updated_at),
-    document: raw.document !== undefined ? mapSummaryDocument(raw.document) : undefined,
-  };
-}
+export { mapSummary, type RawSummaryResponse };
 
 export const summariesApi = {
   getByConversationId: async (conversationId: string): Promise<SummaryItem[]> => {

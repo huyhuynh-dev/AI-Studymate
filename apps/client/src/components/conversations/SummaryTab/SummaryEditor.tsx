@@ -47,6 +47,7 @@ import {
 } from "@blocknote/xl-ai";
 import { en } from "@blocknote/core/locales";
 import { en as aiEn } from "@blocknote/xl-ai/locales";
+import { useThemePreference } from "@/contexts/ThemePreferenceProvider";
 import { UNTITLED_NOTE_LABEL } from "./noteHelpers";
 import {
   NoteMediaCallbackContext,
@@ -60,6 +61,7 @@ import {
 
 interface SummaryEditorProps {
   summaryId: string;
+  contentRevision?: number;
   title: string;
   titleSyncKey?: number;
   autoFocusTitle?: boolean;
@@ -461,7 +463,7 @@ function NoteTitleInput({
   };
 
   return (
-    <div className="px-[54px] pt-2 pb-3 mb-1">
+    <div className="px-3 sm:px-6 pt-1 pb-3 mb-1">
       <input
         ref={inputRef}
         type="text"
@@ -492,6 +494,7 @@ function InnerBlockNoteEditor({
   editable = true,
   zoomPercent = 100,
 }: SummaryEditorProps) {
+  const { resolvedTheme } = useThemePreference();
   // Theo dõi AI đang hoạt động (gồm cả Stream và giai đoạn chờ Review Accept/Reject)
   const [aiActivity] = useState(createAiActivityTracker);
 
@@ -685,9 +688,9 @@ function InnerBlockNoteEditor({
   }, [aiActivity, editor]);
 
   return (
-    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] p-4 sm:p-6 lg:p-8 overflow-y-auto">
+    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] px-4 py-5 sm:px-6 sm:py-8 overflow-y-auto overscroll-y-contain">
       <div
-        className="w-full origin-top-left"
+        className="mx-auto w-full max-w-3xl origin-top"
         style={{
           zoom: `${zoomPercent}%`,
           fontSize: `${(zoomPercent / 100) * 16}px`,
@@ -709,8 +712,8 @@ function InnerBlockNoteEditor({
           formattingToolbar={false}
           slashMenu={false}
           filePanel={false}
-          theme="light"
-          className="prose prose-indigo max-w-none focus:outline-hidden"
+          theme={resolvedTheme}
+          className="prose prose-indigo dark:prose-invert max-w-none focus:outline-hidden"
         >
           {/* Add the AI Command menu to the editor */}
           <AIMenuController />
@@ -752,10 +755,18 @@ function InnerBlockNoteEditor({
 }
 
 export default function SummaryEditor(props: SummaryEditorProps) {
-  // Sử dụng key={props.summaryId} để khởi tạo editor mới tương ứng với mỗi bản tóm tắt
+  const { resolvedTheme } = useThemePreference();
+
+  // Sử dụng key kết hợp summaryId + contentRevision để đồng bộ nội dung mới sau khi AI tinh chỉnh
   return (
-    <MantineProvider defaultColorScheme="light">
-      <InnerBlockNoteEditor key={props.summaryId} {...props} />
+    <MantineProvider
+      forceColorScheme={resolvedTheme}
+      defaultColorScheme={resolvedTheme}
+    >
+      <InnerBlockNoteEditor
+        key={`${props.summaryId}-${props.contentRevision ?? 0}`}
+        {...props}
+      />
     </MantineProvider>
   );
 }

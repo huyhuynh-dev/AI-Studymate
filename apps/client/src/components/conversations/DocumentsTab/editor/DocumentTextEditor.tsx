@@ -5,11 +5,11 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  ChevronLeft,
   Download,
   Loader2,
   Maximize2,
   Minimize2,
+  Pencil,
   RefreshCw,
   Save,
   Sparkles,
@@ -17,6 +17,11 @@ import {
 import type { DocumentItem, DocumentStatus } from '@/types';
 import { documentsApi, extractDocumentApiError } from '@/services/documents.api';
 import { useFocusMode } from '@/components/layout';
+import { useBeforeUnloadWarning } from '@/hooks/useBeforeUnloadWarning';
+import DocumentViewerHeader, {
+  type DocumentViewerOverflowItem,
+} from '../shared/DocumentViewerHeader';
+import { RenameDocumentModal } from '../RenameDocumentModal';
 import { resolveDocumentEditorProfile } from './document-format-profiles';
 import {
   MarkdownWysiwygCanvas,
@@ -37,6 +42,8 @@ export interface DocumentTextEditorProps {
   document: DocumentItem;
   onClose: () => void;
   onDownload?: (documentId: string, fileName: string) => void;
+  onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
+  onNotify?: (variant: 'success' | 'error', message: string) => void;
   onDocumentUpdated?: (doc: DocumentItem) => void;
   compactReaderMode?: boolean;
   isExternalFullscreen?: boolean;
@@ -55,6 +62,8 @@ export default function DocumentTextEditor({
   document,
   onClose,
   onDownload,
+  onRename,
+  onNotify,
   onDocumentUpdated,
   compactReaderMode = false,
   isExternalFullscreen = false,
@@ -86,6 +95,7 @@ export default function DocumentTextEditor({
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [dismissedCitationKey, setDismissedCitationKey] = useState<string | null>(null);
   const [scrollToCitationNonce, setScrollToCitationNonce] = useState(0);
@@ -239,6 +249,8 @@ export default function DocumentTextEditor({
 
   const isDirty = !readOnly && content !== savedContent;
 
+  useBeforeUnloadWarning(isDirty && !compactReaderMode);
+
   const performSave = useCallback(
     async (options?: { manual?: boolean }) => {
       if (readOnly || conflictRef.current || isLoading) {
@@ -293,6 +305,9 @@ export default function DocumentTextEditor({
           setSavedContent(contentToSave);
 
           onDocumentUpdatedRef.current?.(res.document);
+          if (options?.manual) {
+            onNotify?.('success', 'Đã lưu thay đổi tài liệu.');
+          }
         } catch (err: unknown) {
           if (!mountedRef.current) return;
           const extracted = extractDocumentApiError(
@@ -304,6 +319,9 @@ export default function DocumentTextEditor({
             setConflictMessage(extracted.message);
           } else {
             setSaveError(extracted.message);
+          }
+          if (options?.manual) {
+            onNotify?.('error', extracted.message);
           }
         } finally {
           inFlightSaveRef.current = false;
@@ -326,7 +344,7 @@ export default function DocumentTextEditor({
       inFlightPromiseRef.current = saveTask;
       await saveTask;
     },
-    [document.id, isLoading, profile.mode, profile.language, readOnly],
+    [document.id, isLoading, profile.mode, profile.language, readOnly, onNotify],
   );
 
   const handleContentChange = useCallback(
@@ -423,157 +441,148 @@ export default function DocumentTextEditor({
     onClose();
   };
 
+  const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(onRename && !compactReaderMode
+      ? [
+          {
+            id: 'rename',
+            label: 'Đổi tên tài liệu',
+            icon: <Pencil className="h-4 w-4" />,
+            onSelect: () => setIsRenameModalOpen(true),
+          },
+        ]
+      : []),
+    ...(onDownload
+      ? [
+          {
+            id: 'download',
+            label: 'Tải xuống tệp gốc',
+            icon: <Download className="h-4 w-4" />,
+            onSelect: () => onDownload(document.id, document.file_name),
+          },
+        ]
+      : []),
+    ...(handleToggleFullscreen
+      ? [
+          {
+            id: 'fullscreen',
+            label: effectiveFullscreen
+              ? 'Thu gọn khung nhìn'
+              : 'Mở rộng toàn màn hình',
+            icon: effectiveFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            ),
+            onSelect: () => handleToggleFullscreen(),
+          },
+        ]
+      : []),
+  ];
+
+  const headerStatusSlot =
+    !isLoading && !loadError ? (
+      <div className="flex items-center gap-1.5">
+        {conflictMessage ? (
+          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+            <AlertCircle aria-hidden="true" className="h-3 w-3" />
+            <span>Xung đột</span>
+          </span>
+        ) : isSaving ? (
+          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+            <span className="hidden sm:inline">Đang lưu…</span>
+          </span>
+        ) : saveError ? (
+          <span
+            title={saveError}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help"
+          >
+            <AlertCircle aria-hidden="true" className="h-3 w-3" />
+            <span className="hidden sm:inline">Lỗi lưu</span>
+          </span>
+        ) : isDirty ? (
+          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              {jsonValidationError ? 'Chưa lưu (lỗi JSON)' : 'Chưa lưu'}
+            </span>
+          </span>
+        ) : !readOnly ? (
+          <span className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <Check aria-hidden="true" className="h-3 w-3" />
+            <span>Đã lưu</span>
+          </span>
+        ) : (
+          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-neutral-500/25 bg-neutral-500/10 px-2.5 text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">
+            <span>Chỉ đọc</span>
+          </span>
+        )}
+
+        {embedStatus === 'failed' ? (
+          <span
+            title={syncError || 'Lỗi trong quá trình đồng bộ Vector Index'}
+            className="hidden sm:inline-flex h-7 items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 text-[11px] font-semibold text-orange-700 dark:text-orange-400 cursor-help"
+          >
+            <AlertCircle aria-hidden="true" className="h-3 w-3" />
+            {!compactReaderMode && <span className="hidden xl:inline">Lỗi Sync AI</span>}
+          </span>
+        ) : isAiSyncing ? (
+          <span
+            title="Đang cập nhật Docling Chunks & Vector Embedding theo thay đổi mới nhất"
+            className="hidden sm:inline-flex h-7 items-center gap-1 rounded-full border border-purple-500/25 bg-purple-500/10 px-2.5 text-[11px] font-semibold text-purple-700 dark:text-purple-300"
+          >
+            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+            <span className="hidden xl:inline">Đang đồng bộ AI…</span>
+          </span>
+        ) : (
+          <span
+            title="Dữ liệu tìm kiếm AI & Trích dẫn đã khớp với phiên bản mới nhất"
+            className="hidden xl:inline-flex h-7 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"
+          >
+            <Sparkles aria-hidden="true" className="h-3 w-3" />
+            <span>AI đã đồng bộ</span>
+          </span>
+        )}
+      </div>
+    ) : null;
+
   return (
     <div
       className={`flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-[#0D1017] ${className}`}
     >
-      {/* Unified Apple HIG Header Bar */}
-      <header className="flex min-h-13 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 px-3 sm:px-4 py-2 backdrop-blur-xl">
-        {/* Cụm trái: Nút quay lại + Badge định dạng + Tên tệp */}
-        <div className="flex items-center gap-2.5 min-w-0 max-w-full sm:max-w-[48%]">
-          <button
-            type="button"
-            onClick={() => void handleCloseWithFlush()}
-            aria-label={compactReaderMode ? 'Đóng trình xem nguồn' : 'Quay lại danh sách tài liệu'}
-            className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/[0.12] hover:text-indigo-600 dark:hover:text-indigo-400 transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-            <span>{compactReaderMode ? 'Đóng nguồn' : 'Quay lại'}</span>
-          </button>
-
-          <span
-            className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${profile.badgeToneClass}`}
-          >
-            {profile.shortBadge}
-          </span>
-
-          <h2
-            title={document.file_name}
-            className="truncate text-xs sm:text-sm font-semibold font-heading text-neutral-900 dark:text-white"
-          >
-            {document.file_name}
-          </h2>
-        </div>
-
-        {/* Cụm phải: Trạng thái 2 tầng (Save + AI Vector Sync) + Nút Lưu + Tải về + Focus Mode */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {/* Tầng 1: Trạng thái Lưu tệp */}
-          {!isLoading && !loadError && (
-            <div className="flex items-center gap-1.5">
-              {conflictMessage ? (
-                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                  <AlertCircle aria-hidden="true" className="h-3 w-3" />
-                  <span>Xung đột</span>
-                </span>
-              ) : isSaving ? (
-                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                  <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
-                  <span>Đang lưu…</span>
-                </span>
-              ) : saveError ? (
-                <span
-                  title={saveError}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-help"
-                >
-                  <AlertCircle aria-hidden="true" className="h-3 w-3" />
-                  <span>Lỗi lưu</span>
-                </span>
-              ) : isDirty ? (
-                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                  <span>{jsonValidationError ? 'Chưa lưu (lỗi JSON)' : 'Chưa lưu'}</span>
-                </span>
-              ) : !readOnly ? (
-                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  <Check aria-hidden="true" className="h-3 w-3" />
-                  <span>Đã lưu</span>
-                </span>
-              ) : (
-                <span className="inline-flex h-7 items-center gap-1 rounded-full border border-neutral-500/25 bg-neutral-500/10 px-2.5 text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">
-                  <span>Chỉ đọc</span>
-                </span>
-              )}
-
-              {/* Tầng 2: Trạng thái Đồng bộ chỉ mục AI */}
-              {embedStatus === 'failed' ? (
-                <span
-                  title={syncError || 'Lỗi trong quá trình đồng bộ Vector Index'}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 text-[11px] font-semibold text-orange-700 dark:text-orange-400 cursor-help"
-                >
-                  <AlertCircle aria-hidden="true" className="h-3 w-3" />
-                  {!compactReaderMode && <span>Lỗi đồng bộ AI</span>}
-                </span>
-              ) : isAiSyncing ? (
-                <span
-                  title="Đang cập nhật Docling Chunks & Vector Embedding theo thay đổi mới nhất"
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-purple-500/25 bg-purple-500/10 px-2.5 text-[11px] font-semibold text-purple-700 dark:text-purple-300"
-                >
-                  <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
-                  <span>{compactReaderMode ? 'Sync AI…' : 'Đang đồng bộ AI…'}</span>
-                </span>
-              ) : (
-                <span
-                  title="Dữ liệu tìm kiếm AI & Trích dẫn đã khớp với phiên bản mới nhất"
-                  className="hidden sm:inline-flex h-7 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"
-                >
-                  <Sparkles aria-hidden="true" className="h-3 w-3" />
-                  <span>AI đã đồng bộ</span>
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Nút Lưu ngay (Ctrl+S) */}
-          {!readOnly && !isLoading && !loadError && (
+      {/* Unified Apple Liquid Glass Header Bar */}
+      <DocumentViewerHeader
+        onBack={() => void handleCloseWithFlush()}
+        backLabel={compactReaderMode ? 'Đóng nguồn' : 'Quay lại'}
+        backAriaLabel={
+          compactReaderMode ? 'Đóng trình xem nguồn' : 'Quay lại danh sách tài liệu'
+        }
+        badgeLabel={profile.shortBadge}
+        badgeClassName={profile.badgeToneClass}
+        fileName={document.file_name}
+        statusSlot={headerStatusSlot}
+        actionsSlot={
+          !readOnly && !isLoading && !loadError ? (
             <button
               type="button"
               onClick={() => void performSave({ manual: true })}
               disabled={!isDirty || isSaving || Boolean(conflictMessage)}
               aria-label="Lưu thay đổi ngay"
               title="Lưu thay đổi ngay (Ctrl+S)"
-              className={`inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+              className={`inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                 isDirty && !conflictMessage
                   ? 'bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-2xs cursor-pointer'
                   : 'border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.04] text-neutral-400 dark:text-neutral-500 cursor-not-allowed'
               }`}
             >
               <Save aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Lưu</span>
+              <span className="hidden sm:inline">Lưu</span>
             </button>
-          )}
-
-          {/* Nút Tải về */}
-          {onDownload && (
-            <button
-              type="button"
-              onClick={() => onDownload(document.id, document.file_name)}
-              aria-label="Tải xuống tệp gốc"
-              title="Tải xuống tệp gốc"
-              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12] active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              <Download aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          )}
-
-          {/* Nút Toàn màn hình / Focus Mode */}
-          {handleToggleFullscreen && (
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              aria-pressed={effectiveFullscreen}
-              aria-label={effectiveFullscreen ? 'Thu gọn khung nhìn' : 'Mở rộng toàn màn hình'}
-              title={effectiveFullscreen ? 'Thu gọn khung nhìn' : 'Mở rộng toàn màn hình'}
-              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12] active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              {effectiveFullscreen ? (
-                <Minimize2 aria-hidden="true" className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
-        </div>
-      </header>
+          ) : null
+        }
+        overflowItems={overflowItems}
+      />
 
       {/* Banner Cảnh báo Read-Only (> 2MB), Xung đột 409 hoặc Lỗi Lưu */}
       {readOnly && readOnlyReason && !isLoading && (
@@ -635,9 +644,9 @@ export default function DocumentTextEditor({
       {/* Vùng Nội dung Chính */}
       {isLoading ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <Loader2 className="h-7 w-7 animate-spin text-[#4F46E5] dark:text-[#818CF8]" />
+          <Loader2 className="h-7 w-7 animate-spin motion-reduce:animate-none text-[#4F46E5] dark:text-[#818CF8]" />
           <p className="text-sm font-medium text-neutral-500 dark:text-neutral-400">
-            Đang tải nội dung tài liệu...
+            Đang tải nội dung tài liệu…
           </p>
         </div>
       ) : loadError ? (
@@ -695,6 +704,18 @@ export default function DocumentTextEditor({
             Định dạng chưa hỗ trợ mở trực tiếp
           </p>
         </div>
+      )}
+
+      {onRename && (
+        <RenameDocumentModal
+          isOpen={isRenameModalOpen}
+          currentFileName={document.file_name}
+          onClose={() => setIsRenameModalOpen(false)}
+          onSubmit={async (nextFileName) => {
+            await onRename(document.id, nextFileName);
+            onNotify?.('success', `Đã đổi tên thành "${nextFileName}".`);
+          }}
+        />
       )}
     </div>
   );

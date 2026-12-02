@@ -51,5 +51,5 @@ export function extractNotePreviewText(contentJson: unknown[]): string {
 
   const fullText = parts.join(" ").trim();
   if (!fullText) return EMPTY_NOTE_PREVIEW;
-  return fullText.length > 160 ? `${fullText.slice(0, 157)}...` : fullText;
+  return fullText.length > 160 ? `${fullText.slice(0, 157)}…` : fullText;
 }

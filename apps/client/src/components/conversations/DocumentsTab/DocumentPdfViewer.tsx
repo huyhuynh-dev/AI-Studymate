@@ -55,7 +55,6 @@ import {
 } from "@embedpdf/plugin-export/react";
 
 import {
-  ChevronLeft,
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -77,11 +76,15 @@ import {
   Loader2,
   AlertCircle,
   ListTree,
+  Download,
+  Pencil,
 } from "lucide-react";
 
 import type { DocumentItem, DocumentStatus } from "@/types";
 import { documentsApi } from "@/services/documents.api";
 import { useFocusMode } from "@/components/layout";
+import { UnsavedChangesDialog } from "@/components/ui";
+import { useBeforeUnloadWarning } from "@/hooks/useBeforeUnloadWarning";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import { useDocumentMastery } from "@/hooks/useLearningAnalytics";
@@ -90,12 +93,19 @@ import {
   resolveVisiblePageFromOffsets,
   resolveVisiblePageFromRects,
 } from "./shared/page-viewport-tracker.helper";
+import DocumentViewerHeader, {
+  type DocumentViewerOverflowItem,
+} from "./shared/DocumentViewerHeader";
+import { RenameDocumentModal } from "./RenameDocumentModal";
 import TocMasterySidebar from "./TocMasterySidebar";
 import { PdfSelectionMenu } from "./pdf/PdfSelectionMenu";
 
 export interface DocumentPdfViewerProps {
   document: DocumentItem;
   onClose: () => void;
+  onDownload?: (documentId: string, fileName: string) => void;
+  onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
+  onNotify?: (variant: "success" | "error", message: string) => void;
   onDocumentUpdated?: (doc: DocumentItem) => void;
   onCreateTargetedQuiz?: (opts: {
     chunkIds: string[];
@@ -121,6 +131,9 @@ interface PdfToolbarProps {
   initialEmbedStatus: DocumentStatus;
   initialSyncError?: string | null;
   onDocumentUpdated?: (doc: DocumentItem) => void;
+  onDownload?: (documentId: string, fileName: string) => void;
+  onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
+  onNotify?: (variant: "success" | "error", message: string) => void;
   onClose: () => void;
   isTocOpen: boolean;
   onToggleToc: () => void;
@@ -131,8 +144,8 @@ interface PdfToolbarProps {
 
 /**
  * Thanh công cụ hợp nhất (Unified Apple Header & Toolbar):
- * Chuẩn Apple HIG: Thẻ Pill mờ kính (Backdrop Blur), nút bo tròn Squircle,
- * các công cụ Highlight/Ghi chú với màu sắc sematic tinh tế, nút lưu R2 và điều khiển Focus Mode.
+ * Header dùng chung DocumentViewerHeader + dải công cụ cuộn ngang chuẩn Apple HIG,
+ * bảo vệ mất dữ liệu với UnsavedChangesDialog + useBeforeUnloadWarning.
  */
 function PdfToolbar({
   documentId,
@@ -143,6 +156,9 @@ function PdfToolbar({
   initialEmbedStatus,
   initialSyncError = null,
   onDocumentUpdated,
+  onDownload,
+  onRename,
+  onNotify,
   onClose,
   isTocOpen,
   onToggleToc,
@@ -172,6 +188,8 @@ function PdfToolbar({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [docContentVersion, setDocContentVersion] = useState(initialContentVersion);
   const [docIndexedVersion, setDocIndexedVersion] = useState(initialIndexedVersion);
   const [docEmbedStatus, setDocEmbedStatus] = useState<DocumentStatus>(initialEmbedStatus);
@@ -179,6 +197,8 @@ function PdfToolbar({
 
   // Suy luận trạng thái thay đổi chưa lưu từ lịch sử hoặc pending changes của Annotation
   const hasUnsavedChanges = hasUnsavedHistoryChanges || Boolean(annotationState?.hasPendingChanges);
+
+  useBeforeUnloadWarning(hasUnsavedChanges && !compactReaderMode);
 
   const activeToolId = annotationState?.activeToolId ?? null;
   const hasSelectedAnnotation = (annotationState?.selectedUids?.length ?? 0) > 0;
@@ -248,8 +268,8 @@ function PdfToolbar({
     }
   }, [annotationApi]);
 
-  const handleSaveToR2 = useCallback(async () => {
-    if (!exportApi || isSaving) return;
+  const handleSaveToR2 = useCallback(async (): Promise<boolean> => {
+    if (!exportApi || isSaving) return false;
     setIsSaving(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -286,14 +306,18 @@ function PdfToolbar({
 
       setHasUnsavedHistoryChanges(false);
       setSaveSuccess(true);
+      onNotify?.("success", "Đã lưu các thay đổi PDF lên đám mây.");
       setTimeout(() => setSaveSuccess(false), 2500);
+      return true;
     } catch (err: unknown) {
       console.error("Lỗi khi lưu tài liệu PDF lên R2:", err);
       const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
-      setSaveError(
-        errorObj?.response?.data?.message || errorObj?.message || "Không thể lưu thay đổi"
-      );
+      const message =
+        errorObj?.response?.data?.message || errorObj?.message || "Không thể lưu thay đổi";
+      setSaveError(message);
+      onNotify?.("error", message);
       setTimeout(() => setSaveError(null), 4000);
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -306,7 +330,16 @@ function PdfToolbar({
     docContentVersion,
     docIndexedVersion,
     onDocumentUpdated,
+    onNotify,
   ]);
+
+  const handleRequestClose = useCallback(() => {
+    if (hasUnsavedChanges && !compactReaderMode) {
+      setShowUnsavedDialog(true);
+      return;
+    }
+    onClose();
+  }, [hasUnsavedChanges, compactReaderMode, onClose]);
 
   const isPdfAiSyncing =
     docEmbedStatus === "pending" ||
@@ -353,16 +386,18 @@ function PdfToolbar({
   // - Escape: Tắt công cụ vẽ hiện tại -> Nếu không bật công cụ vẽ và đang ở Focus Mode thì thoát Focus Mode
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (showUnsavedDialog || isRenameModalOpen) return;
       const target = e.target as HTMLElement | null;
       const isEditingInput =
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
+          target.isContentEditable ||
+          Boolean(target.closest('[role="dialog"], [role="alertdialog"]')));
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        handleSaveToR2();
+        void handleSaveToR2();
       } else if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "c" &&
@@ -392,6 +427,8 @@ function PdfToolbar({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
+    showUnsavedDialog,
+    isRenameModalOpen,
     hasSelection,
     hasSelectedAnnotation,
     activeToolId,
@@ -441,336 +478,376 @@ function PdfToolbar({
     ? Math.round(zoomState.currentZoomLevel * 100)
     : 100;
 
+  const zoomControlsPill = zoom ? (
+    <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-neutral-100/80 dark:bg-white/[0.05] p-0.5">
+      <button
+        type="button"
+        onClick={() => zoom.zoomOut()}
+        aria-label="Thu nhỏ PDF"
+        title="Thu nhỏ"
+        className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+      >
+        <ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => zoom.requestZoom(1)}
+        aria-label={`Tỉ lệ phóng ${zoomPercentage}%, nhấn để đặt lại 100%`}
+        title="Đặt lại 100%"
+        className="min-w-[44px] rounded-full px-1.5 py-1 text-center font-mono tabular-nums text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+      >
+        {zoomPercentage}%
+      </button>
+
+      <button
+        type="button"
+        onClick={() => zoom.zoomIn()}
+        aria-label="Phóng to PDF"
+        title="Phóng to"
+        className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+      >
+        <ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />
+      </button>
+
+      <div className="mx-0.5 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
+
+      <button
+        type="button"
+        onClick={() => zoom.requestZoom(ZoomMode.FitWidth)}
+        aria-label="Vừa chiều ngang khung hình"
+        title="Vừa chiều ngang khung hình"
+        className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-white dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+      >
+        <MoveHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  ) : null;
+
+  const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(onRename && !compactReaderMode
+      ? [
+          {
+            id: "rename",
+            label: "Đổi tên tài liệu",
+            icon: <Pencil className="h-4 w-4" />,
+            onSelect: () => setIsRenameModalOpen(true),
+          },
+        ]
+      : []),
+    ...(onDownload
+      ? [
+          {
+            id: "download",
+            label: "Tải tệp PDF gốc",
+            icon: <Download className="h-4 w-4" />,
+            onSelect: () => onDownload(backendDocumentId, fileName),
+          },
+        ]
+      : []),
+    ...(handleToggleFullscreen
+      ? [
+          {
+            id: "fullscreen",
+            label: effectiveFullscreen
+              ? "Thu nhỏ về mặc định"
+              : "Mở rộng toàn màn hình",
+            icon: effectiveFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            ),
+            onSelect: () => handleToggleFullscreen(),
+          },
+        ]
+      : []),
+  ];
+
+  const syncStatusSlot = (
+    <>
+      {hasUnsavedChanges && !compactReaderMode && (
+        <span
+          title="Có thay đổi Highlight / Ghi chú chưa lưu lên đám mây"
+          className="hidden sm:inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Chưa lưu
+        </span>
+      )}
+      {docEmbedStatus === "failed" ? (
+        <span
+          title={docSyncError || "Lỗi đồng bộ chỉ mục AI"}
+          className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 text-[11px] font-semibold text-orange-700 dark:text-orange-400 cursor-help"
+        >
+          <AlertCircle aria-hidden="true" className="h-3 w-3" />
+          <span>Lỗi Sync AI</span>
+        </span>
+      ) : isPdfAiSyncing ? (
+        <span
+          title="Đang cập nhật chỉ mục Vector AI theo bản PDF mới nhất"
+          className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-purple-500/25 bg-purple-500/10 px-2 text-[11px] font-semibold text-purple-700 dark:text-purple-300"
+        >
+          <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+          <span>Đang đồng bộ AI…</span>
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
-    <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs shrink-0 z-10 transition-colors">
-      {/* Cụm Trái: Nút Đóng nguồn / Quay lại Apple Pill + Tên tài liệu */}
-      <div className="flex items-center gap-2 min-w-0 flex-1">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
-          title={compactReaderMode ? "Đóng trình xem nguồn và quay lại Trợ lý AI" : "Quay lại danh sách tài liệu"}
-          className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-50 dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-          <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
-        </button>
+    <div className="shrink-0 z-20">
+      <DocumentViewerHeader
+        onBack={handleRequestClose}
+        backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+        backAriaLabel={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+        backTitle={compactReaderMode ? "Đóng trình xem nguồn và quay lại Trợ lý AI" : "Quay lại danh sách tài liệu"}
+        badgeLabel="PDF"
+        badgeClassName="border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+        fileName={fileName}
+        statusSlot={syncStatusSlot}
+        actionsSlot={
+          <>
+            {compactReaderMode && zoomControlsPill}
 
-        <div
-          className={`${
-            compactReaderMode ? "flex max-w-[180px]" : "hidden xl:flex max-w-[200px]"
-          } items-center gap-1.5 min-w-0 rounded-full bg-neutral-100/80 dark:bg-white/[0.06] px-2.5 py-1 border border-black/[0.04] dark:border-white/[0.06]`}
-        >
-          <span className="rounded-[4px] bg-rose-500/10 border border-rose-500/20 px-1 py-0.2 text-[9px] font-black text-rose-600 dark:text-rose-400 shrink-0">
-            PDF
-          </span>
-          <span
-            title={fileName}
-            className="truncate text-xs font-medium text-neutral-700 dark:text-neutral-300"
-          >
-            {fileName}
-          </span>
-        </div>
-      </div>
-
-      {/* Cụm Giữa: Chế độ Con trỏ, Sao chép & Công cụ Highlight / Ghi chú (ẩn trong compactReaderMode) */}
-      {!compactReaderMode && (
-      <div className="flex items-center gap-1">
-        {/* Nút Con trỏ */}
-        <button
-          type="button"
-          onClick={() => handleToggleTool(null)}
-          aria-label="Chế độ Con trỏ và Bôi đen văn bản"
-          aria-pressed={activeToolId === null}
-          title="Chế độ Con trỏ & Bôi đen văn bản"
-          className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-            activeToolId === null
-              ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shadow-2xs"
-              : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white"
-          }`}
-        >
-          <MousePointer aria-hidden="true" className="h-4 w-4" />
-        </button>
-
-        {/* Nút Sao chép */}
-        <button
-          type="button"
-          onClick={handleCopySelection}
-          disabled={!hasSelection && !copied}
-          aria-label={copied ? "Đã sao chép văn bản" : "Sao chép văn bản đang bôi đen"}
-          title={
-            hasSelection
-              ? "Sao chép văn bản đang bôi đen (Ctrl+C)"
-              : "Bôi đen văn bản trên PDF để sao chép"
-          }
-          className={`inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
-            copied
-              ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-default"
-              : hasSelection
-                ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA] cursor-pointer"
-                : "border-black/[0.04] dark:border-white/[0.06] bg-neutral-100/50 dark:bg-white/[0.03] text-neutral-400 dark:text-neutral-600 cursor-not-allowed"
-          }`}
-        >
-          {copied ? (
-            <>
-              <Check aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Đã chép</span>
-            </>
-          ) : (
-            <>
-              <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Sao chép</span>
-            </>
-          )}
-        </button>
-
-        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
-
-        {/* Công cụ Highlight & Ghi chú */}
-        <div className="flex items-center gap-0.5">
-          {annotationTools.map((tool) => {
-            const Icon = tool.icon;
-            const isActive = activeToolId === tool.id;
-            return (
+            {!compactReaderMode && (
               <button
-                key={tool.id}
                 type="button"
-                onClick={() => handleToggleTool(tool.id)}
-                aria-label={tool.label}
-                aria-pressed={isActive}
-                title={tool.label}
-                className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                  isActive
-                    ? `${tool.activeColor} shadow-2xs`
-                    : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white"
+                onClick={() => void handleSaveToR2()}
+                disabled={!exportApi || isSaving}
+                aria-label="Lưu thay đổi PDF lên đám mây"
+                title={
+                  saveError
+                    ? `Lỗi lưu: ${saveError} (Nhấn để thử lại)`
+                    : hasUnsavedChanges
+                      ? "Lưu các Highlight & Ghi chú lên đám mây (Ctrl+S)"
+                      : "Lưu tài liệu PDF lên đám mây (Ctrl+S)"
+                }
+                className={`relative inline-flex h-8.5 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                  isSaving
+                    ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 cursor-wait"
+                    : saveError
+                      ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                      : saveSuccess
+                        ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-default"
+                        : hasUnsavedChanges
+                          ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA] cursor-pointer"
+                          : "border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                 }`}
               >
-                <Icon aria-hidden="true" className="h-4 w-4" />
+                {isSaving ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                    <span className="hidden sm:inline">Đang lưu…</span>
+                  </>
+                ) : saveError ? (
+                  <>
+                    <AlertCircle aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Lỗi lưu</span>
+                  </>
+                ) : saveSuccess ? (
+                  <>
+                    <Check aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Đã lưu</span>
+                  </>
+                ) : (
+                  <>
+                    <Save aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Lưu</span>
+                    {hasUnsavedChanges && (
+                      <span
+                        aria-label="Có thay đổi chưa lưu"
+                        className="h-1.5 w-1.5 rounded-full bg-amber-400 ring-2 ring-white/50"
+                      />
+                    )}
+                  </>
+                )}
               </button>
-            );
-          })}
-        </div>
+            )}
 
-        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
-
-        {/* Hoàn tác / Làm lại & Xoá Annotation */}
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => historyCapability?.forDocument(documentId).undo()}
-            disabled={!canUndo}
-            aria-label="Hoàn tác (Undo)"
-            title="Hoàn tác (Undo)"
-            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            <Undo2 aria-hidden="true" className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => historyCapability?.forDocument(documentId).redo()}
-            disabled={!canRedo}
-            aria-label="Làm lại (Redo)"
-            title="Làm lại (Redo)"
-            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            <Redo2 aria-hidden="true" className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDeleteSelectedAnnotation}
-            disabled={!hasSelectedAnnotation}
-            aria-label="Xoá Highlight hoặc Ghi chú đang chọn"
-            title={
-              hasSelectedAnnotation
-                ? "Xoá Highlight / Ghi chú đang chọn (Delete)"
-                : "Chọn một Highlight hoặc Ghi chú để xoá"
-            }
-            className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
-              hasSelectedAnnotation
-                ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
-                : "border-transparent text-neutral-300 dark:text-neutral-700 cursor-not-allowed"
-            }`}
-          >
-            <Trash2 aria-hidden="true" className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
-
-        {/* Nút Lưu chỉnh sửa đè lên Cloudflare R2 */}
-        <button
-          type="button"
-          onClick={handleSaveToR2}
-          disabled={!exportApi || isSaving}
-          aria-label="Lưu thay đổi PDF lên đám mây"
-          title={
-            saveError
-              ? `Lỗi lưu: ${saveError} (Nhấn để thử lại)`
-              : hasUnsavedChanges
-                ? "Lưu các Highlight & Ghi chú lên đám mây (Ctrl+S)"
-                : "Lưu tài liệu PDF lên đám mây (Ctrl+S)"
-          }
-          className={`relative inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
-            isSaving
-              ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 cursor-wait"
-              : saveError
-                ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
-                : saveSuccess
-                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-default"
-                  : hasUnsavedChanges
-                    ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA] cursor-pointer"
-                    : "border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-          }`}
-        >
-          {isSaving ? (
-            <>
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
-              <span className="hidden sm:inline">Đang lưu…</span>
-            </>
-          ) : saveError ? (
-            <>
-              <AlertCircle aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Lỗi lưu</span>
-            </>
-          ) : saveSuccess ? (
-            <>
-              <Check aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Đã lưu</span>
-            </>
-          ) : (
-            <>
-              <Save aria-hidden="true" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Lưu</span>
-              {hasUnsavedChanges && (
+            <button
+              type="button"
+              onClick={onToggleToc}
+              aria-pressed={isTocOpen}
+              aria-label="Mục lục và Bản đồ nhiệt độ thuộc bài"
+              title="Mục lục & Bản đồ nhiệt độ thuộc bài"
+              className={`relative inline-flex h-8.5 items-center gap-1.5 rounded-full border px-2.5 sm:px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
+                isTocOpen
+                  ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA]"
+                  : "border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
+              }`}
+            >
+              <ListTree aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">Mục lục</span>
+              {(mastery?.weakSectionsCount ?? 0) > 0 && (
                 <span
-                  aria-label="Có thay đổi chưa lưu"
-                  className="h-1.5 w-1.5 rounded-full bg-amber-400 ring-2 ring-white/50"
+                  aria-label={`${mastery?.weakSectionsCount} mục yếu`}
+                  className="h-2 w-2 rounded-full bg-[#FF453A] ring-2 ring-white dark:ring-[#12151C]"
                 />
               )}
-            </>
-          )}
-        </button>
+            </button>
+          </>
+        }
+        overflowItems={overflowItems}
+      />
 
-        {/* Tầng 2: Chỉ báo đồng bộ AI tăng dần (Phương án 2) cho PDF Overwrite */}
-        {docEmbedStatus === "failed" ? (
-          <span
-            title={docSyncError || "Lỗi đồng bộ chỉ mục AI"}
-            className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 text-[11px] font-semibold text-orange-700 dark:text-orange-400 cursor-help"
-          >
-            <AlertCircle aria-hidden="true" className="h-3 w-3" />
-            <span>Lỗi Sync AI</span>
-          </span>
-        ) : isPdfAiSyncing ? (
-          <span
-            title="Đang cập nhật chỉ mục Vector AI theo bản PDF mới nhất"
-            className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-purple-500/25 bg-purple-500/10 px-2 text-[11px] font-semibold text-purple-700 dark:text-purple-300"
-          >
-            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
-            <span>Đang đồng bộ AI…</span>
-          </span>
-        ) : null}
-      </div>
+      {/* Dải công cụ Chú thích & Thu phóng — 1 hàng cuộn ngang trên màn hình hẹp */}
+      {!compactReaderMode && (
+        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#141822]/85 px-3 py-1.5 sm:px-4 backdrop-blur-md">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleToggleTool(null)}
+              aria-label="Chế độ Con trỏ và Bôi đen văn bản"
+              aria-pressed={activeToolId === null}
+              title="Chế độ Con trỏ & Bôi đen văn bản"
+              className={`flex h-8 w-8 items-center justify-center rounded-full border text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                activeToolId === null
+                  ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                  : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white"
+              }`}
+            >
+              <MousePointer aria-hidden="true" className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopySelection}
+              disabled={!hasSelection && !copied}
+              aria-label={copied ? "Đã sao chép văn bản" : "Sao chép văn bản đang bôi đen"}
+              title={
+                hasSelection
+                  ? "Sao chép văn bản đang bôi đen (Ctrl+C)"
+                  : "Bôi đen văn bản trên PDF để sao chép"
+              }
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                copied
+                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-default"
+                  : hasSelection
+                    ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA] cursor-pointer"
+                    : "border-black/[0.04] dark:border-white/[0.06] bg-neutral-100/50 dark:bg-white/[0.03] text-neutral-400 dark:text-neutral-600 cursor-not-allowed"
+              }`}
+            >
+              {copied ? (
+                <>
+                  <Check aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Đã chép</span>
+                </>
+              ) : (
+                <>
+                  <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Sao chép</span>
+                </>
+              )}
+            </button>
+
+            <div className="mx-1 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
+
+            <div className="flex items-center gap-0.5">
+              {annotationTools.map((tool) => {
+                const Icon = tool.icon;
+                const isActive = activeToolId === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={() => handleToggleTool(tool.id)}
+                    aria-label={tool.label}
+                    aria-pressed={isActive}
+                    title={tool.label}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                      isActive
+                        ? `${tool.activeColor} shadow-2xs`
+                        : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <Icon aria-hidden="true" className="h-4 w-4" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mx-1 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
+
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => historyCapability?.forDocument(documentId).undo()}
+                disabled={!canUndo}
+                aria-label="Hoàn tác (Undo)"
+                title="Hoàn tác (Undo)"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              >
+                <Undo2 aria-hidden="true" className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => historyCapability?.forDocument(documentId).redo()}
+                disabled={!canRedo}
+                aria-label="Làm lại (Redo)"
+                title="Làm lại (Redo)"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors motion-reduce:transition-none hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              >
+                <Redo2 aria-hidden="true" className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteSelectedAnnotation}
+                disabled={!hasSelectedAnnotation}
+                aria-label="Xoá Highlight hoặc Ghi chú đang chọn"
+                title={
+                  hasSelectedAnnotation
+                    ? "Xoá Highlight / Ghi chú đang chọn (Delete)"
+                    : "Chọn một Highlight hoặc Ghi chú để xoá"
+                }
+                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+                  hasSelectedAnnotation
+                    ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                    : "border-transparent text-neutral-300 dark:text-neutral-700 cursor-not-allowed"
+                }`}
+              >
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {zoomControlsPill}
+        </div>
       )}
 
-      {/* Cụm Phải: Segmented Zoom Pill & Nút Focus Mode */}
-      <div className="flex items-center gap-1.5">
-        {zoom && (
-          <div className="flex items-center gap-0.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-neutral-100/80 dark:bg-white/[0.05] p-0.5">
-            <button
-              type="button"
-              onClick={() => zoom.zoomOut()}
-              aria-label="Thu nhỏ PDF"
-              title="Thu nhỏ"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              <ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
+      {onRename && (
+        <RenameDocumentModal
+          isOpen={isRenameModalOpen}
+          currentFileName={fileName}
+          onClose={() => setIsRenameModalOpen(false)}
+          onSubmit={async (nextFileName) => {
+            await onRename(backendDocumentId, nextFileName);
+            onNotify?.("success", `Đã đổi tên thành "${nextFileName}".`);
+          }}
+        />
+      )}
 
-            <button
-              type="button"
-              onClick={() => zoom.requestZoom(1)}
-              aria-label={`Tỉ lệ phóng ${zoomPercentage}%, nhấn để đặt lại 100%`}
-              title="Đặt lại 100%"
-              className="min-w-[44px] rounded-full px-1.5 py-1 text-center font-mono tabular-nums text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-white dark:hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              {zoomPercentage}%
-            </button>
-
-            <button
-              type="button"
-              onClick={() => zoom.zoomIn()}
-              aria-label="Phóng to PDF"
-              title="Phóng to"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              <ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-
-            <div className="mx-0.5 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={() => zoom.requestZoom(ZoomMode.FitWidth)}
-              aria-label="Vừa chiều ngang khung hình"
-              title="Vừa chiều ngang khung hình"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              <MoveHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Nút bật/tắt Mục lục & Bản đồ nhiệt độ thuộc */}
-        <button
-          type="button"
-          onClick={onToggleToc}
-          aria-pressed={isTocOpen}
-          aria-label="Mục lục và Bản đồ nhiệt độ thuộc bài"
-          title="Mục lục & Bản đồ nhiệt độ thuộc bài"
-          className={`relative inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
-            isTocOpen
-              ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA]"
-              : "border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
-          }`}
-        >
-          <ListTree aria-hidden="true" className="h-3.5 w-3.5" />
-          <span className="hidden lg:inline">Mục lục</span>
-          {(mastery?.weakSectionsCount ?? 0) > 0 && (
-            <span
-              aria-label={`${mastery?.weakSectionsCount} mục yếu`}
-              className="h-2 w-2 rounded-full bg-[#FF453A] ring-2 ring-white dark:ring-[#12151C]"
-            />
-          )}
-        </button>
-
-        {/* Nút Chế độ tập trung / Toàn màn hình */}
-        {handleToggleFullscreen && (
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            aria-pressed={effectiveFullscreen}
-            aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Phóng to toàn màn hình"}
-            title={
-              effectiveFullscreen
-                ? "Thu nhỏ về mặc định (Esc)"
-                : "Phóng to toàn màn hình"
-            }
-            className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-              effectiveFullscreen
-                ? "border-indigo-600 bg-[#4F46E5] text-white shadow-xs hover:bg-[#4338CA]"
-                : "border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
-            }`}
-          >
-            {effectiveFullscreen ? (
-              <Minimize2 aria-hidden="true" className="h-4 w-4" />
-            ) : (
-              <Maximize2 aria-hidden="true" className="h-4 w-4" />
-            )}
-          </button>
-        )}
-      </div>
+      <UnsavedChangesDialog
+        isOpen={showUnsavedDialog}
+        description={`Tài liệu "${fileName}" có Highlight hoặc ghi chú chưa lưu lên đám mây. Bạn muốn lưu trước khi thoát không?`}
+        isSaving={isSaving}
+        errorMessage={saveError}
+        onSaveAndClose={async () => {
+          const ok = await handleSaveToR2();
+          if (ok) {
+            setShowUnsavedDialog(false);
+            onClose();
+          }
+        }}
+        onDiscardAndClose={() => {
+          setShowUnsavedDialog(false);
+          onClose();
+        }}
+        onClose={() => {
+          if (!isSaving) setShowUnsavedDialog(false);
+        }}
+      />
     </div>
   );
 }
@@ -999,7 +1076,7 @@ function CitationHighlightLayer({
             key={idx}
             ref={isFirst ? firstBoxRef : undefined}
             data-active-citation-highlight={isFirst ? "true" : undefined}
-            className="absolute rounded-md bg-amber-400/25 dark:bg-amber-400/30 ring-2 ring-amber-500/80 dark:ring-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all duration-300 animate-in fade-in zoom-in-95"
+            className="absolute rounded-md bg-amber-400/25 dark:bg-amber-400/30 ring-2 ring-amber-500/80 dark:ring-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-[opacity,transform] duration-300 animate-in fade-in zoom-in-95 motion-reduce:transition-none motion-reduce:animate-none"
             style={{
               left: `${box.left}px`,
               top: `${box.top}px`,
@@ -1425,12 +1502,20 @@ function PdfTocSidebarBridge({
   );
 
   return (
-    <div className="absolute inset-y-0 left-0 z-30 flex sm:static sm:z-auto h-full max-w-[85vw]">
-      <TocMasterySidebar
-        documentId={backendDocumentId}
-        onJumpToPage={handleJumpToPage}
-        onCreateTargetedQuiz={onCreateTargetedQuiz}
-        onClose={onClose}
+    <div className="absolute inset-0 z-30 flex sm:static sm:inset-auto sm:z-auto h-full">
+      <div className="relative z-10 flex h-full max-w-[85vw]">
+        <TocMasterySidebar
+          documentId={backendDocumentId}
+          onJumpToPage={handleJumpToPage}
+          onCreateTargetedQuiz={onCreateTargetedQuiz}
+          onClose={onClose}
+        />
+      </div>
+      <button
+        type="button"
+        aria-label="Đóng mục lục"
+        onClick={onClose}
+        className="flex-1 bg-black/25 backdrop-blur-[1px] sm:hidden"
       />
     </div>
   );
@@ -1439,6 +1524,9 @@ function PdfTocSidebarBridge({
 export default function DocumentPdfViewer({
   document,
   onClose,
+  onDownload,
+  onRename,
+  onNotify,
   onDocumentUpdated,
   onCreateTargetedQuiz,
   initialPage,
@@ -1548,39 +1636,32 @@ export default function DocumentPdfViewer({
     >
       {/* Thanh Header phụ trợ khi đang tải hoặc gặp lỗi (trước khi PdfToolbar được mount) */}
       {(isPreparing || fatalError) && (
-        <div className="flex min-h-13 items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
-              className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-50 dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0"
-            >
-              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-              <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
-            </button>
-            <span className="truncate text-xs font-semibold text-neutral-800 dark:text-neutral-200">
-              {document.file_name}
-            </span>
-          </div>
-
-          {handleToggleFullscreen && (
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              aria-pressed={effectiveFullscreen}
-              aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Chế độ tập trung"}
-              title={effectiveFullscreen ? "Thu nhỏ về mặc định (Esc)" : "Chế độ tập trung"}
-              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              {effectiveFullscreen ? (
-                <Minimize2 aria-hidden="true" className="h-4 w-4" />
-              ) : (
-                <Maximize2 aria-hidden="true" className="h-4 w-4" />
-              )}
-            </button>
-          )}
-        </div>
+        <DocumentViewerHeader
+          onBack={onClose}
+          backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+          backAriaLabel={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+          badgeLabel="PDF"
+          badgeClassName="border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+          fileName={document.file_name}
+          actionsSlot={
+            handleToggleFullscreen ? (
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-pressed={effectiveFullscreen}
+                aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Chế độ tập trung"}
+                title={effectiveFullscreen ? "Thu nhỏ về mặc định (Esc)" : "Chế độ tập trung"}
+                className="flex h-8.5 w-8.5 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              >
+                {effectiveFullscreen ? (
+                  <Minimize2 aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="h-4 w-4" />
+                )}
+              </button>
+            ) : undefined
+          }
+        />
       )}
 
       {/* Trạng thái đang khởi tạo WebAssembly Engine hoặc đang lấy Presigned URL */}
@@ -1676,6 +1757,9 @@ export default function DocumentPdfViewer({
                           initialEmbedStatus={document.embed_status}
                           initialSyncError={document.sync_error ?? null}
                           onDocumentUpdated={onDocumentUpdated}
+                          onDownload={onDownload}
+                          onRename={onRename}
+                          onNotify={onNotify}
                           onClose={onClose}
                           isTocOpen={isTocOpen}
                           onToggleToc={() => setIsTocOpen((prev) => !prev)}

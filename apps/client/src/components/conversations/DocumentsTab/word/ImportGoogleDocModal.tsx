@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { Globe, Loader2, X, AlertCircle, Link2, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Globe, Loader2, AlertCircle, Link2, CheckCircle2 } from "lucide-react";
+import { ModalFooter, ModalHeader, ModalShell } from "@/components/ui";
 import { extractDocumentApiError } from "@/services/documents.api";
 import { validateGoogleDocsUrlClient } from "./word-document.helpers";
 import type { DocumentItem } from "@/types";
@@ -19,6 +20,9 @@ export default function ImportGoogleDocModal({
   onImport,
   onImported,
 }: ImportGoogleDocModalProps) {
+  const titleId = useId();
+  const urlInputId = useId();
+  const nameInputId = useId();
   const [url, setUrl] = useState("");
   const [fileName, setFileName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,19 +38,6 @@ export default function ImportGoogleDocModal({
     return () => window.clearTimeout(timer);
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSubmitting) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
-
-  if (!isOpen) return null;
-
   const trimmedUrl = url.trim();
   const clientValidation = trimmedUrl
     ? validateGoogleDocsUrlClient(trimmedUrl)
@@ -55,6 +46,8 @@ export default function ImportGoogleDocModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const check = validateGoogleDocsUrlClient(url);
     if (!check.valid) {
       setErrorMessage(check.reason ?? "Liên kết Google Docs không hợp lệ.");
@@ -81,61 +74,45 @@ export default function ImportGoogleDocModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-      onClick={() => {
+    <ModalShell
+      isOpen={isOpen}
+      onClose={() => {
         if (!isSubmitting) onClose();
       }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-google-doc-title"
+      labelledBy={titleId}
+      size="md"
+      noPadding
+      disableDismiss={isSubmitting}
+      initialFocusRef={inputRef}
     >
-      <div
-        className="w-full max-w-lg rounded-[24px] border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#161922] p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <Globe className="h-5 w-5" />
-            </div>
-            <div>
-              <h3
-                id="import-google-doc-title"
-                className="text-base font-semibold tracking-tight text-neutral-900 dark:text-white"
-              >
-                Nhập từ Google Docs
-              </h3>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Xuất bản sao OOXML (.docx) chuẩn để chỉnh sửa & học cùng AI
-              </p>
-            </div>
-          </div>
+      <ModalHeader
+        titleId={titleId}
+        icon={<Globe aria-hidden="true" className="h-5 w-5" />}
+        iconClassName="border border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+        title="Nhập từ Google Docs"
+        subtitle="Xuất bản sao OOXML (.docx) chuẩn để chỉnh sửa & học cùng AI"
+        onClose={onClose}
+        closeDisabled={isSubmitting}
+        className="px-5 pt-5"
+      />
 
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={onClose}
-            aria-label="Đóng hộp thoại"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-700 dark:hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit}>
+        <div className="space-y-4 px-5 py-4">
           <div>
             <label
-              htmlFor="google-doc-url-input"
-              className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-200"
+              htmlFor={urlInputId}
+              className="mb-1.5 block text-xs font-semibold text-text-secondary"
             >
               Liên kết Google Docs công khai <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
-              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <Link2
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+              />
               <input
                 ref={inputRef}
-                id="google-doc-url-input"
+                id={urlInputId}
                 type="url"
                 value={url}
                 onChange={(e) => {
@@ -144,10 +121,13 @@ export default function ImportGoogleDocModal({
                 }}
                 disabled={isSubmitting}
                 placeholder="https://docs.google.com/document/d/.../edit"
-                className="h-11 w-full rounded-xl border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50/70 dark:bg-[#0F1218] pl-10 pr-9 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-blue-500 focus:bg-white dark:focus:bg-[#131722] focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+                className="h-11 w-full rounded-xl border border-border-default bg-bg-subtle/60 pl-10 pr-9 text-sm text-text-primary placeholder:text-text-muted transition-colors focus:border-blue-500 focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
               />
               {isUrlReady && (
-                <CheckCircle2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500" />
+                <CheckCircle2
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500"
+                />
               )}
             </div>
 
@@ -160,64 +140,71 @@ export default function ImportGoogleDocModal({
 
           <div>
             <label
-              htmlFor="google-doc-name-input"
-              className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-200"
+              htmlFor={nameInputId}
+              className="mb-1.5 block text-xs font-semibold text-text-secondary"
             >
-              Tên tệp tùy chọn <span className="font-normal text-neutral-400">(để trống sẽ lấy tên gốc)</span>
+              Tên tệp tùy chọn{" "}
+              <span className="font-normal text-text-muted">(để trống sẽ lấy tên gốc)</span>
             </label>
             <input
-              id="google-doc-name-input"
+              id={nameInputId}
               type="text"
               maxLength={180}
               value={fileName}
               onChange={(e) => setFileName(e.target.value)}
               disabled={isSubmitting}
               placeholder="Ví dụ: Đề cương ôn tập cuối kỳ.docx"
-              className="h-10 w-full rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-neutral-50/70 dark:bg-[#0F1218] px-3.5 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-blue-500 focus:bg-white dark:focus:bg-[#131722] focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+              className="h-10 w-full rounded-xl border border-border-default bg-bg-subtle/60 px-3.5 text-sm text-text-primary placeholder:text-text-muted transition-colors focus:border-blue-500 focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
             />
           </div>
 
           <div className="rounded-xl border border-blue-500/20 bg-blue-500/[0.06] px-3.5 py-2.5 text-xs leading-relaxed text-blue-800 dark:text-blue-200">
             <span className="font-semibold">Điều kiện:</span> Trên Google Docs, chọn{" "}
-            <span className="font-semibold">Chia sẻ → Quyền truy cập chung → Bất kỳ ai có đường liên kết (Người xem)</span>.
+            <span className="font-semibold">
+              Chia sẻ → Quyền truy cập chung → Bất kỳ ai có đường liên kết (Người xem)
+            </span>
+            .
           </div>
 
           {errorMessage && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
               <span>{errorMessage}</span>
             </div>
           )}
+        </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={onClose}
-              className="inline-flex h-10 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] px-4 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/[0.06] disabled:opacity-50 cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || !trimmedUrl}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-blue-600 hover:bg-blue-700 px-5 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Đang tải về...</span>
-                </>
-              ) : (
-                <>
-                  <Globe className="h-3.5 w-3.5" />
-                  <span>Nhập tài liệu</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <ModalFooter className="mt-0 px-5 pb-5">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={onClose}
+            className="inline-flex h-9 items-center justify-center rounded-full border border-border-default px-4 text-xs font-semibold text-text-secondary transition-colors hover:bg-bg-subtle hover:text-text-primary disabled:opacity-50 cursor-pointer"
+          >
+            Hủy
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting || !trimmedUrl}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-blue-600 px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                <span>Đang tải về…</span>
+              </>
+            ) : (
+              <>
+                <Globe aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Nhập tài liệu</span>
+              </>
+            )}
+          </button>
+        </ModalFooter>
+      </form>
+    </ModalShell>
   );
 }

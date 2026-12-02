@@ -261,7 +261,7 @@ export const PdfSelectionMenu = React.memo(function PdfSelectionMenu({
         onPointerDown={stopPointerPropagation}
         onMouseDown={stopPointerPropagation}
         onClick={stopPointerPropagation}
-        className="rounded-2xl border border-black/[0.08] dark:border-white/[0.14] bg-white/95 dark:bg-[#181C26]/95 shadow-2xl backdrop-blur-xl transition-all duration-150"
+        className="apple-liquid-glass rounded-2xl shadow-2xl transition-[opacity,transform] duration-150 motion-reduce:transition-none"
       >
         {!isAskAiOpen ? (
           <div className="flex items-center gap-0.5 px-1.5 py-1">
@@ -269,7 +269,7 @@ export const PdfSelectionMenu = React.memo(function PdfSelectionMenu({
               type="button"
               onClick={() => void handleOpenAskAi()}
               data-pdf-bubble-ask-ai="true"
-              className="inline-flex h-7 items-center gap-1.5 rounded-xl bg-indigo-500/12 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors hover:bg-indigo-600 hover:text-white active:scale-[0.97] cursor-pointer whitespace-nowrap"
+              className="inline-flex h-7.5 items-center gap-1.5 rounded-xl bg-indigo-500/12 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-indigo-600 hover:text-white active:scale-[0.97] cursor-pointer whitespace-nowrap"
             >
               <img
                 src="/studymate_simple.svg"
@@ -294,7 +294,7 @@ export const PdfSelectionMenu = React.memo(function PdfSelectionMenu({
                       onClick={() => void handleApplyTextMarkup(action.id)}
                       title={action.title}
                       aria-label={action.title}
-                      className={`flex h-7 w-7 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 transition-colors active:scale-95 cursor-pointer ${action.hoverClass}`}
+                      className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none active:scale-95 cursor-pointer ${action.hoverClass}`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                     </button>
@@ -313,7 +313,7 @@ export const PdfSelectionMenu = React.memo(function PdfSelectionMenu({
               onClick={handleCopy}
               title="Sao chép văn bản đã chọn"
               aria-label="Sao chép văn bản đã chọn"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer"
+              className="flex h-7.5 w-7.5 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />

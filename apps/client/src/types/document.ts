@@ -107,3 +107,7 @@ export interface DocumentPreviewData {
   updatedAt: string;
   readOnlyReason: string | null;
 }
+
+export interface RenameDocumentRequest {
+  fileName: string;
+}

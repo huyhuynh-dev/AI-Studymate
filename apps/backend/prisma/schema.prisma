@@ -412,7 +412,9 @@ model Message {
 model Summary {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   conversation_id String   @db.Uuid
-  document_id     String?  @db.Uuid // NULL = tóm tắt toàn bộ conversation
+  document_id     String?  @db.Uuid // NULL = tóm tắt toàn bộ conversation hoặc ghi chú thủ công
+  source          String   @default("ai") @db.VarChar(20) // 'manual' | 'ai'
+  source_meta     Json?    @db.JsonB
   title           String   @db.VarChar(255)
   content_json    Json     @db.JsonB // BlockNote JSON format
   pdf_storage_key String?  @db.VarChar(1000) // key PDF đã export, NULL nếu chưa export
@@ -423,6 +425,7 @@ model Summary {
   document     Document?    @relation(fields: [document_id], references: [id], onDelete: SetNull)
 
   @@index([conversation_id])
+  @@index([conversation_id, source])
   @@index([document_id])
   @@map("summaries")
 }

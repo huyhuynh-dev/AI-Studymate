@@ -251,6 +251,46 @@ export function useDocuments(conversationId?: string | null) {
     }
   };
 
+  const renameDocument = useCallback(
+    async (documentId: string, fileName: string): Promise<DocumentItem> => {
+      const previous = data;
+      const trimmed = fileName.trim();
+
+      if (trimmed) {
+        mutate(
+          (current) =>
+            current?.map((doc) =>
+              doc.id === documentId ? { ...doc, file_name: trimmed } : doc,
+            ) ?? [],
+          { revalidate: false },
+        );
+      }
+
+      try {
+        const updatedDoc = await documentsApi.rename(documentId, {
+          fileName: trimmed,
+        });
+        mutate(
+          (current) =>
+            current?.map((doc) =>
+              doc.id === documentId ? { ...doc, ...updatedDoc } : doc,
+            ) ?? [updatedDoc],
+          { revalidate: false },
+        );
+        return updatedDoc;
+      } catch (err: unknown) {
+        mutate(previous, { revalidate: true });
+        const { message } = extractDocumentApiError(
+          err,
+          'Không thể đổi tên tài liệu.',
+        );
+        setErrorMessage(message);
+        throw err;
+      }
+    },
+    [data, mutate],
+  );
+
   const deleteDocument = async (documentId: string) => {
     // Optimistic delete
     const previous = data;
@@ -350,6 +390,7 @@ export function useDocuments(conversationId?: string | null) {
     uploadFile,
     uploadFiles,
     importGoogleDoc,
+    renameDocument,
     deleteDocument,
     downloadDocument,
     updateDocumentInCache,

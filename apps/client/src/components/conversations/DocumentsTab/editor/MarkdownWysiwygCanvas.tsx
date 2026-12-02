@@ -95,7 +95,7 @@ function ToolbarBtn({
       title={title}
       aria-label={title}
       aria-pressed={active}
-      className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition-all active:scale-95 ${
+      className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg border text-xs transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-95 ${
         active
           ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 shadow-2xs'
           : 'border-transparent text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white'
@@ -586,9 +586,10 @@ export function MarkdownWysiwygCanvas({
 
   return (
     <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-      {/* Top Formatting Toolbar trực quan kiểu Apple HIG */}
-      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/95 dark:bg-[#131722] px-3 py-1.5">
-        <div className="flex flex-wrap items-center gap-0.5">
+      {/* Top Formatting Toolbar trực quan kiểu Apple HIG — 1 hàng cuộn ngang trên màn hình hẹp */}
+      <div className="relative z-20 shrink-0 border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/95 dark:bg-[#131722] backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar px-3 py-1.5">
+          <div className="flex shrink-0 items-center gap-0.5">
           {!readOnly && editor && !isSourceView && (
             <>
               <ToolbarBtn
@@ -726,39 +727,13 @@ export function MarkdownWysiwygCanvas({
                 <Minus className="h-3.5 w-3.5" />
               </ToolbarBtn>
 
-              <div className="relative">
-                <ToolbarBtn
-                  title="Chèn / sửa liên kết"
-                  active={editor.isActive('link') || isLinkPopoverOpen}
-                  onClick={handleOpenLinkPopover}
-                >
-                  <LinkIcon className="h-3.5 w-3.5" />
-                </ToolbarBtn>
-                {isLinkPopoverOpen && (
-                  <div className="absolute left-0 top-9 z-40 flex items-center gap-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#181C26] p-2 shadow-xl">
-                    <input
-                      type="url"
-                      value={linkUrlInput}
-                      onChange={(e) => setLinkUrlInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleApplyLink();
-                        }
-                      }}
-                      placeholder="https://..."
-                      className="h-7 w-48 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.05] px-2 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleApplyLink}
-                      className="h-7 rounded-lg bg-[#4F46E5] px-2.5 text-xs font-semibold text-white hover:bg-[#4338CA] cursor-pointer"
-                    >
-                      Áp dụng
-                    </button>
-                  </div>
-                )}
-              </div>
+              <ToolbarBtn
+                title="Chèn / sửa liên kết"
+                active={editor.isActive('link') || isLinkPopoverOpen}
+                onClick={handleOpenLinkPopover}
+              >
+                <LinkIcon className="h-3.5 w-3.5" />
+              </ToolbarBtn>
 
               <ToolbarBtn
                 title="Chèn bảng (3x3)"
@@ -778,13 +753,13 @@ export function MarkdownWysiwygCanvas({
         </div>
 
         {/* Cụm công cụ phụ bên phải: Mục lục, Tìm kiếm, Xem mã nguồn */}
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {supportsWysiwyg && !isSourceView && (
             <button
               type="button"
               onClick={() => setIsOutlineOpen((prev) => !prev)}
               title="Bật/tắt mục lục tiêu đề"
-              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                 isOutlineOpen
                   ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                   : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -800,7 +775,7 @@ export function MarkdownWysiwygCanvas({
               type="button"
               onClick={() => setIsFindOpen((prev) => !prev)}
               title="Tìm kiếm trong tài liệu (Ctrl+F)"
-              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                 isFindOpen
                   ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                   : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -820,7 +795,7 @@ export function MarkdownWysiwygCanvas({
                   ? 'Chuyển lại chế độ xem & sửa trực quan (WYSIWYG)'
                   : 'Xem mã nguồn gốc (tùy chọn nâng cao)'
               }
-              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex h-7.5 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                 isSourceView
                   ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                   : 'border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -840,6 +815,49 @@ export function MarkdownWysiwygCanvas({
             </button>
           )}
         </div>
+        </div>
+
+        {/* Thanh nhập liên kết tách ngoài vùng cuộn ngang để không bao giờ bị cắt */}
+        {supportsWysiwyg && !readOnly && editor && !isSourceView && isLinkPopoverOpen && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] dark:border-white/[0.08] bg-white/95 dark:bg-[#161A25] px-3 py-2">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-300">
+              <LinkIcon className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+              <span>Liên kết:</span>
+            </span>
+            <input
+              type="url"
+              autoFocus
+              value={linkUrlInput}
+              onChange={(e) => setLinkUrlInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleApplyLink();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setIsLinkPopoverOpen(false);
+                }
+              }}
+              placeholder="https://…"
+              className="h-7.5 min-w-0 flex-1 max-w-xs rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.05] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+            />
+            <button
+              type="button"
+              onClick={handleApplyLink}
+              className="h-7.5 rounded-lg bg-[#4F46E5] px-3 text-xs font-semibold text-white hover:bg-[#4338CA] cursor-pointer"
+            >
+              Áp dụng
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsLinkPopoverOpen(false)}
+              aria-label="Đóng thanh nhập liên kết"
+              className="flex h-7.5 w-7.5 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Thanh ngữ cảnh chỉnh sửa Bảng (hiện khi con trỏ nằm trong bảng) */}
@@ -897,7 +915,7 @@ export function MarkdownWysiwygCanvas({
                 handleFindNext();
               }
             }}
-            placeholder="Tìm trong văn bản..."
+            placeholder="Tìm trong văn bản…"
             className="h-7 w-40 sm:w-52 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
           />
           <button
@@ -913,7 +931,7 @@ export function MarkdownWysiwygCanvas({
                 type="text"
                 value={replaceQuery}
                 onChange={(e) => setReplaceQuery(e.target.value)}
-                placeholder="Thay thế..."
+                placeholder="Thay thế…"
                 className="h-7 w-32 sm:w-40 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
               />
               <button
@@ -936,22 +954,32 @@ export function MarkdownWysiwygCanvas({
         </div>
       )}
 
-      {/* Thân soạn thảo chính: Outline Sidebar + WYSIWYG / Source Canvas */}
-      <div className="flex flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#0D1017]">
+      {/* Thân soạn thảo chính: Outline Sidebar responsive + WYSIWYG / Source Canvas */}
+      <div className="relative flex flex-1 min-h-0 overflow-hidden bg-white dark:bg-[#0D1017]">
         {supportsWysiwyg && isOutlineOpen && !isSourceView && (
-          <DocumentOutlineSidebar
-            headings={headings}
-            onSelectHeading={(item) => {
-              if (!editor || editor.isDestroyed) return;
-              editor
-                .chain()
-                .focus()
-                .setTextSelection(item.pos + 1)
-                .scrollIntoView()
-                .run();
-            }}
-            onClose={() => setIsOutlineOpen(false)}
-          />
+          <div className="absolute inset-0 z-30 flex sm:static sm:inset-auto sm:z-auto h-full">
+            <div className="relative z-10 flex h-full max-w-[85vw]">
+              <DocumentOutlineSidebar
+                headings={headings}
+                onSelectHeading={(item) => {
+                  if (!editor || editor.isDestroyed) return;
+                  editor
+                    .chain()
+                    .focus()
+                    .setTextSelection(item.pos + 1)
+                    .scrollIntoView()
+                    .run();
+                }}
+                onClose={() => setIsOutlineOpen(false)}
+              />
+            </div>
+            <button
+              type="button"
+              aria-label="Đóng mục lục"
+              onClick={() => setIsOutlineOpen(false)}
+              className="flex-1 bg-black/25 backdrop-blur-[1px] sm:hidden"
+            />
+          </div>
         )}
 
         {isSourceView ? (

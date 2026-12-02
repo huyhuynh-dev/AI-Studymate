@@ -10,6 +10,7 @@ export {
   type ModalHeaderProps,
 } from './ModalShell';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
+export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from './UnsavedChangesDialog';
 export { ToastViewport, type ToastViewportProps } from './Toast';
 export {
   FloatingActionMenu,

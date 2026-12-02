@@ -10,6 +10,7 @@ import type {
   InitUploadRequest,
   InitUploadResponse,
   OverwriteVersionRequest,
+  RenameDocumentRequest,
   UpdateDocumentContentRequest,
   UpdateDocumentContentResponse,
 } from '@/types';
@@ -300,6 +301,17 @@ export const documentsApi = {
     const res = await axiosClient.post<DocumentItem>(
       `/documents/${documentId}/overwrite-complete`,
       payload ?? {},
+    );
+    return mapDocumentItem(res.data);
+  },
+
+  rename: async (
+    documentId: string,
+    payload: RenameDocumentRequest,
+  ): Promise<DocumentItem> => {
+    const res = await axiosClient.patch<DocumentItem>(
+      `/documents/${documentId}`,
+      payload,
     );
     return mapDocumentItem(res.data);
   },

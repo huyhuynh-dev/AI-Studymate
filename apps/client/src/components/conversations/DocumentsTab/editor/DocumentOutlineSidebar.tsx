@@ -46,7 +46,7 @@ export function DocumentOutlineSidebar({
           type="button"
           onClick={onClose}
           aria-label="Đóng mục lục"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] transition-colors motion-reduce:transition-none cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -71,7 +71,7 @@ export function DocumentOutlineSidebar({
                 type="button"
                 onClick={() => onSelectHeading(item)}
                 title={item.text}
-                className={`group flex w-full items-center gap-2 rounded-lg py-1.5 pr-2.5 text-left text-[12.5px] transition-colors hover:bg-indigo-500/[0.08] hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer ${getIndentClass(item.level)}`}
+                className={`group flex w-full items-center gap-2 rounded-lg py-1.5 pr-2.5 text-left text-[12.5px] transition-colors motion-reduce:transition-none hover:bg-indigo-500/[0.08] hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer ${getIndentClass(item.level)}`}
               >
                 <span className="shrink-0 rounded bg-neutral-100 dark:bg-white/[0.06] px-1 py-0.5 text-[10px] font-mono text-neutral-500 dark:text-neutral-400 group-hover:bg-indigo-500/15 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
                   H{item.level}

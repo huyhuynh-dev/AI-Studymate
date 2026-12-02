@@ -293,9 +293,9 @@ export function StructuredSourceCanvas({
 
   return (
     <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-      {/* Toolbar phụ trợ cho Structured Markup */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#131722] px-3 py-2">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Toolbar phụ trợ cho Structured Markup — 1 hàng cuộn ngang */}
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#131722] px-3 py-1.5 backdrop-blur-md">
+        <div className="flex shrink-0 items-center gap-2">
           {language === 'json' && (
             <>
               <div
@@ -337,7 +337,7 @@ export function StructuredSourceCanvas({
               <button
                 type="button"
                 onClick={() => setCsvViewMode('source')}
-                className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`inline-flex h-6.5 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
                   csvViewMode === 'source'
                     ? 'bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                     : 'text-neutral-500 dark:text-neutral-400'
@@ -349,7 +349,7 @@ export function StructuredSourceCanvas({
               <button
                 type="button"
                 onClick={() => setCsvViewMode('table')}
-                className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`inline-flex h-6.5 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none cursor-pointer ${
                   csvViewMode === 'table'
                     ? 'bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                     : 'text-neutral-500 dark:text-neutral-400'
@@ -365,7 +365,7 @@ export function StructuredSourceCanvas({
             type="button"
             onClick={() => setIsSearchOpen((prev) => !prev)}
             title="Tìm kiếm & Thay thế (Ctrl+F)"
-            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex h-7.5 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
               isSearchOpen
                 ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                 : 'border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -376,7 +376,7 @@ export function StructuredSourceCanvas({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+        <div className="flex shrink-0 items-center gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
           <span>{lines.length.toLocaleString()} dòng</span>
           <span>•</span>
           <span>{value.length.toLocaleString()} ký tự</span>
@@ -404,7 +404,7 @@ export function StructuredSourceCanvas({
                 handleFindNext();
               }
             }}
-            placeholder="Tìm chuỗi..."
+            placeholder="Tìm chuỗi…"
             className="h-7 w-40 sm:w-52 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
           />
           <button
