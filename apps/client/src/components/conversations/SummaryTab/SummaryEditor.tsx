@@ -685,9 +685,9 @@ function InnerBlockNoteEditor({
   }, [aiActivity, editor]);
 
   return (
-    <div className="w-full flex-1 bg-white dark:bg-[#12151C] min-h-[450px] p-4 sm:p-6 lg:p-8 overflow-y-auto">
+    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] p-4 sm:p-6 lg:p-8 overflow-y-auto">
       <div
-        className="w-full origin-top-left transition-[zoom,font-size] duration-150"
+        className="w-full origin-top-left"
         style={{
           zoom: `${zoomPercent}%`,
           fontSize: `${(zoomPercent / 100) * 16}px`,

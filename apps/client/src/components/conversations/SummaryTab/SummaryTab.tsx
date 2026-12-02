@@ -269,7 +269,7 @@ export default function SummaryTab({
   // 1. Loading ban đầu
   if (isSummariesLoading && summaries.length === 0) {
     return (
-      <div className={`flex w-full flex-1 items-center justify-center ${className}`}>
+      <div className={`flex min-h-0 w-full flex-1 items-center justify-center p-4 sm:p-6 ${className}`}>
         <SummarySkeleton variant="loading" />
       </div>
     );
@@ -278,7 +278,7 @@ export default function SummaryTab({
   // 2. Trạng thái AI đang đọc và tạo tóm tắt mới
   if (isGenerating) {
     return (
-      <div className={`flex w-full flex-1 items-center justify-center ${className}`}>
+      <div className={`flex min-h-0 w-full flex-1 items-center justify-center p-4 sm:p-6 ${className}`}>
         <SummarySkeleton variant="generating" />
       </div>
     );
@@ -290,21 +290,22 @@ export default function SummaryTab({
     if (viewMode === "detail" && activeSummary) {
       return (
         <div
-          className={`flex w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden transition-all duration-300 ${className}`}
+          className={`flex min-h-0 w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden transition-colors duration-200 motion-reduce:transition-none ${className}`}
         >
           {/* Error notification banner if any */}
           {errorMessage && (
-            <div className="flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 px-4 py-2 text-xs text-rose-700 dark:text-rose-300 border-b border-rose-200 dark:border-rose-900/50">
+            <div role="alert" className="flex items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 px-4 py-2 text-xs text-rose-700 dark:text-rose-300 border-b border-rose-200 dark:border-rose-900/50">
               <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{errorMessage}</span>
               </div>
               <button
                 type="button"
+                aria-label="Đóng thông báo lỗi"
                 onClick={clearError}
-                className="text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 cursor-pointer"
+                className="rounded-full p-1 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X aria-hidden="true" className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -336,7 +337,7 @@ export default function SummaryTab({
           />
 
           {/* Vùng soạn thảo Ghi chú BlockNote - Chiếm tối đa không gian */}
-          <div className="relative flex flex-1 flex-col overflow-hidden">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <SummaryEditor
               summaryId={activeSummary.id}
               title={activeSummary.title}
@@ -378,16 +379,21 @@ export default function SummaryTab({
     // 3B. Chế độ xem Danh sách Tổng quan (List View)
     return (
       <div
-        className={`flex w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden ${className}`}
+        className={`flex min-h-0 w-full flex-1 flex-col bg-white dark:bg-[#12151C] overflow-hidden ${className}`}
       >
         {errorMessage && (
-          <div className="m-4 flex items-center justify-between gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50">
+          <div role="alert" className="mx-4 mt-4 sm:mx-6 flex items-center justify-between gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              <AlertCircle aria-hidden="true" className="h-4 w-4 text-rose-600 dark:text-rose-400" />
               <span>{errorMessage}</span>
             </div>
-            <button type="button" onClick={clearError} className="cursor-pointer">
-              <X className="h-4 w-4 text-rose-500" />
+            <button
+              type="button"
+              aria-label="Đóng thông báo lỗi"
+              onClick={clearError}
+              className="rounded-full p-1 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
         )}
@@ -421,27 +427,32 @@ export default function SummaryTab({
   // 4. Trạng thái CHƯA CÓ GHI CHÚ NÀO (cho phép tạo ghi chú tự do ngay lập tức hoặc tóm tắt AI)
   return (
     <div
-      className={`relative flex w-full flex-1 flex-col items-center justify-center px-6 py-16 text-center select-none ${className}`}
+      className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-16 text-center select-none ${className}`}
     >
       {/* Error banner */}
       {errorMessage && (
-        <div className="mb-6 flex w-full max-w-md items-center justify-between gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/[0.08] px-4 py-3 text-xs text-rose-700 dark:text-rose-400">
+        <div role="alert" className="mb-6 flex w-full max-w-md items-center justify-between gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/[0.08] px-4 py-3 text-xs text-rose-700 dark:text-rose-400">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <span>{errorMessage}</span>
           </div>
-          <button type="button" onClick={clearError} className="cursor-pointer">
-            <X className="h-4 w-4 text-rose-500" />
+          <button
+            type="button"
+            aria-label="Đóng thông báo lỗi"
+            onClick={clearError}
+            className="rounded-full p-1 text-rose-500 hover:text-rose-700 dark:hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       )}
 
       {/* Biểu tượng Apple Tonal Squircle */}
       <div className="flex h-16 w-16 items-center justify-center rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/70 dark:bg-white/[0.04] text-neutral-700 dark:text-neutral-200 shadow-[0_2px_10px_-2px_rgba(0,0,0,0.04)]">
-        <NotebookPen className="h-7 w-7 stroke-[1.75]" />
+        <NotebookPen aria-hidden="true" className="h-7 w-7 stroke-[1.75]" />
       </div>
 
-      <h2 className="mt-5 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-neutral-900 dark:text-neutral-100">
+      <h2 className="mt-5 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-neutral-900 dark:text-neutral-100 text-balance">
         Chưa có ghi chú nào
       </h2>
 
@@ -464,12 +475,12 @@ export default function SummaryTab({
           type="button"
           onClick={() => void handleCreateManualNote()}
           disabled={isCreatingNote}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-[13px] font-semibold text-white shadow-xs shadow-indigo-500/20 transition-all duration-200 active:scale-[0.97] cursor-pointer disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-[13px] font-semibold text-white shadow-xs shadow-indigo-500/20 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer disabled:pointer-events-none disabled:opacity-50"
         >
           {isCreatingNote ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
           ) : (
-            <Plus className="h-4 w-4 stroke-[2.2]" />
+            <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.2]" />
           )}
           <span>Tạo ghi chú mới</span>
         </button>
@@ -479,7 +490,7 @@ export default function SummaryTab({
             type="button"
             onClick={() => setIsConfigModalOpen(true)}
             disabled={!hasReadyDocuments}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] hover:bg-neutral-50 dark:hover:bg-white/[0.06] px-5 text-[13px] font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-all duration-200 active:scale-[0.97] cursor-pointer disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] hover:bg-neutral-50 dark:hover:bg-white/[0.06] px-5 text-[13px] font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:pointer-events-none disabled:opacity-40"
           >
             <StudyMateAiIcon
               variant="simple"
@@ -492,9 +503,9 @@ export default function SummaryTab({
             <button
               type="button"
               onClick={onUploadDocument}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] hover:bg-neutral-50 dark:hover:bg-white/[0.06] px-5 text-[13px] font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-all duration-200 active:scale-[0.97] cursor-pointer"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] hover:bg-neutral-50 dark:hover:bg-white/[0.06] px-5 text-[13px] font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
-              <FileUp className="h-4 w-4 stroke-[1.9]" />
+              <FileUp aria-hidden="true" className="h-4 w-4 stroke-[1.9]" />
               <span>Tải lên tài liệu</span>
             </button>
           )

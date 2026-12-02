@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -12,10 +12,17 @@ import {
   ArrowRight,
   NotebookPen,
   Loader2,
-  X,
 } from "lucide-react";
 import type { SummaryItem } from "@/types";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
+import {
+  FloatingActionMenu,
+  FloatingActionMenuItem,
+  computeFloatingMenuPosition,
+  type FloatingMenuPosition,
+} from "@/components/ui/FloatingActionMenu";
+import { ModalFooter, ModalHeader, ModalShell } from "@/components/ui/ModalShell";
+import ConversationTabHeader from "@/components/conversations/ConversationTabHeader";
 import DeleteSummaryModal from "./DeleteSummaryModal";
 import { extractNotePreviewText, getNoteDisplayTitle } from "./noteHelpers";
 
@@ -47,11 +54,15 @@ export default function SummaryListView({
   hasReadyDocuments = false,
 }: SummaryListViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [activeMenu, setActiveMenu] = useState<{
+    item: SummaryItem;
+    position: FloatingMenuPosition;
+  } | null>(null);
 
   // Modal rename state
   const [renameTarget, setRenameTarget] = useState<SummaryItem | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
+  const renameInputRef = useRef<HTMLInputElement>(null);
 
   // Modal delete state
   const [deleteTarget, setDeleteTarget] = useState<SummaryItem | null>(null);
@@ -67,9 +78,27 @@ export default function SummaryListView({
     });
   }, [summaries, searchQuery]);
 
-  const handleOpenRename = (item: SummaryItem, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setActiveMenuId(null);
+  const handleToggleMenu = (
+    item: SummaryItem,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    event.stopPropagation();
+    if (activeMenu?.item.id === item.id) {
+      setActiveMenu(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setActiveMenu({
+      item,
+      position: computeFloatingMenuPosition(rect, {
+        menuWidth: 184,
+        menuHeight: onExportPdf ? 140 : 96,
+      }),
+    });
+  };
+
+  const handleOpenRename = (item: SummaryItem) => {
+    setActiveMenu(null);
     setRenameTarget(item);
     setRenameTitle(item.title);
   };
@@ -82,9 +111,8 @@ export default function SummaryListView({
     setRenameTarget(null);
   };
 
-  const handleOpenDelete = (item: SummaryItem, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setActiveMenuId(null);
+  const handleOpenDelete = (item: SummaryItem) => {
+    setActiveMenu(null);
     setDeleteTarget(item);
   };
 
@@ -101,103 +129,77 @@ export default function SummaryListView({
       ? "Đang chờ tài liệu hoàn tất trích xuất văn bản"
       : "Tạo bản tóm tắt tự động từ tài liệu bằng AI";
 
+  const isFinePointer =
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: fine)").matches;
+
   return (
-    <div className="flex w-full flex-1 flex-col overflow-hidden select-none">
-      {/* Header Bar của Danh sách */}
-      <div className="flex flex-col gap-3.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 px-4 sm:px-6 py-4 backdrop-blur-md lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-indigo-50 dark:bg-indigo-950/50 text-[#4F46E5] dark:text-[#818CF8] shadow-2xs shrink-0">
-            <NotebookPen className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-neutral-900 dark:text-neutral-100">
-                Ghi chú
-              </h2>
-              <span className="rounded-full bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/40 tabular-nums">
-                {summaries.length}
-              </span>
-            </div>
-            <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5">
-              Tạo trang ghi chú tự do hoặc tổng hợp kiến thức từ tài liệu với AI
-            </p>
-          </div>
-        </div>
-
-        {/* Thanh tìm kiếm Spotlight & Nút Hành động */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="relative flex-1 min-w-[160px] sm:w-56 sm:flex-none">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm ghi chú..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.04] py-1.5 sm:py-2 pl-9 pr-8 text-xs text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 outline-hidden transition-all focus:border-indigo-500 focus:bg-white dark:focus:bg-[#1A1E29] focus:ring-2 focus:ring-indigo-500/20"
-            />
-            {searchQuery && (
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto p-4 sm:p-6 select-none">
+      <div className="flex flex-col gap-6">
+        <ConversationTabHeader
+          title="Ghi chú"
+          count={summaries.length}
+          description="Tạo trang ghi chú tự do hoặc tổng hợp kiến thức từ tài liệu với AI"
+          search={{
+            value: searchQuery,
+            onChange: setSearchQuery,
+            placeholder: "Tìm kiếm ghi chú…",
+            ariaLabel: "Tìm kiếm ghi chú",
+          }}
+          actions={
+            <>
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer"
+                onClick={onCreateAi}
+                disabled={!hasReadyDocuments}
+                title={aiButtonTooltip}
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 hover:border-indigo-300 dark:hover:border-indigo-700 px-3.5 text-xs sm:text-sm font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
               >
-                <X className="h-3.5 w-3.5" />
+                <StudyMateAiIcon
+                  variant="simple"
+                  className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]"
+                />
+                <span className="hidden sm:inline">Tóm tắt AI</span>
+                <span className="sm:hidden">AI</span>
               </button>
-            )}
-          </div>
 
-          <button
-            type="button"
-            onClick={onCreateAi}
-            disabled={!hasReadyDocuments}
-            title={aiButtonTooltip}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] hover:bg-indigo-50/70 dark:hover:bg-indigo-950/30 hover:border-indigo-300 dark:hover:border-indigo-700 px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
-          >
-            <StudyMateAiIcon
-              variant="simple"
-              className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]"
-            />
-            <span className="hidden sm:inline">Tóm tắt AI</span>
-            <span className="sm:hidden">AI</span>
-          </button>
+              <button
+                type="button"
+                onClick={onCreateManual}
+                disabled={isCreatingNote}
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer shrink-0 disabled:opacity-60 disabled:pointer-events-none"
+              >
+                {isCreatingNote ? (
+                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                ) : (
+                  <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.25]" />
+                )}
+                <span className="hidden xs:inline">Tạo ghi chú mới</span>
+                <span className="xs:hidden">Tạo mới</span>
+              </button>
+            </>
+          }
+        />
 
-          <button
-            type="button"
-            onClick={onCreateManual}
-            disabled={isCreatingNote}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white shadow-xs active:scale-95 transition-all cursor-pointer shrink-0 disabled:opacity-60 disabled:pointer-events-none"
-          >
-            {isCreatingNote ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            <span className="hidden xs:inline">Tạo ghi chú mới</span>
-            <span className="xs:hidden">Tạo mới</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Grid Danh sách các trang ghi chú */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-black/[0.01] dark:bg-transparent">
+        {/* Grid Danh sách các trang ghi chú */}
         {filteredSummaries.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center rounded-[20px] border border-dashed border-black/[0.1] dark:border-white/[0.1] bg-white/50 dark:bg-[#161922]/50 p-8 text-center">
+          <div className="flex h-64 flex-col items-center justify-center rounded-[22px] border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-neutral-50/50 dark:bg-white/[0.02] p-8 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-black/[0.03] dark:bg-white/[0.05] text-neutral-400 mb-3">
-              <Search className="h-6 w-6" />
+              <Search aria-hidden="true" className="h-6 w-6" />
             </div>
-            <h4 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
+            <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
               Không tìm thấy ghi chú nào
-            </h4>
-            <p className="mt-1 text-xs text-neutral-400 dark:text-neutral-500 max-w-sm">
+            </h3>
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400 max-w-sm">
               {searchQuery
-                ? `Không có ghi chú nào khớp với từ khóa "${searchQuery}". Hãy thử tìm kiếm với từ khóa khác.`
-                : "Chưa có ghi chú nào được tạo trong cuộc trò chuyện này."}
+                ? `Không có ghi chú nào khớp với từ khóa “${searchQuery}”. Hãy thử tìm kiếm với từ khóa khác.`
+                : "Chưa có ghi chú nào được tạo trong phiên học này."}
             </p>
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="mt-3 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline cursor-pointer"
+                className="mt-3 rounded-full px-3 py-1 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
                 Xóa tìm kiếm
               </button>
@@ -208,75 +210,40 @@ export default function SummaryListView({
             {filteredSummaries.map((item) => {
               const displayTitle = getNoteDisplayTitle(item.title);
               const preview = extractNotePreviewText(item.contentJson);
-              const isMenuOpen = activeMenuId === item.id;
+              const isMenuOpen = activeMenu?.item.id === item.id;
 
               return (
-                <div
+                <article
                   key={item.id}
-                  onClick={() => onSelectSummary(item.id)}
-                  className="group relative flex flex-col justify-between rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-5 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:shadow-md transition-all duration-200 cursor-pointer"
+                  className="group relative flex flex-col justify-between rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-5 shadow-2xs hover:border-indigo-300 dark:hover:border-indigo-500/40 hover:shadow-md transition-[border-color,box-shadow,background-color] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
                 >
-                  <div>
+                  {/* Stretched accessible card trigger */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectSummary(item.id)}
+                    aria-label={`Mở ghi chú ${displayTitle}`}
+                    className="absolute inset-0 rounded-[20px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                  />
+
+                  <div className="pointer-events-none">
                     {/* Top row: Icon + Menu 3 chấm */}
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div className="flex h-9 w-9 items-center justify-center rounded-[14px] bg-indigo-50 dark:bg-indigo-950/50 text-[#4F46E5] dark:text-[#818CF8] transition-colors group-hover:bg-[#4F46E5] group-hover:text-white">
-                        <NotebookPen className="h-4.5 w-4.5" />
+                        <NotebookPen aria-hidden="true" className="h-4.5 w-4.5" />
                       </div>
 
-                      {/* Dropdown Menu CRUD */}
-                      <div className="relative" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => setActiveMenuId(isMenuOpen ? null : item.id)}
-                          title="Tùy chọn"
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-
-                        {isMenuOpen && (
-                          <div
-                            className="absolute right-0 top-full mt-1 z-30 w-44 rounded-[18px] border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#1A1E29] p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-150"
-                            onMouseLeave={() => setActiveMenuId(null)}
-                          >
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenRename(item, e)}
-                              className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-                            >
-                              <Edit2 className="h-3.5 w-3.5 text-neutral-400" />
-                              <span>Đổi tên ghi chú</span>
-                            </button>
-
-                            {onExportPdf && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setActiveMenuId(null);
-                                  onExportPdf(item.id);
-                                }}
-                                disabled={isExportingPdf}
-                                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <FileDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                                <span>Tải về PDF</span>
-                              </button>
-                            )}
-
-                            <div className="my-1 border-t border-black/[0.06] dark:border-white/[0.08]" />
-
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenDelete(item, e)}
-                              className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>Xóa ghi chú</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        data-menu-trigger="true"
+                        onClick={(e) => handleToggleMenu(item, e)}
+                        aria-label={`Tùy chọn cho ghi chú ${displayTitle}`}
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        title="Tùy chọn"
+                        className="pointer-events-auto relative z-10 flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-neutral-700 dark:hover:text-neutral-200 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                      >
+                        <MoreVertical aria-hidden="true" className="h-4 w-4" />
+                      </button>
                     </div>
 
                     {/* Title */}
@@ -291,9 +258,9 @@ export default function SummaryListView({
                   </div>
 
                   {/* Card Footer: Cập nhật gần nhất + Nút mở */}
-                  <div className="mt-4 flex items-center justify-between border-t border-black/[0.05] dark:border-white/[0.06] pt-3 text-[11px] text-neutral-400 dark:text-neutral-500">
+                  <div className="pointer-events-none mt-4 flex items-center justify-between border-t border-black/[0.05] dark:border-white/[0.06] pt-3 text-[11px] text-neutral-400 dark:text-neutral-500">
                     <div className="flex items-center gap-1.5 tabular-nums">
-                      <Clock className="h-3.5 w-3.5" />
+                      <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>
                         {new Date(item.updatedAt).toLocaleDateString("vi-VN", {
                           hour: "2-digit",
@@ -304,64 +271,116 @@ export default function SummaryListView({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 opacity-90 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">
+                    <div className="flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 opacity-90 group-hover:opacity-100 group-hover:translate-x-0.5 transition-[opacity,transform] duration-150 motion-reduce:transition-none">
                       <span>Mở ghi chú</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
       </div>
 
-      {/* Modal Rename - Apple Alert Sheet */}
-      {renameTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          <form
-            onSubmit={handleSaveRename}
-            className="w-full max-w-sm rounded-[22px] bg-white dark:bg-[#161922] p-5 shadow-2xl border border-black/[0.06] dark:border-white/[0.1] space-y-4 animate-in zoom-in-95 duration-150"
-          >
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
-                Đổi tên ghi chú
-              </h4>
-              <button
-                type="button"
-                onClick={() => setRenameTarget(null)}
-                className="rounded-full p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+      {/* Portal FloatingActionMenu — hoạt động ổn định trên cả chuột, touch & bàn phím */}
+      <FloatingActionMenu
+        isOpen={Boolean(activeMenu)}
+        position={activeMenu?.position ?? null}
+        onClose={() => setActiveMenu(null)}
+        widthClass="w-46"
+        ariaLabel="Tùy chọn ghi chú"
+      >
+        {activeMenu && (
+          <>
+            <FloatingActionMenuItem
+              icon={<Edit2 aria-hidden="true" className="h-3.5 w-3.5" />}
+              onClick={() => handleOpenRename(activeMenu.item)}
+            >
+              Đổi tên ghi chú
+            </FloatingActionMenuItem>
+
+            {onExportPdf && (
+              <FloatingActionMenuItem
+                icon={<FileDown aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
+                onClick={() => {
+                  const id = activeMenu.item.id;
+                  setActiveMenu(null);
+                  if (!isExportingPdf) onExportPdf(id);
+                }}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                Tải về PDF
+              </FloatingActionMenuItem>
+            )}
+
+            <div role="separator" className="my-1 h-px bg-black/[0.06] dark:bg-white/[0.08]" />
+
+            <FloatingActionMenuItem
+              tone="danger"
+              icon={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
+              onClick={() => handleOpenDelete(activeMenu.item)}
+            >
+              Xóa ghi chú
+            </FloatingActionMenuItem>
+          </>
+        )}
+      </FloatingActionMenu>
+
+      {/* Modal Rename chuẩn ModalShell (focus trap, Escape, khôi phục focus, overscroll-contain) */}
+      <ModalShell
+        isOpen={Boolean(renameTarget)}
+        onClose={() => setRenameTarget(null)}
+        role="dialog"
+        size="sm"
+        initialFocusRef={isFinePointer ? renameInputRef : undefined}
+        labelledBy="summary-list-rename-title"
+      >
+        <ModalHeader
+          titleId="summary-list-rename-title"
+          title="Đổi tên ghi chú"
+          subtitle="Nhập tiêu đề mới cho trang ghi chú của bạn"
+          icon={<Edit2 aria-hidden="true" className="h-4.5 w-4.5" />}
+          onClose={() => setRenameTarget(null)}
+        />
+        <form onSubmit={handleSaveRename} className="mt-4 space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="summary-list-rename-input"
+              className="block text-[11px] font-semibold font-heading uppercase tracking-wider text-[#5E5C6E] dark:text-[#9DA3AF]"
+            >
+              Tiêu đề ghi chú
+            </label>
             <input
+              ref={renameInputRef}
+              id="summary-list-rename-input"
+              name="summaryTitle"
               type="text"
+              autoComplete="off"
               value={renameTitle}
               onChange={(e) => setRenameTitle(e.target.value)}
-              className="w-full rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1A1E29] p-2.5 text-xs sm:text-sm text-neutral-800 dark:text-neutral-100 outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-              placeholder="Nhập tiêu đề ghi chú..."
-              autoFocus
+              placeholder="Nhập tiêu đề ghi chú…"
+              className="w-full rounded-xl border border-black/[0.1] dark:border-white/[0.12] bg-white dark:bg-[#1A1E29] px-3.5 py-2.5 text-sm text-[#0B1C30] dark:text-[#EFF0F6] outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/20"
             />
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setRenameTarget(null)}
-                className="rounded-xl px-3.5 py-1.5 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.06] active:scale-95 cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={!renameTitle.trim()}
-                className="rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-1.5 text-xs font-semibold text-white active:scale-95 disabled:opacity-50 shadow-xs cursor-pointer"
-              >
-                Lưu thay đổi
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+
+          <ModalFooter>
+            <button
+              type="button"
+              onClick={() => setRenameTarget(null)}
+              className="h-10 sm:h-9 rounded-full border border-black/[0.08] dark:border-white/[0.1] px-4 text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.06] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={!renameTitle.trim()}
+              className="h-10 sm:h-9 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-xs font-semibold text-white active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] disabled:opacity-50 shadow-xs cursor-pointer"
+            >
+              Lưu thay đổi
+            </button>
+          </ModalFooter>
+        </form>
+      </ModalShell>
 
       {/* Modal Delete */}
       <DeleteSummaryModal

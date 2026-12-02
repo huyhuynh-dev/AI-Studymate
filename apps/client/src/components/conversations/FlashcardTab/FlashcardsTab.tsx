@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
 import { useFocusMode } from "@/components/layout";
+import { ToastViewport } from "@/components/ui/Toast";
+import { useToast } from "@/hooks/useToast";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import { AiGeneratorModal, type AiTarget } from "./ai/AiGeneratorModal";
@@ -51,22 +52,12 @@ export default function FlashcardsTab({
   const { decks, isLoading: isDecksLoading, createDeck, updateDeck, deleteDeck, refreshDecks } = useDecks(conversationId);
   const [view, setView] = useState<View>({ name: "decks" });
   const [pendingDeckId, setPendingDeckId] = useState<string | null>(null);
-  const [handledRequestKey, setHandledRequestKey] = useState<string | null>(null);
-
-  const currentRequestKey = initialDeckId
-    ? `${initialDeckId}:${openNonce ?? ""}`
-    : null;
-  if (currentRequestKey && currentRequestKey !== handledRequestKey && initialDeckId) {
-    setHandledRequestKey(currentRequestKey);
-    setPendingDeckId(initialDeckId);
-    setView({ name: "detail", deckId: initialDeckId });
-  }
   const [deckForm, setDeckForm] = useState<{ open: boolean; deck: Deck | null }>({ open: false, deck: null });
   const [deckToDelete, setDeckToDelete] = useState<Deck | null>(null);
   const [cardEditor, setCardEditor] = useState<{ open: boolean; card: Flashcard | null; deckId: string }>({ open: false, card: null, deckId: "" });
   const [cardToDelete, setCardToDelete] = useState<Flashcard | null>(null);
   const [ai, setAi] = useState<AiTarget | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, show: showToast, dismiss: dismissToast, pause: pauseToast, resume: resumeToast } = useToast({ duration: 3200 });
 
   const activeDeckId = view.name !== "decks" ? view.deckId : undefined;
   const {
@@ -78,10 +69,12 @@ export default function FlashcardsTab({
     refreshCards,
   } = useFlashcards(activeDeckId);
 
-  const notify = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3200);
-  }, []);
+  const notify = useCallback(
+    (msg: string) => {
+      showToast("success", msg);
+    },
+    [showToast],
+  );
 
   const statsByDeck = useMemo(() => {
     const map: Record<string, DeckStats> = {};
@@ -352,7 +345,7 @@ export default function FlashcardsTab({
     (view.name === "detail" && !activeDeck && pendingDeckId === view.deckId)
   ) {
     content = (
-      <div className="flex flex-col gap-6 animate-pulse">
+      <div className="flex flex-col gap-6 animate-pulse motion-reduce:animate-none">
         <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="h-7 w-36 rounded-xl bg-neutral-200/70 dark:bg-white/[0.06]" />
           <div className="flex gap-2">
@@ -406,9 +399,9 @@ export default function FlashcardsTab({
   }
 
   return (
-    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col", className)}>
+    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto p-4 sm:p-6", className)}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div key={view.name} className="flex flex-1 flex-col animate-in fade-in duration-200">
+        <div key={view.name} className="flex flex-1 flex-col animate-in fade-in duration-200 motion-reduce:animate-none">
           {content}
         </div>
       </div>
@@ -434,15 +427,12 @@ export default function FlashcardsTab({
         onClose={() => setCardToDelete(null)}
       />
 
-      {toast && (
-        <div
-          role="status"
-          className="apple-liquid-glass pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[110] mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full px-5 py-3 text-[14px] font-semibold text-neutral-900 dark:text-white shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200"
-        >
-          <Check className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
-          {toast}
-        </div>
-      )}
+      <ToastViewport
+        toast={toast}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </div>
   );
 }

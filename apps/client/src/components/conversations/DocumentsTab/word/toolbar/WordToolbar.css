@@ -24,9 +24,9 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .sd-word-toolbar-bar,
-  .sd-toolbar-menu,
-  .sd-toolbar-status {
+  :root:not(.light) .sd-word-toolbar-bar,
+  :root:not(.light) .sd-toolbar-menu,
+  :root:not(.light) .sd-toolbar-status {
     --sd-tb-bg: rgba(20, 23, 32, 0.94);
     --sd-tb-surface: #1e2330;
     --sd-tb-surface-hover: rgba(99, 102, 241, 0.18);

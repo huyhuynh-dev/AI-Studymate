@@ -1,12 +1,20 @@
 "use client";
 
 import React, { useState, useEffect, use, useMemo, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import ConversationHeader from "@/components/conversations/ConversationHeader";
 import ConversationHeaderTabs, {
   DEFAULT_TABS_CONFIG,
   TabConfig,
   TabKey,
 } from "@/components/conversations/ConversationHeaderTabs";
+import ConversationContextMenu, {
+  type ContextMenuPosition,
+} from "@/components/conversations/ConversationContextMenu";
+import ConversationUpsertModal from "@/components/conversations/ConversationUpsertModal";
+import DeleteConversationModal from "@/components/conversations/DeleteConversationModal";
+import { ToastViewport } from "@/components/ui/Toast";
+import { useToast } from "@/hooks/useToast";
 import DocumentsTab from "@/components/conversations/DocumentsTab/DocumentsTab";
 import SummaryTab from "@/components/conversations/SummaryTab/SummaryTab";
 import FlashcardsTab from "@/components/conversations/FlashcardTab";
@@ -276,6 +284,21 @@ export default function ConversationPage({ params }: ConversationPageProps) {
     clearTabDetailIntent,
   ]);
 
+  // Đồng bộ trạng thái activeTab lên URL query (?tab=...) sau khi quá trình khôi phục hoàn tất ([D-04])
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (restoreStatus === "bootstrapping") return;
+    if (restoredForConvId !== conversationId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("tab") === activeTab) return;
+    url.searchParams.set("tab", activeTab);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [activeTab, conversationId, restoreStatus, restoredForConvId]);
+
   const handleRestoreDocumentConsumed = useCallback(() => {
     setRestoredDoc(null);
   }, []);
@@ -495,9 +518,26 @@ export default function ConversationPage({ params }: ConversationPageProps) {
   }, [setFocusMode, clearTabUnseen, navigateToDocumentCitation]);
 
   // Lấy dữ liệu người dùng, môn học và danh sách cuộc hội thoại thực tế
+  const router = useRouter();
+  const { toast, show: showToast, dismiss, pause, resume } = useToast();
   const { user, updateProfile } = useCurrentUser();
-  const { subjects, updateSubject } = useSubjects();
-  const { conversations } = useConversations(subjectId);
+  const {
+    subjects,
+    isLoading: isSubjectsLoading,
+    updateSubject,
+  } = useSubjects();
+  const {
+    conversations,
+    isLoading: isConversationsLoading,
+    updateSession,
+    deleteSession,
+  } = useConversations(subjectId);
+
+  const [contextMenuPos, setContextMenuPos] = useState<ContextMenuPosition | null>(
+    null,
+  );
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Hook quản lý danh sách và tiến trình tải lên tài liệu
   const {
@@ -529,8 +569,44 @@ export default function ConversationPage({ params }: ConversationPageProps) {
   const currentSubject = subjects.find((s) => s.id === subjectId);
   const currentConversation = conversations.find((c) => c.id === conversationId);
 
-  const subjectName = currentSubject?.name || "Cấu Trúc Dữ Liệu";
-  const sessionTitle = currentConversation?.title || "Phiên học mới";
+  const isHeaderLoading =
+    (isSubjectsLoading && !currentSubject) ||
+    (isConversationsLoading && !currentConversation);
+  const subjectName = currentSubject?.name ?? (isSubjectsLoading ? "" : "Không gian học tập");
+  const sessionTitle =
+    currentConversation?.title ?? (isConversationsLoading ? "" : "Phiên học");
+
+  const handleOpenMoreOptions = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setContextMenuPos((prev) =>
+      prev
+        ? null
+        : {
+            x: Math.max(8, rect.right - 176),
+            y: rect.bottom + 6,
+          },
+    );
+  };
+
+  const handleRenameConversation = async (nextTitle: string) => {
+    try {
+      await updateSession(conversationId, nextTitle);
+      showToast("success", "Đã cập nhật tên phiên học");
+    } catch (error) {
+      showToast("error", extractApiErrorMessage(error, "Không thể đổi tên phiên học"));
+      throw error;
+    }
+  };
+
+  const handleDeleteConversation = async () => {
+    try {
+      await deleteSession(conversationId);
+      router.replace(`/home/${subjectId}`);
+    } catch (error) {
+      showToast("error", extractApiErrorMessage(error, "Không thể xóa phiên học"));
+      throw error;
+    }
+  };
 
   const handleGoToDocuments = () => {
     setActiveTab("documents");
@@ -668,63 +744,54 @@ export default function ConversationPage({ params }: ConversationPageProps) {
 
   return (
     <div
-      className={`flex flex-1 min-h-full w-full flex-col transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        isFocusMode ? "h-full gap-0" : isDocumentViewerActive ? "gap-2 sm:gap-2.5" : "gap-3 sm:gap-3.5"
+      className={`flex flex-1 min-h-0 h-full w-full flex-col ${
+        isFocusMode ? "gap-0" : isDocumentViewerActive ? "gap-2 sm:gap-2.5" : "gap-3 sm:gap-3.5"
       }`}
     >
-      {/* 1. Header Toolbar 2 tầng chuẩn Apple — Thu gọn trơn tru khi vào Focus Mode */}
-      <div
-        className={`shrink-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
-          isFocusMode
-            ? "max-h-0 -translate-y-4 opacity-0 pointer-events-none"
-            : "max-h-20 translate-y-0 opacity-100"
-        }`}
-      >
-        <ConversationHeader
-          subjectName={subjectName}
-          subjectHref={`/home/${subjectId}`}
-          sessionTitle={sessionTitle}
-          badgeText="Phiên mới"
-        />
-      </div>
+      {/* 1 & 2. Header Toolbar + Apple Segmented Tab Controller — không animate max-height gây reflow */}
+      {!isFocusMode && (
+        <>
+          <div className="shrink-0 animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
+            <ConversationHeader
+              subjectName={subjectName}
+              subjectHref={`/home/${subjectId}`}
+              sessionTitle={sessionTitle}
+              isLoading={isHeaderLoading}
+              // Tạm thời để trống onShare: sẽ triển khai tính năng chia sẻ công khai khi sau này dự án có chức năng Cộng đồng
+              onMoreOptions={handleOpenMoreOptions}
+              isMoreMenuOpen={Boolean(contextMenuPos)}
+            />
+          </div>
 
-      {/* 2. Apple Segmented Tab Controller — Tự co giãn linh hoạt, chống tràn tuyệt đối */}
-      <div
-        className={`shrink-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
-          isFocusMode
-            ? "max-h-0 -translate-y-4 opacity-0 pointer-events-none"
-            : "max-h-16 translate-y-0 opacity-100"
-        }`}
-      >
-        <ConversationHeaderTabs
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          tabs={headerTabs}
-        />
-      </div>
+          <div className="shrink-0 animate-in fade-in duration-200 motion-reduce:animate-none">
+            <ConversationHeaderTabs
+              activeTab={activeTab}
+              onTabChange={handleTabChange}
+              tabs={headerTabs}
+            />
+          </div>
+        </>
+      )}
 
-      {/* 3. Vùng Nội dung Tab (Tab Content Outlet) — Unified Apple Workspace Surface */}
-      <main
-        className={`flex flex-1 flex-col overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      {/* 3. Vùng Nội dung Tab (Tab Content Outlet) — Kiến trúc cuộn một lớp ([D-05]) */}
+      <div
+        className={`flex flex-1 min-h-0 flex-col overflow-hidden transition-[border-radius,background-color] duration-200 ease-[var(--ease-apple)] motion-reduce:transition-none ${
           isFocusMode
-            ? "min-h-0 rounded-none border-0 shadow-none bg-white dark:bg-[#0B0D13]"
+            ? "rounded-none border-0 shadow-none bg-white dark:bg-[#0B0D13]"
             : "rounded-[20px] sm:rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] shadow-xs bg-white dark:bg-[#12151C]"
         }`}
       >
         <div
-          className={`relative flex flex-1 flex-col overflow-hidden transition-all duration-200 ${
-            isFocusMode ? "min-h-0" : ""
-          } ${
-            isDocumentViewerActive
-              ? "p-0 items-stretch justify-start"
-              : "p-3 sm:p-5 lg:p-6 items-stretch justify-start overflow-y-auto"
-          }`}
+          id={`conversation-tabpanel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`conversation-tab-${activeTab}`}
+          className="relative flex flex-1 min-h-0 flex-col overflow-hidden"
         >
           {isHoldingTabRender ? (
             <div
               aria-busy="true"
-              aria-label="Đang khôi phục nội dung phiên học"
-              className="flex flex-1 flex-col gap-4 animate-pulse"
+              aria-label="Đang khôi phục nội dung phiên học…"
+              className="flex flex-1 flex-col gap-4 p-4 sm:p-6 animate-pulse motion-reduce:animate-none"
             >
               <div className="h-9 w-48 rounded-xl bg-neutral-200/70 dark:bg-white/[0.06]" />
               <div className="h-44 rounded-2xl bg-neutral-200/60 dark:bg-white/[0.05]" />
@@ -733,30 +800,38 @@ export default function ConversationPage({ params }: ConversationPageProps) {
           ) : (
             <>
           {activeTab === "documents" && (
-            <DocumentsTab
-              documents={documents}
-              isLoading={isDocumentsLoading}
-              isUploading={isUploading}
-              uploadQueue={uploadQueue}
-              errorMessage={documentsError}
-              onClearError={clearDocumentsError}
-              onUpload={uploadFiles}
-              onImportGoogleDoc={importGoogleDoc}
-              onDelete={deleteDocument}
-              onDownload={downloadDocument}
-              onDocumentUpdated={updateDocumentInCache}
-              restoreDocument={restoredDoc}
-              onRestoreDocumentConsumed={handleRestoreDocumentConsumed}
-              onActiveDocumentChange={handleActiveDocumentChange}
-              onCreateTargetedQuiz={(opts) =>
-                handleTriggerTargetedQuiz({
-                  chunkIds: opts.chunkIds,
-                  sectionTitle: opts.sectionTitle,
-                  bloomPreset: "exam_prep",
-                })
+            <div
+              className={
+                isDocumentViewerActive
+                  ? "flex flex-1 min-h-0 flex-col overflow-hidden"
+                  : "flex flex-1 min-h-0 flex-col overflow-y-auto p-4 sm:p-6"
               }
-              className="w-full flex-1"
-            />
+            >
+              <DocumentsTab
+                documents={documents}
+                isLoading={isDocumentsLoading}
+                isUploading={isUploading}
+                uploadQueue={uploadQueue}
+                errorMessage={documentsError}
+                onClearError={clearDocumentsError}
+                onUpload={uploadFiles}
+                onImportGoogleDoc={importGoogleDoc}
+                onDelete={deleteDocument}
+                onDownload={downloadDocument}
+                onDocumentUpdated={updateDocumentInCache}
+                restoreDocument={restoredDoc}
+                onRestoreDocumentConsumed={handleRestoreDocumentConsumed}
+                onActiveDocumentChange={handleActiveDocumentChange}
+                onCreateTargetedQuiz={(opts) =>
+                  handleTriggerTargetedQuiz({
+                    chunkIds: opts.chunkIds,
+                    sectionTitle: opts.sectionTitle,
+                    bloomPreset: "exam_prep",
+                  })
+                }
+                className="w-full flex-1 min-h-0"
+              />
+            </div>
           )}
 
           {activeTab === "summary" && (
@@ -767,7 +842,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
               initialSummaryId={summaryOpenRequest?.summaryId ?? restoredSummaryId ?? undefined}
               onActiveSummaryChange={handleActiveSummaryChange}
               onUploadDocument={handleGoToDocuments}
-              className="w-full flex-1"
+              className="w-full flex-1 min-h-0"
             />
           )}
 
@@ -784,7 +859,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
               }))}
               onUploadDocument={handleGoToDocuments}
               hasDocuments={documents.length > 0}
-              className="w-full flex-1"
+              className="w-full flex-1 min-h-0"
             />
           )}
 
@@ -815,12 +890,12 @@ export default function ConversationPage({ params }: ConversationPageProps) {
                   occurredAt: new Date().toISOString(),
                 });
               }}
-              className="w-full flex-1"
+              className="w-full flex-1 min-h-0"
             />
           )}
 
           {activeTab === "analytics" && (
-            <div className="space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
               {goalActionFeedback && (
                 <div
                   role="alert"
@@ -877,7 +952,38 @@ export default function ConversationPage({ params }: ConversationPageProps) {
             </>
           )}
         </div>
-      </main>
+      </div>
+
+      {/* Menu tùy chọn & Modal chỉnh sửa/xóa phiên học ngay từ Header */}
+      <ConversationContextMenu
+        isOpen={Boolean(contextMenuPos)}
+        position={contextMenuPos ?? { x: 0, y: 0 }}
+        onClose={() => setContextMenuPos(null)}
+        onEdit={() => setIsRenameModalOpen(true)}
+        onDelete={() => setIsDeleteModalOpen(true)}
+      />
+
+      <ConversationUpsertModal
+        isOpen={isRenameModalOpen}
+        mode="edit"
+        initialTitle={currentConversation?.title ?? ""}
+        onClose={() => setIsRenameModalOpen(false)}
+        onSubmit={handleRenameConversation}
+      />
+
+      <DeleteConversationModal
+        isOpen={isDeleteModalOpen}
+        conversationTitle={currentConversation?.title}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={handleDeleteConversation}
+      />
+
+      <ToastViewport
+        toast={toast}
+        onDismiss={dismiss}
+        onPause={pause}
+        onResume={resume}
+      />
     </div>
   );
 }

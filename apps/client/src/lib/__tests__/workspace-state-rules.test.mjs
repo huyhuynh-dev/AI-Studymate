@@ -101,5 +101,21 @@ describe('workspace-state-rules', () => {
     assert.equal(planOpenEvent.tab, 'summary');
     assert.equal(planOpenEvent.documentToRestore, null);
     assert.equal(planOpenEvent.summaryIdToRestore, null);
+
+    // Query ?tab= khớp intent.tab sau khi đồng bộ URL vẫn khôi phục đúng mục chi tiết
+    const planSyncedTabSameIntent = resolveConversationRestorePlan(
+      { queryTab: 'summary' },
+      { tab: 'summary', summaryId: SUM_1, chatSessionId: CHAT_1 },
+    );
+    assert.equal(planSyncedTabSameIntent.tab, 'summary');
+    assert.equal(planSyncedTabSameIntent.summaryIdToRestore, SUM_1);
+
+    // Nhưng nếu kèm ?docId= tường minh thì không khôi phục documentToRestore cũ
+    const planSyncedTabWithExplicitDoc = resolveConversationRestorePlan(
+      { queryTab: 'documents', queryDocId: QUIZ_1 },
+      { tab: 'documents', document: { docId: DOC_1, page: 5 } },
+    );
+    assert.equal(planSyncedTabWithExplicitDoc.tab, 'documents');
+    assert.equal(planSyncedTabWithExplicitDoc.documentToRestore, null);
   });
 });

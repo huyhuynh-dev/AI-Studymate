@@ -187,10 +187,10 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
               </>
             )}
             {q.type === "short_answer" && (
-              <TextInput aria-label="Câu trả lời" placeholder="Nhập câu trả lời" className="!h-14 !text-[17px]" disabled={locked} value={answer.textAnswer} onChange={(e) => update({ textAnswer: e.target.value })} autoComplete="off" />
+              <TextInput aria-label="Câu trả lời" placeholder="Nhập câu trả lời…" className="!h-14 !text-[17px]" disabled={locked} value={answer.textAnswer} onChange={(e) => update({ textAnswer: e.target.value })} autoComplete="off" />
             )}
             {q.type === "essay" && (
-              <RichTextInput key={q.id} value={answer.textAnswer} onChange={(html) => update({ textAnswer: html })} placeholder="Viết câu trả lời của bạn tại đây" minHeight={220} showWordCount disabled={locked} ariaLabel="Câu trả lời tự luận" />
+              <RichTextInput key={q.id} value={answer.textAnswer} onChange={(html) => update({ textAnswer: html })} placeholder="Viết câu trả lời của bạn tại đây…" minHeight={220} showWordCount disabled={locked} ariaLabel="Câu trả lời tự luận" />
             )}
           </div>
 

@@ -145,13 +145,15 @@ export default function AnalyticsDashboardView({
           </p>
         ) : (
           <div>
-            <h1 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2] text-balance">
-              {isSubjectMode
-                ? `Tổng quan môn: ${subjData?.subjectName ?? ''}`
-                : firstName
-                  ? `Xin chào, ${firstName}`
-                  : 'Tiến độ học tập'}
-            </h1>
+            {mode === "conversation" ? (
+              <h2 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2] text-balance">
+                {firstName ? `Xin chào, ${firstName}` : "Tiến độ học tập"}
+              </h2>
+            ) : (
+              <h1 className="text-[22px] sm:text-2xl font-bold font-heading tracking-tight text-[#0B1C30] dark:text-[#EFF0F6] leading-[1.2] text-balance">
+                {`Tổng quan môn: ${subjData?.subjectName ?? ''}`}
+              </h1>
+            )}
             <p className="mt-1 text-xs sm:text-[13px] text-[#5E5C6E] dark:text-[#9DA3AF]">
               Cập nhật theo hoạt động ôn thẻ và làm bài kiểm tra của bạn.
             </p>

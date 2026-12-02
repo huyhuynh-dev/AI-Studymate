@@ -100,26 +100,30 @@ export function resolveConversationRestorePlan(
   intent: ConversationRestoreIntentInput | null,
 ): ConversationRestorePlan {
   let effectiveTab: ValidConversationTab = 'documents';
-  let hasExplicitTab = false;
+  let hasExplicitOverrideTab = false;
 
   if (explicit.openSummaryId) {
     effectiveTab = 'summary';
-    hasExplicitTab = true;
+    hasExplicitOverrideTab = true;
   } else if (explicit.openDeckId) {
     effectiveTab = 'flashcard';
-    hasExplicitTab = true;
+    hasExplicitOverrideTab = true;
   } else if (explicit.openQuizId) {
     effectiveTab = 'quiz';
-    hasExplicitTab = true;
+    hasExplicitOverrideTab = true;
   } else if (isValidConversationTab(explicit.queryTab)) {
     effectiveTab = explicit.queryTab;
-    hasExplicitTab = true;
+    // Chỉ coi query ?tab= là ghi đè khi khác với tab đã lưu trong intent,
+    // để F5 sau khi đồng bộ URL ?tab= vẫn khôi phục được mục chi tiết tương ứng.
+    if (!intent?.tab || intent.tab !== explicit.queryTab) {
+      hasExplicitOverrideTab = true;
+    }
   } else if (isValidUuid(explicit.queryDocId)) {
     effectiveTab = 'documents';
-    hasExplicitTab = true;
+    hasExplicitOverrideTab = true;
   } else if (isValidUuid(explicit.queryDeckId)) {
     effectiveTab = 'flashcard';
-    hasExplicitTab = true;
+    hasExplicitOverrideTab = true;
   } else if (intent?.tab && isValidConversationTab(intent.tab)) {
     effectiveTab = intent.tab;
   }
@@ -130,7 +134,7 @@ export function resolveConversationRestorePlan(
   const hasExplicitQuiz = Boolean(explicit.openQuizId);
 
   const documentToRestore =
-    !hasExplicitTab &&
+    !hasExplicitOverrideTab &&
     !hasExplicitDoc &&
     effectiveTab === 'documents' &&
     intent?.document &&
@@ -139,7 +143,7 @@ export function resolveConversationRestorePlan(
       : null;
 
   const summaryIdToRestore =
-    !hasExplicitTab &&
+    !hasExplicitOverrideTab &&
     !hasExplicitSummary &&
     effectiveTab === 'summary' &&
     intent?.summaryId &&
@@ -148,7 +152,7 @@ export function resolveConversationRestorePlan(
       : null;
 
   const deckIdToRestore =
-    !hasExplicitTab &&
+    !hasExplicitOverrideTab &&
     !hasExplicitDeck &&
     effectiveTab === 'flashcard' &&
     intent?.deckId &&
@@ -157,7 +161,7 @@ export function resolveConversationRestorePlan(
       : null;
 
   const quizIdToRestore =
-    !hasExplicitTab &&
+    !hasExplicitOverrideTab &&
     !hasExplicitQuiz &&
     effectiveTab === 'quiz' &&
     intent?.quizId &&

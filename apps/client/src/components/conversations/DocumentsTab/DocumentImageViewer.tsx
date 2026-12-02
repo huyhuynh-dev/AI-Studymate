@@ -237,19 +237,20 @@ export default function DocumentImageViewer({
 
   if (imageDocs.length === 0) {
     return (
-      <div className={`flex w-full flex-col p-2 sm:p-3 select-none ${className}`}>
-        <div className="flex w-full items-center justify-between mb-2 sm:mb-2.5">
+      <div className={`flex h-full min-h-0 w-full flex-1 flex-col select-none ${className}`}>
+        <div className="flex min-h-13 w-full items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 sm:px-4">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 px-3 py-1.5 text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300 shadow-2xs backdrop-blur-md transition-all duration-200 hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer whitespace-nowrap"
+            aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+            className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
           >
-            <ChevronLeft className="h-4 w-4" />
-            <span>Quay lại</span>
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
           </button>
         </div>
-        <div className="relative flex h-[600px] sm:h-[660px] md:h-[700px] w-full flex-col items-center justify-center overflow-hidden rounded-[20px] sm:rounded-[24px] bg-neutral-950 text-neutral-400">
-          <AlertCircle className="h-8 w-8 text-neutral-500 mb-2" />
+        <div className="relative flex min-h-[280px] flex-1 w-full flex-col items-center justify-center overflow-hidden bg-neutral-950 text-neutral-400">
+          <AlertCircle aria-hidden="true" className="h-8 w-8 text-neutral-500 mb-2" />
           <p className="text-sm">Không tìm thấy tài liệu hình ảnh nào</p>
         </div>
       </div>
@@ -263,32 +264,42 @@ export default function DocumentImageViewer({
     : false;
 
   return (
-    <div className={`flex w-full flex-col p-2 sm:p-3 select-none ${className}`}>
-      {/* 1. Nút Quay lại phong cách Apple Navigation Pill */}
-      <div className="flex w-full items-center justify-between mb-2 sm:mb-2.5">
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 px-3 py-1.5 text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300 shadow-2xs backdrop-blur-md transition-all duration-200 hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer whitespace-nowrap"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          <span>Quay lại</span>
-        </button>
+    <div className={`flex h-full min-h-0 w-full flex-1 flex-col select-none ${className}`}>
+      {/* 1. Unified Apple HIG Header */}
+      <div className="flex min-h-13 shrink-0 w-full items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+            className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap"
+          >
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
+          </button>
 
-        {currentDoc && (
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 truncate max-w-[280px]">
-            {currentDoc.file_name}
+          <span className="inline-flex shrink-0 items-center rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400">
+            IMG
           </span>
-        )}
+
+          {currentDoc && (
+            <h3
+              title={currentDoc.file_name}
+              className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white truncate max-w-[220px] sm:max-w-[320px]"
+            >
+              {currentDoc.file_name}
+            </h3>
+          )}
+        </div>
       </div>
 
       {/* 2. Vùng xem ảnh trung tâm (Apple Image Canvas) */}
-      <div className="relative flex h-[600px] sm:h-[660px] md:h-[700px] w-full flex-col items-center justify-center overflow-hidden rounded-[20px] sm:rounded-[24px] bg-neutral-950 shadow-inner border border-black/[0.08] dark:border-white/[0.08]">
+      <div className="relative flex min-h-[280px] flex-1 w-full flex-col items-center justify-center overflow-hidden bg-neutral-950">
         {/* Loading overlay khi đang nạp URL */}
         {isLoadingCurrent && !hasCurrentUrl && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-neutral-950 text-neutral-300">
-            <Loader2 className="h-8 w-8 animate-spin text-[#818CF8]" />
-            <p className="text-xs sm:text-sm font-medium text-neutral-400">Đang tải ảnh từ bộ nhớ đám mây...</p>
+            <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin motion-reduce:animate-none text-[#818CF8]" />
+            <p className="text-xs sm:text-sm font-medium text-neutral-400">Đang tải ảnh từ bộ nhớ đám mây…</p>
           </div>
         )}
 
@@ -401,19 +412,20 @@ export default function DocumentImageViewer({
         )}
 
         {/* 3. Thanh công cụ nổi Floating Pill Toolbar phong cách Apple Dynamic Island */}
-        <div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 sm:gap-1.5 rounded-full border border-white/15 bg-neutral-900/90 px-3 py-1.5 text-white shadow-2xl backdrop-blur-xl transition-all hover:bg-neutral-900/98">
+        <div className="absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 sm:gap-1.5 rounded-full border border-white/15 bg-neutral-900/90 px-3 py-1.5 text-white shadow-2xl backdrop-blur-xl transition-colors hover:bg-neutral-900/98">
           {/* Nút lùi ảnh nếu có nhiều ảnh */}
           {imageDocs.length > 1 && (
             <>
               <button
                 type="button"
                 onClick={handlePrev}
+                aria-label="Ảnh trước"
                 title="Ảnh trước (Phím mũi tên trái)"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft aria-hidden="true" className="h-4 w-4" />
               </button>
-              <div className="h-4 w-px bg-white/20 mx-0.5" />
+              <div className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
             </>
           )}
 
@@ -421,18 +433,20 @@ export default function DocumentImageViewer({
           <button
             type="button"
             onClick={handleZoomOut}
+            aria-label="Thu nhỏ ảnh"
             title="Thu nhỏ (-)"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <ZoomOut className="h-4 w-4" />
+            <ZoomOut aria-hidden="true" className="h-4 w-4" />
           </button>
 
           {/* Nút Reset / Hiển thị Zoom % [100%] */}
           <button
             type="button"
             onClick={handleResetZoom}
+            aria-label={`Đặt lại kích thước gốc, hiện tại ${Math.round(zoomLevel * 100)}%`}
             title="Nhấp để đặt lại kích thước gốc 100%"
-            className="flex h-8 min-w-[54px] items-center justify-center rounded-full px-2 text-xs font-semibold text-neutral-200 tabular-nums transition-colors hover:bg-white/10 hover:text-indigo-400 active:scale-95 cursor-pointer"
+            className="flex h-8 min-w-[54px] items-center justify-center rounded-full px-2 text-xs font-semibold text-neutral-200 tabular-nums transition-colors hover:bg-white/10 hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
             {Math.round(zoomLevel * 100)}%
           </button>
@@ -441,33 +455,36 @@ export default function DocumentImageViewer({
           <button
             type="button"
             onClick={handleZoomIn}
+            aria-label="Phóng to ảnh"
             title="Phóng to (+)"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <ZoomIn className="h-4 w-4" />
+            <ZoomIn aria-hidden="true" className="h-4 w-4" />
           </button>
 
           {/* Nút Vừa khung hình */}
           <button
             type="button"
             onClick={handleFit}
+            aria-label="Vừa khung hình"
             title="Vừa khung hình"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
 
           {/* Nút Tải về (nếu có onDownload) */}
           {onDownload && (
             <>
-              <div className="h-4 w-px bg-white/20 mx-0.5" />
+              <div className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => onDownload(currentDoc.id, currentDoc.file_name)}
+                aria-label="Tải tệp ảnh về thiết bị"
                 title="Tải tệp về thiết bị"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               >
-                <Download className="h-4 w-4" />
+                <Download aria-hidden="true" className="h-4 w-4" />
               </button>
             </>
           )}
@@ -475,14 +492,15 @@ export default function DocumentImageViewer({
           {/* Nút tiến ảnh nếu có nhiều ảnh */}
           {imageDocs.length > 1 && (
             <>
-              <div className="h-4 w-px bg-white/20 mx-0.5" />
+              <div className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
               <button
                 type="button"
                 onClick={handleNext}
+                aria-label="Ảnh tiếp theo"
                 title="Ảnh tiếp theo (Phím mũi tên phải)"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95 cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-300 transition-[background-color,color,transform] duration-150 hover:bg-white/10 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight aria-hidden="true" className="h-4 w-4" />
               </button>
             </>
           )}

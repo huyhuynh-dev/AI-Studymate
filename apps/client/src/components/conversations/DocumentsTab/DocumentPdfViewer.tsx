@@ -442,16 +442,17 @@ function PdfToolbar({
     : 100;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs shrink-0 z-10 transition-colors">
+    <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shadow-2xs shrink-0 z-10 transition-colors">
       {/* Cụm Trái: Nút Đóng nguồn / Quay lại Apple Pill + Tên tài liệu */}
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
           type="button"
           onClick={onClose}
+          aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
           title={compactReaderMode ? "Đóng trình xem nguồn và quay lại Trợ lý AI" : "Quay lại danh sách tài liệu"}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-all hover:bg-neutral-50 dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-50 dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer whitespace-nowrap shrink-0"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
           <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
         </button>
 
@@ -479,14 +480,16 @@ function PdfToolbar({
         <button
           type="button"
           onClick={() => handleToggleTool(null)}
+          aria-label="Chế độ Con trỏ và Bôi đen văn bản"
+          aria-pressed={activeToolId === null}
           title="Chế độ Con trỏ & Bôi đen văn bản"
-          className={`flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-medium transition-all active:scale-95 cursor-pointer ${
+          className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
             activeToolId === null
               ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shadow-2xs"
               : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white"
           }`}
         >
-          <MousePointer className="h-4 w-4" />
+          <MousePointer aria-hidden="true" className="h-4 w-4" />
         </button>
 
         {/* Nút Sao chép */}
@@ -494,12 +497,13 @@ function PdfToolbar({
           type="button"
           onClick={handleCopySelection}
           disabled={!hasSelection && !copied}
+          aria-label={copied ? "Đã sao chép văn bản" : "Sao chép văn bản đang bôi đen"}
           title={
             hasSelection
               ? "Sao chép văn bản đang bôi đen (Ctrl+C)"
               : "Bôi đen văn bản trên PDF để sao chép"
           }
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-all active:scale-95 ${
+          className={`inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
             copied
               ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 cursor-default"
               : hasSelection
@@ -509,18 +513,18 @@ function PdfToolbar({
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5" />
+              <Check aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Đã chép</span>
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5" />
+              <Copy aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Sao chép</span>
             </>
           )}
         </button>
 
-        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
 
         {/* Công cụ Highlight & Ghi chú */}
         <div className="flex items-center gap-0.5">
@@ -532,20 +536,22 @@ function PdfToolbar({
                 key={tool.id}
                 type="button"
                 onClick={() => handleToggleTool(tool.id)}
+                aria-label={tool.label}
+                aria-pressed={isActive}
                 title={tool.label}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-all active:scale-95 cursor-pointer ${
+                className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   isActive
                     ? `${tool.activeColor} shadow-2xs`
                     : "border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon aria-hidden="true" className="h-4 w-4" />
               </button>
             );
           })}
         </div>
 
-        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
 
         {/* Hoàn tác / Làm lại & Xoá Annotation */}
         <div className="flex items-center gap-0.5">
@@ -553,48 +559,52 @@ function PdfToolbar({
             type="button"
             onClick={() => historyCapability?.forDocument(documentId).undo()}
             disabled={!canUndo}
+            aria-label="Hoàn tác (Undo)"
             title="Hoàn tác (Undo)"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
-            <Undo2 className="h-4 w-4" />
+            <Undo2 aria-hidden="true" className="h-4 w-4" />
           </button>
 
           <button
             type="button"
             onClick={() => historyCapability?.forDocument(documentId).redo()}
             disabled={!canRedo}
+            aria-label="Làm lại (Redo)"
             title="Làm lại (Redo)"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
-            <Redo2 className="h-4 w-4" />
+            <Redo2 aria-hidden="true" className="h-4 w-4" />
           </button>
 
           <button
             type="button"
             onClick={handleDeleteSelectedAnnotation}
             disabled={!hasSelectedAnnotation}
+            aria-label="Xoá Highlight hoặc Ghi chú đang chọn"
             title={
               hasSelectedAnnotation
                 ? "Xoá Highlight / Ghi chú đang chọn (Delete)"
                 : "Chọn một Highlight hoặc Ghi chú để xoá"
             }
-            className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-all active:scale-95 ${
+            className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
               hasSelectedAnnotation
                 ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 cursor-pointer"
                 : "border-transparent text-neutral-300 dark:text-neutral-700 cursor-not-allowed"
             }`}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+        <div className="mx-1 h-5 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
 
         {/* Nút Lưu chỉnh sửa đè lên Cloudflare R2 */}
         <button
           type="button"
           onClick={handleSaveToR2}
           disabled={!exportApi || isSaving}
+          aria-label="Lưu thay đổi PDF lên đám mây"
           title={
             saveError
               ? `Lỗi lưu: ${saveError} (Nhấn để thử lại)`
@@ -602,7 +612,7 @@ function PdfToolbar({
                 ? "Lưu các Highlight & Ghi chú lên đám mây (Ctrl+S)"
                 : "Lưu tài liệu PDF lên đám mây (Ctrl+S)"
           }
-          className={`relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-all active:scale-95 ${
+          className={`relative inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
             isSaving
               ? "border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 cursor-wait"
               : saveError
@@ -616,22 +626,22 @@ function PdfToolbar({
         >
           {isSaving ? (
             <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span className="hidden sm:inline">Đang lưu...</span>
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+              <span className="hidden sm:inline">Đang lưu…</span>
             </>
           ) : saveError ? (
             <>
-              <AlertCircle className="h-3.5 w-3.5" />
+              <AlertCircle aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Lỗi lưu</span>
             </>
           ) : saveSuccess ? (
             <>
-              <Check className="h-3.5 w-3.5" />
+              <Check aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Đã lưu</span>
             </>
           ) : (
             <>
-              <Save className="h-3.5 w-3.5" />
+              <Save aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Lưu</span>
               {hasUnsavedChanges && (
                 <span
@@ -649,7 +659,7 @@ function PdfToolbar({
             title={docSyncError || "Lỗi đồng bộ chỉ mục AI"}
             className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 text-[11px] font-semibold text-orange-700 dark:text-orange-400 cursor-help"
           >
-            <AlertCircle className="h-3 w-3" />
+            <AlertCircle aria-hidden="true" className="h-3 w-3" />
             <span>Lỗi Sync AI</span>
           </span>
         ) : isPdfAiSyncing ? (
@@ -657,8 +667,8 @@ function PdfToolbar({
             title="Đang cập nhật chỉ mục Vector AI theo bản PDF mới nhất"
             className="hidden md:inline-flex h-7 items-center gap-1 rounded-full border border-purple-500/25 bg-purple-500/10 px-2 text-[11px] font-semibold text-purple-700 dark:text-purple-300"
           >
-            <Loader2 className="h-3 w-3 animate-spin" />
-            <span>Đang đồng bộ AI...</span>
+            <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+            <span>Đang đồng bộ AI…</span>
           </span>
         ) : null}
       </div>
@@ -671,17 +681,19 @@ function PdfToolbar({
             <button
               type="button"
               onClick={() => zoom.zoomOut()}
+              aria-label="Thu nhỏ PDF"
               title="Thu nhỏ"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
-              <ZoomOut className="h-3.5 w-3.5" />
+              <ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
 
             <button
               type="button"
               onClick={() => zoom.requestZoom(1)}
+              aria-label={`Tỉ lệ phóng ${zoomPercentage}%, nhấn để đặt lại 100%`}
               title="Đặt lại 100%"
-              className="min-w-[44px] rounded-md px-1 py-1 text-center font-mono tabular-nums text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-white dark:hover:bg-white/[0.1] cursor-pointer"
+              className="min-w-[44px] rounded-full px-1.5 py-1 text-center font-mono tabular-nums text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors hover:bg-white dark:hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               {zoomPercentage}%
             </button>
@@ -689,21 +701,23 @@ function PdfToolbar({
             <button
               type="button"
               onClick={() => zoom.zoomIn()}
+              aria-label="Phóng to PDF"
               title="Phóng to"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-neutral-900 dark:hover:text-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
-              <ZoomIn className="h-3.5 w-3.5" />
+              <ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
 
-            <div className="mx-0.5 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+            <div className="mx-0.5 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => zoom.requestZoom(ZoomMode.FitWidth)}
+              aria-label="Vừa chiều ngang khung hình"
               title="Vừa chiều ngang khung hình"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-2xs cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-white dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
-              <MoveHorizontal className="h-3.5 w-3.5" />
+              <MoveHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
@@ -712,14 +726,16 @@ function PdfToolbar({
         <button
           type="button"
           onClick={onToggleToc}
+          aria-pressed={isTocOpen}
+          aria-label="Mục lục và Bản đồ nhiệt độ thuộc bài"
           title="Mục lục & Bản đồ nhiệt độ thuộc bài"
-          className={`relative inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer shrink-0 ${
+          className={`relative inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 ${
             isTocOpen
               ? "border-indigo-600 bg-[#4F46E5] text-white shadow-2xs hover:bg-[#4338CA]"
               : "border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
           }`}
         >
-          <ListTree className="h-3.5 w-3.5" />
+          <ListTree aria-hidden="true" className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">Mục lục</span>
           {(mastery?.weakSectionsCount ?? 0) > 0 && (
             <span
@@ -734,21 +750,23 @@ function PdfToolbar({
           <button
             type="button"
             onClick={handleToggleFullscreen}
+            aria-pressed={effectiveFullscreen}
+            aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Phóng to toàn màn hình"}
             title={
               effectiveFullscreen
                 ? "Thu nhỏ về mặc định (Esc)"
                 : "Phóng to toàn màn hình"
             }
-            className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all active:scale-95 cursor-pointer ${
+            className={`flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
               effectiveFullscreen
                 ? "border-indigo-600 bg-[#4F46E5] text-white shadow-xs hover:bg-[#4338CA]"
                 : "border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 shadow-2xs hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
             }`}
           >
             {effectiveFullscreen ? (
-              <Minimize2 className="h-4 w-4" />
+              <Minimize2 aria-hidden="true" className="h-4 w-4" />
             ) : (
-              <Maximize2 className="h-4 w-4" />
+              <Maximize2 aria-hidden="true" className="h-4 w-4" />
             )}
           </button>
         )}
@@ -792,9 +810,10 @@ function AnnotationQuickMenu({
         <button
           type="button"
           onClick={handleDelete}
-          className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-white/95 dark:bg-[#1E2330]/95 backdrop-blur-md px-3 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400 shadow-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+          aria-label="Xoá ghi chú"
+          className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-white/95 dark:bg-[#1E2330]/95 backdrop-blur-md px-3 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400 shadow-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer whitespace-nowrap"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
           <span>Xoá</span>
         </button>
       </div>
@@ -1525,22 +1544,19 @@ export default function DocumentPdfViewer({
 
   return (
     <div
-      className={`flex w-full flex-col overflow-hidden bg-neutral-100 dark:bg-[#0B0D12] transition-all duration-300 ease-in-out ${
-        compactReaderMode || effectiveFullscreen
-          ? "h-full min-h-0 flex-1 rounded-none border-none"
-          : "h-[max(580px,calc(100vh-185px))] flex-none rounded-[24px] border border-black/[0.06] dark:border-white/[0.08]"
-      } ${className}`}
+      className={`flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-neutral-100 dark:bg-[#0B0D12] ${className}`}
     >
       {/* Thanh Header phụ trợ khi đang tải hoặc gặp lỗi (trước khi PdfToolbar được mount) */}
       {(isPreparing || fatalError) && (
-        <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 px-3 py-2 sm:px-4 sm:py-2.5 shrink-0">
+        <div className="flex min-h-13 items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#12151C]/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-all hover:bg-neutral-50 dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer shrink-0"
+              aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+              className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-50 dark:hover:bg-white/[0.1] hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
               <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
             </button>
             <span className="truncate text-xs font-semibold text-neutral-800 dark:text-neutral-200">
@@ -1552,13 +1568,15 @@ export default function DocumentPdfViewer({
             <button
               type="button"
               onClick={handleToggleFullscreen}
+              aria-pressed={effectiveFullscreen}
+              aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Chế độ tập trung"}
               title={effectiveFullscreen ? "Thu nhỏ về mặc định (Esc)" : "Chế độ tập trung"}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] cursor-pointer"
+              className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
               {effectiveFullscreen ? (
-                <Minimize2 className="h-4 w-4" />
+                <Minimize2 aria-hidden="true" className="h-4 w-4" />
               ) : (
-                <Maximize2 className="h-4 w-4" />
+                <Maximize2 aria-hidden="true" className="h-4 w-4" />
               )}
             </button>
           )}
@@ -1568,11 +1586,11 @@ export default function DocumentPdfViewer({
       {/* Trạng thái đang khởi tạo WebAssembly Engine hoặc đang lấy Presigned URL */}
       {isPreparing && !fatalError && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] text-neutral-600 dark:text-neutral-400">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400" />
+          <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
           <p className="text-sm font-medium">
             {isEngineLoading
-              ? "Đang khởi tạo bộ xử lý PDF..."
-              : "Đang tải tài liệu PDF từ đám mây..."}
+              ? "Đang khởi tạo bộ xử lý PDF…"
+              : "Đang tải tài liệu PDF từ đám mây…"}
           </p>
         </div>
       )}
@@ -1581,14 +1599,14 @@ export default function DocumentPdfViewer({
       {fatalError && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] p-6 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
-            <AlertCircle className="h-6 w-6" />
+            <AlertCircle aria-hidden="true" className="h-6 w-6" />
           </div>
           <p className="text-sm font-semibold text-neutral-900 dark:text-white">Không thể mở tài liệu PDF</p>
           <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400">{fatalError}</p>
           <button
             type="button"
             onClick={fetchPdfViewUrl}
-            className="mt-1 rounded-full bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#4338CA] transition-all cursor-pointer"
+            className="mt-1 rounded-full bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#4338CA] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             Thử lại
           </button>
@@ -1605,8 +1623,8 @@ export default function DocumentPdfViewer({
                   <div className="flex h-full w-full flex-col overflow-hidden">
                     {isLoading && (
                       <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] text-neutral-600 dark:text-neutral-400">
-                        <Loader2 className="h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400" />
-                        <p className="text-sm font-medium">Đang kết xuất các trang PDF...</p>
+                        <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
+                        <p className="text-sm font-medium">Đang kết xuất các trang PDF…</p>
                       </div>
                     )}
 

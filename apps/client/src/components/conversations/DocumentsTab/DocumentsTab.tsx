@@ -18,6 +18,8 @@ import {
   Globe,
 } from "lucide-react";
 import { DocumentItem, UploadProgressItem } from "@/types";
+import ConversationTabHeader from "@/components/conversations/ConversationTabHeader";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
@@ -161,6 +163,7 @@ export default function DocumentsTab({
   const [pendingCitationTarget, setPendingCitationTarget] =
     useState<EditorCitationTarget | null>(null);
   const [filterType, setFilterType] = useState<"all" | "pdf" | "image">("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const { setIsViewingDocument, setFocusMode } = useFocusMode();
   const { activeTarget, consumeActiveTarget } = useCitationNavigation();
   const workspaceStore = useWorkspaceContextStore();
@@ -291,14 +294,19 @@ export default function DocumentsTab({
   );
 
   const filteredDocuments = useMemo(() => {
+    let result = documents;
     if (filterType === "pdf") {
-      return documents.filter((doc) => !doc.mime_type.startsWith("image/"));
+      result = result.filter((doc) => !doc.mime_type.startsWith("image/"));
     }
     if (filterType === "image") {
-      return documents.filter((doc) => doc.mime_type.startsWith("image/"));
+      result = result.filter((doc) => doc.mime_type.startsWith("image/"));
     }
-    return documents;
-  }, [documents, filterType]);
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      result = result.filter((doc) => doc.file_name.toLowerCase().includes(q));
+    }
+    return result;
+  }, [documents, filterType, searchQuery]);
 
   // Đồng bộ trạng thái Tab Tài liệu vào Context Engine Store
   useEffect(() => {
@@ -706,20 +714,22 @@ export default function DocumentsTab({
         </div>
       )}
 
-      {/* Thanh Header của Tab */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Tài liệu đã tải lên</h2>
-            <span className="tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 px-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-              {filteredDocuments.length}
-              {filterType !== "all" && `/${documents.length}`}
-            </span>
-          </div>
-        </div>
+      {/* Thanh Header của Tab — ConversationTabHeader dùng chung */}
+      <ConversationTabHeader
+        title="Tài liệu đã tải lên"
+        count={filteredDocuments.length}
+        description={
+          filterType !== "all"
+            ? `Hiển thị ${filteredDocuments.length} của ${documents.length} tài liệu`
+            : undefined
+        }
+        search={{
+          value: searchQuery,
+          onChange: setSearchQuery,
+          placeholder: "Tìm theo tên tài liệu…",
+        }}
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          {/* Bộ lọc loại tài liệu dạng Apple Segmented Pill */}
+        filterSlot={
           <div className="flex items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.05] p-1 shadow-2xs">
             {/* Nút: Tất cả tài liệu */}
             <button
@@ -766,13 +776,14 @@ export default function DocumentsTab({
               <span className="hidden sm:inline">Ảnh ({imageCount})</span>
             </button>
           </div>
-
+        }
+        actions={
           <div className="flex items-center gap-2">
             {onImportGoogleDoc && (
               <button
                 type="button"
                 onClick={() => setShowImportGoogleModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-700 dark:text-blue-300 transition-all active:scale-[0.98] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500/30"
               >
                 <Globe className="h-4 w-4" />
                 <span className="hidden sm:inline">Google Docs</span>
@@ -782,15 +793,15 @@ export default function DocumentsTab({
             <button
               type="button"
               onClick={handleTriggerUpload}
-              className="inline-flex items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
               <span className="hidden sm:inline">Tải thêm tài liệu</span>
               <span className="sm:hidden">Tải thêm</span>
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Vùng kéo thả phụ trợ nếu đang drag */}
       {isDragging && (
@@ -872,7 +883,7 @@ export default function DocumentsTab({
               )}
             </div>
             <p className="text-sm font-semibold font-heading text-neutral-900 dark:text-white">
-              Không có tài liệu {filterType === "pdf" ? "PDF" : "hình ảnh"} nào
+              Không có tài liệu {filterType === "pdf" ? "văn bản" : "hình ảnh"} nào
             </p>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
               Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học.
@@ -911,11 +922,15 @@ export default function DocumentsTab({
             return (
               <div
                 key={doc.id}
-                onClick={() => handleCardClick(doc)}
-                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-4 shadow-2xs hover:shadow-md hover:border-indigo-500/30 dark:hover:border-indigo-500/40 hover:bg-neutral-50/50 dark:hover:bg-[#1B1F2A] transition-all cursor-pointer select-none"
+                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-4 shadow-2xs hover:shadow-md hover:border-indigo-500/30 dark:hover:border-indigo-500/40 hover:bg-neutral-50/50 dark:hover:bg-[#1B1F2A] transition-all motion-reduce:transition-none"
               >
-                {/* Thông tin tệp */}
-                <div className="flex items-center gap-3.5 min-w-0">
+                {/* Thông tin tệp — nút mở tài liệu tách biệt khỏi nhóm hành động */}
+                <button
+                  type="button"
+                  onClick={() => handleCardClick(doc)}
+                  aria-label={`Mở tài liệu ${doc.file_name}`}
+                  className="flex items-center gap-3.5 min-w-0 w-full flex-1 focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none active:scale-[0.98] transition-transform duration-150 motion-reduce:transition-none cursor-pointer"
+                >
                   <div
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border transition-colors ${cardBadgeClass}`}
                   >
@@ -958,7 +973,7 @@ export default function DocumentsTab({
                       )}
                     </div>
                   </div>
-                </div>
+                </button>
 
                 {/* Trạng thái & Nút thao tác */}
                 <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-black/[0.04] dark:border-white/[0.06]">
@@ -973,7 +988,7 @@ export default function DocumentsTab({
                           e.stopPropagation();
                           handleCardClick(doc);
                         }}
-                        title={
+                        aria-label={
                           doc.mime_type === "application/pdf"
                             ? "Xem tài liệu PDF"
                             : isDocx
@@ -984,7 +999,7 @@ export default function DocumentsTab({
                                   ? "Mở trình đọc & soạn thảo trực tiếp"
                                   : "Xem hình ảnh"
                         }
-                        className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 shadow-2xs transition-all hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-95 cursor-pointer"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 shadow-2xs transition-[background-color,transform,color] duration-150 motion-reduce:transition-none hover:border-indigo-500/30 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none"
                       >
                         <Eye className="h-4 w-4" />
                       </button>
@@ -997,8 +1012,8 @@ export default function DocumentsTab({
                         e.stopPropagation();
                         onDownload?.(doc.id, doc.file_name);
                       }}
-                      title="Tải về tệp gốc"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 shadow-2xs transition-all hover:bg-neutral-200/80 dark:hover:bg-white/[0.12] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer"
+                      aria-label="Tải về tệp gốc"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 shadow-2xs transition-[background-color,transform,color] duration-150 motion-reduce:transition-none hover:bg-neutral-200/80 dark:hover:bg-white/[0.12] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-500/30 focus-visible:outline-none"
                     >
                       <Download className="h-4 w-4" />
                     </button>
@@ -1010,8 +1025,8 @@ export default function DocumentsTab({
                         e.stopPropagation();
                         confirmDelete(doc.id);
                       }}
-                      title="Xóa tài liệu"
-                      className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-400 shadow-2xs transition-all hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 active:scale-95 cursor-pointer"
+                      aria-label="Xóa tài liệu"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.06] text-neutral-400 shadow-2xs transition-[background-color,transform,color] duration-150 motion-reduce:transition-none hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-rose-500/30 focus-visible:outline-none"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1032,36 +1047,22 @@ export default function DocumentsTab({
         />
       )}
 
-      {/* Modal xác nhận xóa chuẩn Apple Destructive Alert */}
-      {deletingId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-md">
-          <div className="w-full max-w-sm rounded-[24px] border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#1C202C] p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 mb-4">
-              <Trash2 className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-neutral-900 dark:text-white">Xác nhận xóa tài liệu</h3>
-            <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-              Bạn có chắc chắn muốn xóa tài liệu này không? File gốc trên Cloudflare R2 và toàn bộ dữ liệu văn bản đã trích xuất sẽ bị xóa vĩnh viễn.
-            </p>
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setDeletingId(null)}
-                className="rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={executeDelete}
-                className="rounded-full bg-rose-600 hover:bg-rose-700 px-5 py-2 text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
-              >
-                Xác nhận xóa
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modal xác nhận xóa chuẩn Apple Destructive Alert (ConfirmDialog dùng chung) */}
+      <ConfirmDialog
+        isOpen={!!deletingId}
+        title="Xác nhận xóa tài liệu"
+        description="Bạn có chắc chắn muốn xóa tài liệu này không? File gốc trên Cloudflare R2 và toàn bộ dữ liệu văn bản đã trích xuất sẽ bị xóa vĩnh viễn."
+        confirmLabel="Xác nhận xóa"
+        cancelLabel="Hủy bỏ"
+        tone="danger"
+        onClose={() => setDeletingId(null)}
+        onConfirm={() => {
+          if (deletingId) {
+            onDelete?.(deletingId);
+            setDeletingId(null);
+          }
+        }}
+      />
     </div>
   );
 }

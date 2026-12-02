@@ -18,9 +18,9 @@ import "superdoc/style.css";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   Check,
   ChevronDown,
+  ChevronLeft,
   CloudCheck,
   Download,
   ExternalLink,
@@ -1332,10 +1332,7 @@ function DocumentWordWorkspace({
     [scrollToQueries],
   );
 
-  const containerClass =
-    compactReaderMode || isFullscreen
-      ? `flex h-full min-h-0 flex-1 flex-col bg-neutral-100/75 dark:bg-[#0F1218] ${className}`
-      : `flex h-[max(580px,calc(100vh-140px))] w-full flex-none flex-col overflow-hidden rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/75 dark:bg-[#0F1218] shadow-sm ${className}`;
+  const containerClass = `flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-neutral-100/75 dark:bg-[#0F1218] ${className}`;
 
   const showEditorSurface =
     !isLoadingBlob && !loadError && !fatalEditorError && Boolean(documentBlob);
@@ -1343,25 +1340,26 @@ function DocumentWordWorkspace({
   return (
     <div className={containerClass}>
       {/* Unified Apple HIG Header */}
-      <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#141720]/90 px-3 sm:px-4 backdrop-blur-md">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/90 dark:bg-[#141720]/90 px-3 sm:px-4 backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={handleAttemptClose}
-            aria-label="Quay lại danh sách tài liệu"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+            aria-label={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+            className="inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            {!compactReaderMode && (
-              <span className="hidden sm:inline">Quay lại</span>
-            )}
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            <span>{compactReaderMode ? "Đóng nguồn" : "Quay lại"}</span>
           </button>
 
           <span className="inline-flex shrink-0 items-center rounded-md border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-blue-600 dark:text-blue-400">
             {isGoogleDoc ? "GDOCS" : "DOCX"}
           </span>
 
-          <h3 className="min-w-0 truncate text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white">
+          <h3
+            title={document.file_name}
+            className="min-w-0 truncate text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white"
+          >
             {document.file_name}
           </h3>
 
@@ -1372,7 +1370,7 @@ function DocumentWordWorkspace({
               rel="noopener noreferrer"
               title="Mở liên kết Google Docs gốc"
               aria-label="Mở liên kết Google Docs gốc"
-              className="hidden lg:inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-blue-600 dark:hover:text-blue-400"
+              className="hidden lg:inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-blue-600 dark:hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
@@ -1401,7 +1399,7 @@ function DocumentWordWorkspace({
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleChangeDocumentMode(id)}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                    className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                       active
                         ? "bg-white dark:bg-[#1E222D] text-blue-600 dark:text-blue-400 shadow-2xs"
                         : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
@@ -1434,7 +1432,7 @@ function DocumentWordWorkspace({
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleChangeTrackedChangesView(id)}
-                      className={`h-7 rounded-full px-2 text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`h-7 rounded-full px-2 text-[11px] font-medium transition-[background-color,color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                         active
                           ? "bg-white dark:bg-[#1E222D] text-neutral-900 dark:text-white shadow-2xs"
                           : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200"
@@ -1458,12 +1456,12 @@ function DocumentWordWorkspace({
                   title="Đang đồng bộ thời gian thực qua phòng cộng tác Hocuspocus"
                   className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300"
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
                   Live
                 </span>
               ) : collabConnectionState === "connecting" ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   Đang kết nối…
                 </span>
               ) : null}
@@ -1523,9 +1521,9 @@ function DocumentWordWorkspace({
               onClick={() => void saveDocument()}
               title="Lưu tài liệu lên đám mây (Ctrl+S)"
               aria-label="Lưu tài liệu"
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all cursor-pointer ${
+              className={`inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 isDirty && !isSaving && isEditorReady
-                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-[0.98]"
+                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-[0.97]"
                   : "border border-black/[0.07] dark:border-white/[0.1] bg-neutral-100/70 dark:bg-white/[0.04] text-neutral-400 dark:text-neutral-500 cursor-not-allowed"
               }`}
             >
@@ -1632,13 +1630,14 @@ function DocumentWordWorkspace({
           <button
             type="button"
             onClick={handleToggleFullscreen}
+            aria-pressed={isFullscreen}
             aria-label={
               isFullscreen
                 ? "Thu nhỏ trình soạn thảo"
                 : "Toàn màn hình trình soạn thảo"
             }
             title={isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-black/[0.07] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             {isFullscreen ? (
               <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />

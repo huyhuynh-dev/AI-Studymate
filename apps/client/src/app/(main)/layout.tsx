@@ -330,14 +330,14 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
 
                 {/* Center Content Area */}
                 <main
-                    className={`relative flex-1 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    className={`relative flex-1 min-w-0 min-h-0 flex flex-col transition-[padding] duration-200 ease-[var(--ease-apple)] motion-reduce:transition-none ${
                         isFocusMode
                             ? "p-0 overflow-hidden bg-white dark:bg-[#090B10]"
-                            : isViewingDocument
-                              ? "p-2 sm:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto"
-                              : showRightSidebar
-                                ? "p-3 sm:p-4 lg:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto"
-                                : "px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8 lg:px-10 lg:py-10 overflow-y-auto"
+                            : showRightSidebar
+                              ? isViewingDocument
+                                ? "p-2 sm:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-hidden"
+                                : "p-2.5 sm:p-3.5 lg:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-hidden"
+                              : "px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8 lg:px-10 lg:py-10 overflow-y-auto"
                     }`}
                 >
                     {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && (
@@ -352,7 +352,7 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                             }}
                             aria-label="Mở Trợ lý StudyMate AI"
                             title="Mở Trợ lý StudyMate AI"
-                            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60] flex h-12 items-center gap-2 rounded-full border border-indigo-200/80 dark:border-indigo-500/40 bg-white/95 dark:bg-[#12151C]/95 px-3.5 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] shadow-[0_12px_32px_-12px_rgba(79,70,229,0.45)] backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:bg-indigo-50/90 dark:hover:bg-indigo-950/50 active:translate-y-0 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]"
+                            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[60] flex h-12 items-center gap-2 rounded-full border border-indigo-200/80 dark:border-indigo-500/40 bg-white/95 dark:bg-[#12151C]/95 px-3.5 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] shadow-[0_12px_32px_-12px_rgba(79,70,229,0.45)] backdrop-blur-xl transition-[transform,background-color,border-color] duration-200 hover:-translate-y-0.5 hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:bg-indigo-50/90 dark:hover:bg-indigo-950/50 active:translate-y-0 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] motion-reduce:transition-none"
                         >
                             <StudyMateAiIcon
                                 variant="simple"
@@ -363,12 +363,12 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                     )}
                     {/* Inner content wrapper with maximum focus and fluid readability */}
                     <div
-                        className={`min-h-full w-full flex flex-col ${
+                        className={`w-full flex flex-col ${
                             isFocusMode
-                                ? "h-full"
+                                ? "flex-1 min-h-0 h-full"
                                 : showRightSidebar
-                                  ? "w-full max-w-[1600px] mx-auto"
-                                  : "max-w-7xl mx-auto"
+                                  ? "flex-1 min-h-0 h-full w-full max-w-[1600px] mx-auto"
+                                  : "min-h-full max-w-7xl mx-auto"
                         }`}
                     >
                         {shouldHoldHomeRender ? (
