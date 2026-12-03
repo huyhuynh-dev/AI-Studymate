@@ -10,6 +10,7 @@ export interface FeatureRuntimeConfig {
   profile: ModelProfile;
   temperature?: number;
   maxRetries?: number;
+  maxOutputTokens?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
 }
 
@@ -77,6 +78,7 @@ export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
     profile: 'FAST',
     temperature: 0.1,
     maxRetries: 1,
+    maxOutputTokens: 500,
     providerOptions: {
       ollama: { think: false },
     },

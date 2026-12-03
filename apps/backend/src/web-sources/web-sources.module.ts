@@ -6,6 +6,7 @@ import { RepoModule } from '../repo/repo.module.js';
 import { SearchModule } from '../search/search.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { AcademicSearchService } from './services/academic-search.service.js';
+import { PuppeteerWebFetcherService } from './services/puppeteer-web-fetcher.service.js';
 import { WebContentExtractorService } from './services/web-content-extractor.service.js';
 import { WebDiscoveryService } from './services/web-discovery.service.js';
 import { WebIngestionEventsService } from './services/web-ingestion-events.service.js';
@@ -24,6 +25,7 @@ import { WebSourcesController } from './web-sources.controller.js';
   ],
   controllers: [WebSourcesController],
   providers: [
+    PuppeteerWebFetcherService,
     WebContentExtractorService,
     AcademicSearchService,
     WebDiscoveryService,
@@ -32,6 +34,7 @@ import { WebSourcesController } from './web-sources.controller.js';
     WebIngestionProcessor,
   ],
   exports: [
+    PuppeteerWebFetcherService,
     WebContentExtractorService,
     AcademicSearchService,
     WebDiscoveryService,

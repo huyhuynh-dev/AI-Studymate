@@ -78,6 +78,7 @@ export class AiService {
       prompt,
       temperature: config.temperature,
       maxRetries: config.maxRetries,
+      maxOutputTokens: config.maxOutputTokens,
       providerOptions: config.providerOptions,
     };
   }
@@ -117,6 +118,7 @@ export class AiService {
       modelName?: string;
       temperature?: number;
       maxRetries?: number;
+      maxOutputTokens?: number;
       abortSignal?: AbortSignal;
       messages?: NonNullable<Parameters<typeof generateText>[0]['messages']>;
     },
@@ -138,6 +140,9 @@ export class AiService {
     const profile = FEATURE_MAP[feature].profile;
     const modelName = options?.modelName ?? resolveModelName(preparedObj.model, profile);
 
+    const effectiveMaxOutputTokens =
+      options?.maxOutputTokens ?? preparedObj.maxOutputTokens;
+
     try {
       const result = await generateText({
         model: preparedObj.model,
@@ -152,6 +157,9 @@ export class AiService {
         system: preparedObj.system,
         temperature: options?.temperature ?? preparedObj.temperature,
         maxRetries: options?.maxRetries ?? preparedObj.maxRetries,
+        ...(effectiveMaxOutputTokens
+          ? { maxOutputTokens: effectiveMaxOutputTokens }
+          : {}),
         ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
       });
 
@@ -202,12 +210,15 @@ export class AiService {
     options?: {
       modelName?: string;
       temperature?: number;
+      maxOutputTokens?: number;
     },
   ) {
     const prepared = this.prepare(feature, payload, options?.modelName);
     const startedAt = Date.now();
     const profile = FEATURE_MAP[feature].profile;
     const modelName = options?.modelName ?? resolveModelName(prepared.model, profile);
+    const effectiveMaxOutputTokens =
+      options?.maxOutputTokens ?? prepared.maxOutputTokens;
 
     try {
       const result = await generateText({
@@ -215,6 +226,9 @@ export class AiService {
         prompt: prepared.prompt,
         system: prepared.system,
         temperature: options?.temperature ?? prepared.temperature,
+        ...(effectiveMaxOutputTokens
+          ? { maxOutputTokens: effectiveMaxOutputTokens }
+          : {}),
         providerOptions: prepared.providerOptions as any,
       });
 

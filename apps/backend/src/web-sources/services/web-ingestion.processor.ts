@@ -116,6 +116,9 @@ export class WebIngestionProcessor
       publishedDate?: string;
       extractorUsed: string;
       cachedFromGlobal: boolean;
+      meaningfulImageCount?: number;
+      totalTables?: number;
+      totalPictures?: number;
     },
   ): Record<string, unknown> {
     const fallbackCred = evaluateDomainCredibility(extra.domain, {
@@ -136,6 +139,9 @@ export class WebIngestionProcessor
       arxivId: payload.arxivId ?? null,
       doi: payload.doi ?? null,
       cachedFromGlobal: extra.cachedFromGlobal,
+      meaningfulImageCount: extra.meaningfulImageCount ?? null,
+      totalTables: extra.totalTables ?? null,
+      totalPictures: extra.totalPictures ?? null,
     };
   }
 
@@ -216,6 +222,9 @@ export class WebIngestionProcessor
         publishedDate: extracted.publishedDate,
         extractorUsed: extracted.extractorUsed,
         cachedFromGlobal: false,
+        meaningfulImageCount: extracted.meaningfulImageCount,
+        totalTables: extracted.docMetadata?.total_tables,
+        totalPictures: extracted.docMetadata?.total_pictures,
       });
 
       let cacheStorageKey: string | null = null;

@@ -6,8 +6,11 @@ import {
   DEFAULT_CHUNK_MAX_TOKENS,
   DEFAULT_VIETNAMESE_TOKENIZER,
   type DoclingChunkSourceMode,
+  type DoclingConvertOptions,
   type DoclingVlmApiConfig,
 } from '../payloads/index.js';
+
+export type { DoclingConvertOptions };
 
 export type DoclingChunkType =
   | 'text'
@@ -245,6 +248,7 @@ export class DoclingService {
   async convertDocument(
     fileBuffer: Buffer,
     fileName: string,
+    convertOptions?: DoclingConvertOptions,
   ): Promise<DoclingConversionResult> {
     if (!fileBuffer || fileBuffer.length === 0) {
       return {
@@ -263,16 +267,19 @@ export class DoclingService {
 
     const normalizedName = this.normalizeConvertFileName(fileName);
     const base64String = fileBuffer.toString('base64');
+    const effectiveVlmApi =
+      convertOptions?.doPictureDescription === false ? null : this.vlmApiConfig;
 
     return this.runWithConversionLock(async () => {
       try {
         return await this.executeConvertRequest(
           normalizedName,
           base64String,
-          this.vlmApiConfig,
+          effectiveVlmApi,
+          convertOptions,
         );
       } catch (err: unknown) {
-        if (!this.vlmApiConfig) {
+        if (!effectiveVlmApi) {
           throw err;
         }
         const message = err instanceof Error ? err.message : String(err);
@@ -283,6 +290,7 @@ export class DoclingService {
           normalizedName,
           base64String,
           null,
+          convertOptions,
         );
       }
     });
@@ -292,12 +300,18 @@ export class DoclingService {
     normalizedName: string,
     base64String: string,
     vlmApi: DoclingVlmApiConfig | null,
+    convertOptions?: DoclingConvertOptions,
   ): Promise<DoclingConversionResult> {
     const reqBody = buildDoclingConvertPayload({
       fileName: normalizedName,
       base64String,
       vlmApi,
-      doChartExtraction: this.doChartExtraction,
+      doOcr: convertOptions?.doOcr,
+      doPictureDescription: convertOptions?.doPictureDescription,
+      doPictureClassification: convertOptions?.doPictureClassification,
+      includeImages: convertOptions?.includeImages,
+      doChartExtraction:
+        convertOptions?.doChartExtraction ?? this.doChartExtraction,
     });
 
     this.logger.debug(
