@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterSuggestionItems } from "@blocknote/core/extensions";
 import type { PartialBlock } from "@blocknote/core";
 import {
@@ -47,8 +47,19 @@ import {
 } from "@blocknote/xl-ai";
 import { en } from "@blocknote/core/locales";
 import { en as aiEn } from "@blocknote/xl-ai/locales";
+import { ExternalLink } from "lucide-react";
+import {
+  FloatingActionMenu,
+  FloatingActionMenuItem,
+  computeFloatingMenuPosition,
+  type FloatingMenuPosition,
+} from "@/components/ui";
 import { useThemePreference } from "@/contexts/ThemePreferenceProvider";
-import { UNTITLED_NOTE_LABEL } from "./noteHelpers";
+import { isWebHtmlPageDocument } from "@/lib/web-source-url.helper";
+import { getDisplayDocumentTitle } from "../DocumentsTab/shared/document-filename.helper";
+import { getFileIconByFileName } from "../DocumentsTab/shared/DocumentFileIcon";
+import { WebSourceFavicon } from "../DocumentsTab/shared/WebSourceFavicon";
+import { UNTITLED_NOTE_LABEL, type SummaryResolvedSource } from "./noteHelpers";
 import {
   NoteMediaCallbackContext,
   NoteMediaFilePanel,
@@ -61,11 +72,15 @@ import {
 
 interface SummaryEditorProps {
   summaryId: string;
+  editorInstanceKey?: string;
   contentRevision?: number;
   title: string;
   titleSyncKey?: number;
   autoFocusTitle?: boolean;
   initialContent: unknown[];
+  sourceDocuments?: SummaryResolvedSource[];
+  onOpenSourceDocument?: (source: SummaryResolvedSource) => void;
+  ensureSummaryId?: () => Promise<string | undefined>;
   onChange: (blocks: unknown[]) => void;
   onTitleChange: (title: string) => void;
   onTitleBlur?: () => void;
@@ -492,12 +507,171 @@ function NoteTitleInput({
   );
 }
 
+function SourceBacklinkChip({
+  source,
+  onOpen,
+}: {
+  source: SummaryResolvedSource;
+  onOpen?: (source: SummaryResolvedSource) => void;
+}) {
+  const displayName = getDisplayDocumentTitle(source.fileName);
+  const doc = source.document;
+  const isWebHtml = Boolean(doc && isWebHtmlPageDocument(doc));
+  const isInteractive = Boolean(doc);
+
+  return (
+    <button
+      type="button"
+      disabled={!isInteractive}
+      onClick={() => {
+        if (doc) onOpen?.(source);
+      }}
+      title={
+        !isInteractive
+          ? `Tài liệu nguồn: ${displayName} (không còn trong không gian hiện tại)`
+          : isWebHtml
+            ? `Mở liên kết nguồn: ${displayName}`
+            : `Mở tài liệu nguồn bên cạnh: ${displayName}`
+      }
+      className={`group inline-flex max-w-[240px] items-center gap-1.5 rounded-lg border px-2 py-1 text-[11.5px] font-medium transition-colors ${
+        isInteractive
+          ? "border-black/[0.06] bg-slate-50/80 text-slate-600 hover:border-indigo-200 hover:bg-indigo-50/70 hover:text-indigo-700 active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-indigo-400/30 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-200 cursor-pointer"
+          : "border-black/[0.04] bg-slate-50/40 text-slate-400 dark:border-white/[0.05] dark:bg-white/[0.02] dark:text-slate-500 cursor-default"
+      }`}
+    >
+      {isWebHtml && doc ? (
+        <WebSourceFavicon
+          doc={doc}
+          className="!h-4 !w-4 !rounded-md !border-0 !bg-transparent !shadow-none [&_img]:!h-3.5 [&_img]:!w-3.5 [&_svg]:!h-3.5 [&_svg]:!w-3.5"
+        />
+      ) : (
+        getFileIconByFileName(source.fileName, "h-3.5 w-3.5 shrink-0")
+      )}
+      <span className="truncate">{displayName}</span>
+      {isInteractive && (
+        <ExternalLink className="h-3 w-3 shrink-0 opacity-45 transition-opacity group-hover:opacity-100" />
+      )}
+    </button>
+  );
+}
+
+function SourceBacklinkBar({
+  sources,
+  onOpenSource,
+}: {
+  sources?: SummaryResolvedSource[];
+  onOpenSource?: (source: SummaryResolvedSource) => void;
+}) {
+  const [overflowMenuPos, setOverflowMenuPos] =
+    useState<FloatingMenuPosition | null>(null);
+  const overflowBtnRef = useRef<HTMLButtonElement>(null);
+
+  if (!sources || sources.length === 0) return null;
+
+  const visibleSources = sources.slice(0, 2);
+  const overflowCount = sources.length - visibleSources.length;
+
+  const toggleOverflowMenu = () => {
+    if (overflowMenuPos) {
+      setOverflowMenuPos(null);
+      return;
+    }
+    const rect = overflowBtnRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setOverflowMenuPos(
+      computeFloatingMenuPosition(rect, {
+        menuWidth: 260,
+        menuHeight: Math.min(260, sources.length * 38 + 16),
+        gap: 6,
+      }),
+    );
+  };
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-1.5">
+      <span className="mr-0.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
+        Nguồn:
+      </span>
+      {visibleSources.map((source) => (
+        <SourceBacklinkChip
+          key={source.key}
+          source={source}
+          onOpen={onOpenSource}
+        />
+      ))}
+      {overflowCount > 0 && (
+        <>
+          <button
+            ref={overflowBtnRef}
+            type="button"
+            data-menu-trigger="true"
+            onClick={toggleOverflowMenu}
+            aria-expanded={Boolean(overflowMenuPos)}
+            aria-haspopup="menu"
+            className="inline-flex items-center rounded-lg border border-black/[0.06] bg-slate-50/80 px-2 py-1 text-[11.5px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-slate-200 cursor-pointer"
+          >
+            +{overflowCount} nguồn
+          </button>
+          <FloatingActionMenu
+            isOpen={Boolean(overflowMenuPos)}
+            position={overflowMenuPos}
+            onClose={() => setOverflowMenuPos(null)}
+            ariaLabel="Danh sách tài liệu nguồn"
+            widthClass="w-64"
+            opaque
+          >
+            {sources.slice(2).map((source) => {
+              const displayName = getDisplayDocumentTitle(source.fileName);
+              const doc = source.document;
+              const isWebHtml = Boolean(doc && isWebHtmlPageDocument(doc));
+              return (
+                <FloatingActionMenuItem
+                  key={source.key}
+                  disabled={!doc}
+                  onClick={() => {
+                    setOverflowMenuPos(null);
+                    if (doc) onOpenSource?.(source);
+                  }}
+                >
+                  <span className="flex w-full items-center gap-2 min-w-0">
+                    {isWebHtml && doc ? (
+                      <WebSourceFavicon
+                        doc={doc}
+                        className="!h-4 !w-4 !rounded-md !border-0 !bg-transparent !shadow-none [&_img]:!h-3.5 [&_img]:!w-3.5 [&_svg]:!h-3.5 [&_svg]:!w-3.5"
+                      />
+                    ) : (
+                      getFileIconByFileName(
+                        source.fileName,
+                        "h-3.5 w-3.5 shrink-0",
+                      )
+                    )}
+                    <span className="truncate flex-1 text-left">
+                      {displayName}
+                    </span>
+                    {doc && (
+                      <ExternalLink className="h-3 w-3 shrink-0 opacity-50" />
+                    )}
+                  </span>
+                </FloatingActionMenuItem>
+              );
+            })}
+          </FloatingActionMenu>
+        </>
+      )}
+    </div>
+  );
+}
+
 function InnerBlockNoteEditor({
   summaryId,
+  editorInstanceKey,
   title,
   titleSyncKey = 0,
   autoFocusTitle = false,
   initialContent,
+  sourceDocuments,
+  onOpenSourceDocument,
+  ensureSummaryId,
   onChange,
   onTitleChange,
   onTitleBlur,
@@ -528,9 +702,17 @@ function InnerBlockNoteEditor({
     ((blockId: string) => string | undefined) | null
   >(null);
 
-  const [resolveMediaUrl] = useState(() =>
-    createBatchedMediaUrlResolver(summaryId),
+  const activeSummaryIdRef = useRef(summaryId);
+  activeSummaryIdRef.current = summaryId;
+  const ensureSummaryIdRef = useRef(ensureSummaryId);
+  ensureSummaryIdRef.current = ensureSummaryId;
+
+  const resolveMediaUrl = useMemo(
+    () => createBatchedMediaUrlResolver(summaryId),
+    [summaryId],
   );
+  const resolveMediaUrlRef = useRef(resolveMediaUrl);
+  resolveMediaUrlRef.current = resolveMediaUrl;
 
   // Chuẩn bị initial content an toàn cho BlockNote (khởi tạo 1 lần duy nhất khi mount)
   const [validInitialBlocks] = useState<SummaryPartialBlock[] | undefined>(
@@ -601,11 +783,19 @@ function InnerBlockNoteEditor({
         blockType === "file"
           ? blockType
           : undefined;
-      const mediaUri = await uploadNoteMediaFile(summaryId, file, expectedKind);
+      const targetSummaryId =
+        activeSummaryIdRef.current === "__draft__"
+          ? (await ensureSummaryIdRef.current?.()) ?? activeSummaryIdRef.current
+          : activeSummaryIdRef.current;
+      const mediaUri = await uploadNoteMediaFile(
+        targetSummaryId,
+        file,
+        expectedKind,
+      );
       setTimeout(() => onMediaCommittedRef.current?.(), 150);
       return mediaUri;
     },
-    resolveFileUrl: resolveMediaUrl,
+    resolveFileUrl: (url: string) => resolveMediaUrlRef.current(url),
     extensions: [
       syntaxHighlighter,
       AIExtension({
@@ -616,7 +806,18 @@ function InnerBlockNoteEditor({
           fetch: async (input, init) => {
             aiActivity.setActive(true);
             try {
-              const response = await fetch(input, init);
+              let resolvedInput = input;
+              if (
+                activeSummaryIdRef.current === "__draft__" &&
+                typeof input === "string" &&
+                input.includes("/__draft__/")
+              ) {
+                const persistedId = await ensureSummaryIdRef.current?.();
+                if (persistedId) {
+                  resolvedInput = input.replace("/__draft__/", `/${persistedId}/`);
+                }
+              }
+              const response = await fetch(resolvedInput, init);
 
               if (!response.ok) {
                 aiActivity.setActive(false);
@@ -699,7 +900,7 @@ function InnerBlockNoteEditor({
   }, [aiActivity, editor]);
 
   return (
-    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] px-4 pt-5 pb-28 sm:px-6 sm:pt-8 sm:pb-28 overflow-y-auto overscroll-y-contain">
+    <div className="w-full min-h-0 flex-1 bg-white dark:bg-[#12151C] px-4 pt-5 pb-36 scroll-pb-28 sm:px-6 sm:pt-8 sm:pb-44 overflow-y-auto overscroll-y-contain">
       <div
         className="mx-auto w-full max-w-3xl origin-top"
         style={{
@@ -708,13 +909,18 @@ function InnerBlockNoteEditor({
         }}
       >
         <NoteTitleInput
-          key={`${summaryId}-${titleSyncKey}`}
+          key={`${editorInstanceKey ?? summaryId}-${titleSyncKey}`}
           initialTitle={title}
           autoFocus={autoFocusTitle}
           editable={editable}
           onChange={onTitleChange}
           onBlur={onTitleBlur}
           onEnterPress={() => editor.focus()}
+        />
+
+        <SourceBacklinkBar
+          sources={sourceDocuments}
+          onOpenSource={onOpenSourceDocument}
         />
 
         <BlockNoteView
@@ -775,7 +981,7 @@ export default function SummaryEditor(props: SummaryEditorProps) {
       defaultColorScheme={resolvedTheme}
     >
       <InnerBlockNoteEditor
-        key={`${props.summaryId}-${props.contentRevision ?? 0}`}
+        key={`${props.editorInstanceKey ?? props.summaryId}-${props.contentRevision ?? 0}`}
         {...props}
       />
     </MantineProvider>

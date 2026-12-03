@@ -358,6 +358,7 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                     {showRightSidebar && effectiveRightCollapsed && !sidePanelTarget && (
                         <FloatingAiAgentButton
                             isFocusMode={isFocusMode}
+                            compact={isFocusMode || isViewingDocument}
                             onClick={() => {
                                 setIsRightSidebarCollapsed(false);
                                 workspaceStateCoordinator.reportLayout({

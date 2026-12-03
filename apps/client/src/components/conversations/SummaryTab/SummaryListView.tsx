@@ -1,21 +1,33 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, {
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
-  Plus,
-  Search,
+  Check,
+  ChevronDown,
   Clock,
-  MoreVertical,
   Edit2,
-  Trash2,
   FileDown,
-  ArrowRight,
-  NotebookPen,
-  Loader2,
   FileText,
-  Layers,
+  ListFilter,
+  Loader2,
+  MoreVertical,
+  NotebookPen,
+  Plus,
+  RotateCcw,
+  Search,
+  SquarePen,
+  Trash2,
+  X,
 } from "lucide-react";
-import type { DocumentItem, SummaryItem, SummaryMode } from "@/types";
+import type { DocumentItem, SummaryItem } from "@/types";
 import { useIsFinePointer } from "@/hooks/useIsFinePointer";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import {
@@ -28,8 +40,18 @@ import {
   computeFloatingMenuPosition,
   type FloatingMenuPosition,
 } from "@/components/ui";
-import ConversationTabHeader from "@/components/conversations/ConversationTabHeader";
-import { extractNotePreviewText, getNoteDisplayTitle } from "./noteHelpers";
+import { WorkspaceSearchInput } from "@/components/conversations/shared/WorkspaceSearchInput";
+import { WorkspaceSegmentedPills } from "@/components/conversations/shared/WorkspaceSegmentedPills";
+import { getDisplayDocumentTitle } from "@/components/conversations/DocumentsTab/shared/document-filename.helper";
+import {
+  extractNotePreviewText,
+  filterAndSortSummaries,
+  getNoteDisplayTitle,
+  isAiSummaryItem,
+  type SummaryModeFilter,
+  type SummarySortOption,
+  type SummarySourceFilter,
+} from "./noteHelpers";
 
 const CARD_SQUIRCLE_STYLE: React.CSSProperties = {
   cornerShape: "squircle",
@@ -63,18 +85,32 @@ interface SummaryListViewProps {
   hasReadyDocuments?: boolean;
 }
 
-type SourceFilter = "all" | "manual" | "ai";
+const MODE_OPTIONS: ReadonlyArray<{
+  id: SummaryModeFilter;
+  label: string;
+}> = [
+  { id: "all", label: "Tất cả kiểu" },
+  { id: "study_guide", label: "Hồ sơ ôn thi" },
+  { id: "key_takeaways", label: "Dàn ý cốt lõi" },
+  { id: "qa_style", label: "Hỏi & Đáp" },
+];
 
-const MODE_LABELS: Record<SummaryMode, string> = {
-  study_guide: "Hồ sơ ôn thi",
-  key_takeaways: "Dàn ý cốt lõi",
-  qa_style: "Hỏi & Đáp",
-};
+const SORT_OPTIONS: ReadonlyArray<{
+  id: SummarySortOption;
+  label: string;
+}> = [
+  { id: "newest", label: "Mới nhất" },
+  { id: "oldest", label: "Cũ nhất" },
+  { id: "name_asc", label: "Tên A → Z" },
+  { id: "name_desc", label: "Tên Z → A" },
+];
 
-function isAiSummaryItem(item: SummaryItem): boolean {
-  if (item.source === "manual") return false;
-  if (item.source === "ai") return true;
-  return Boolean(item.documentId || item.sourceMeta);
+function getModeLabel(mode: SummaryModeFilter): string {
+  return MODE_OPTIONS.find((opt) => opt.id === mode)?.label ?? "";
+}
+
+function getSortLabel(sort: SummarySortOption): string {
+  return SORT_OPTIONS.find((opt) => opt.id === sort)?.label ?? "";
 }
 
 export default function SummaryListView({
@@ -92,8 +128,19 @@ export default function SummaryListView({
   hasDocuments = false,
   hasReadyDocuments = false,
 }: SummaryListViewProps) {
+  const filterPopoverId = useId();
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const filterPopoverRef = useRef<HTMLDivElement>(null);
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [sourceFilter, setSourceFilter] = useState<SummarySourceFilter>("all");
+  const [modeFilter, setModeFilter] = useState<SummaryModeFilter>("all");
+  const [sortBy, setSortBy] = useState<SummarySortOption>("newest");
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [createMenuPos, setCreateMenuPos] = useState<FloatingMenuPosition | null>(
+    null,
+  );
   const [activeMenu, setActiveMenu] = useState<{
     item: SummaryItem;
     position: FloatingMenuPosition;
@@ -108,6 +155,39 @@ export default function SummaryListView({
 
   // Modal delete state
   const [deleteTarget, setDeleteTarget] = useState<SummaryItem | null>(null);
+
+  const activeAdvancedCount =
+    (modeFilter !== "all" ? 1 : 0) + (sortBy !== "newest" ? 1 : 0);
+
+  useEffect(() => {
+    if (!isFilterOpen) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (
+        filterPopoverRef.current?.contains(target) ||
+        filterTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setIsFilterOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setIsFilterOpen(false);
+        filterTriggerRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFilterOpen]);
 
   const documentNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -127,29 +207,35 @@ export default function SummaryListView({
     return { manualCount: manual, aiCount: ai };
   }, [summaries]);
 
-  // Lọc ghi chú theo phân loại (Ghi chú / Tóm tắt AI) + tiêu đề + nội dung
-  const filteredSummaries = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    return summaries.filter((item) => {
-      const itemIsAi = isAiSummaryItem(item);
-      if (sourceFilter === "manual" && itemIsAi) return false;
-      if (sourceFilter === "ai" && !itemIsAi) return false;
+  const pillOptions = useMemo(
+    () => [
+      { id: "all" as const, label: "Tất cả", count: summaries.length },
+      { id: "manual" as const, label: "Ghi chú", count: manualCount },
+      { id: "ai" as const, label: "Tóm tắt AI", count: aiCount },
+    ],
+    [aiCount, manualCount, summaries.length],
+  );
 
-      if (!query) return true;
-      const displayTitle = getNoteDisplayTitle(item.title).toLowerCase();
-      const previewText = extractNotePreviewText(item.contentJson).toLowerCase();
-      const docName =
-        (item.document?.fileName ||
-          (item.documentId ? documentNameById.get(item.documentId) : "") ||
-          item.sourceMeta?.documentNames?.join(" ") ||
-          "").toLowerCase();
-      return (
-        displayTitle.includes(query) ||
-        previewText.includes(query) ||
-        docName.includes(query)
-      );
+  const filteredSummaries = useMemo(
+    () =>
+      filterAndSortSummaries(summaries, {
+        sourceFilter,
+        modeFilter,
+        searchQuery: deferredSearchQuery,
+        sortBy,
+        documentNameById,
+      }),
+    [summaries, sourceFilter, modeFilter, deferredSearchQuery, sortBy, documentNameById],
+  );
+
+  const handleResetAllFilters = () => {
+    startTransition(() => {
+      setSourceFilter("all");
+      setModeFilter("all");
+      setSortBy("newest");
+      setSearchQuery("");
     });
-  }, [summaries, sourceFilter, searchQuery, documentNameById]);
+  };
 
   const handleToggleMenu = (
     item: SummaryItem,
@@ -217,11 +303,11 @@ export default function SummaryListView({
     onNotify?.("success", "Đã xóa ghi chú.");
   };
 
-  const aiButtonTooltip = !hasDocuments
-    ? "Cần tải tài liệu lên trước để AI tóm tắt"
+  const aiCreateSubtitle = !hasDocuments
+    ? "Tải tài liệu lên để AI tóm tắt"
     : !hasReadyDocuments
-      ? "Đang chờ tài liệu hoàn tất trích xuất văn bản"
-      : "Tạo bản tóm tắt tự động từ tài liệu bằng AI";
+      ? "Đang chờ tài liệu hoàn tất trích xuất…"
+      : "Tổng hợp từ tài liệu học tập";
 
   const isFinePointer = useIsFinePointer();
 
@@ -229,110 +315,258 @@ export default function SummaryListView({
     <div
       onScroll={() => {
         if (activeMenu) setActiveMenu(null);
+        if (createMenuPos) setCreateMenuPos(null);
       }}
       className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:p-6 sm:pb-24"
     >
       <div className="flex flex-col gap-6">
-        <ConversationTabHeader
-          title="Ghi chú & Tóm tắt"
-          count={filteredSummaries.length}
-          description={
-            sourceFilter === "manual"
-              ? `Hiển thị ${filteredSummaries.length} của ${summaries.length} ghi chú`
-              : sourceFilter === "ai"
-                ? `Hiển thị ${filteredSummaries.length} của ${summaries.length} bản tóm tắt AI`
-                : undefined
-          }
-          search={{
-            value: searchQuery,
-            onChange: setSearchQuery,
-            placeholder: "Tìm kiếm ghi chú…",
-            ariaLabel: "Tìm kiếm ghi chú",
-          }}
-          filterSlot={
-            <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] p-1">
-              <button
-                type="button"
-                onClick={() => setSourceFilter("all")}
-                aria-pressed={sourceFilter === "all"}
-                className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                  sourceFilter === "all"
-                    ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <Layers aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                <span>Tất cả</span>
-              </button>
+        {/* Header 2 vế chuẩn Apple HIG — đồng bộ với Tab Nguồn tri thức */}
+        <div className="flex flex-col gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            {/* Bên trái: Tiêu đề + 3 pill trạng thái lọc */}
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <h2 className="shrink-0 font-heading text-lg sm:text-[19px] font-bold leading-snug tracking-[-0.02em] text-[#0B1C30] dark:text-[#EFF0F6] text-balance">
+                Ghi chú &amp; Tóm tắt
+              </h2>
 
-              <button
-                type="button"
-                onClick={() => setSourceFilter("manual")}
-                aria-pressed={sourceFilter === "manual"}
-                className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                  sourceFilter === "manual"
-                    ? "bg-white dark:bg-[#232838] text-emerald-700 dark:text-emerald-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <NotebookPen aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Ghi chú (<span className="tabular-nums">{manualCount}</span>)
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSourceFilter("ai")}
-                aria-pressed={sourceFilter === "ai"}
-                className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                  sourceFilter === "ai"
-                    ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                    : "text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <StudyMateAiIcon variant="simple" className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Tóm tắt AI (<span className="tabular-nums">{aiCount}</span>)
-                </span>
-              </button>
+              <WorkspaceSegmentedPills
+                options={pillOptions}
+                value={sourceFilter}
+                onChange={(next) =>
+                  startTransition(() => {
+                    setSourceFilter(next);
+                  })
+                }
+                ariaLabel="Lọc theo loại ghi chú"
+                transitionName="summary-source-filter-pill"
+              />
             </div>
-          }
-          actions={
-            <>
-              <button
-                type="button"
-                onClick={onCreateAi}
-                disabled={!hasReadyDocuments}
-                aria-label="Tóm tắt bằng AI"
-                title={aiButtonTooltip}
-                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-indigo-500/20 bg-indigo-500/[0.08] hover:bg-indigo-500/[0.14] px-3.5 text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300 shadow-2xs active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
-              >
-                <StudyMateAiIcon
-                  variant="simple"
-                  className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]"
-                />
-                <span className="hidden sm:inline">Tóm tắt AI</span>
-                <span className="sm:hidden">AI</span>
-              </button>
 
+            {/* Bên phải: Tìm kiếm + Nút Lọc/Sắp xếp + Nút chính Tạo ghi chú (Dropdown) */}
+            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5 xl:justify-end">
+              <WorkspaceSearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Tìm kiếm…"
+                ariaLabel="Tìm kiếm ghi chú"
+              />
+
+              {/* Nút Lọc & Sắp xếp */}
+              <div className="relative">
+                <button
+                  ref={filterTriggerRef}
+                  type="button"
+                  onClick={() => setIsFilterOpen((prev) => !prev)}
+                  aria-label="Lọc theo kiểu và sắp xếp ghi chú"
+                  aria-expanded={isFilterOpen}
+                  aria-haspopup="dialog"
+                  aria-controls={filterPopoverId}
+                  title="Lọc & sắp xếp"
+                  className={`relative inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                    activeAdvancedCount > 0 || isFilterOpen
+                      ? "border-[#4F46E5]/35 bg-[#4F46E5]/10 text-[#4F46E5] dark:border-indigo-400/35 dark:bg-indigo-500/15 dark:text-indigo-300"
+                      : "border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.04] text-[#464555] dark:text-[#CBD5E1] hover:bg-black/[0.04] dark:hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <ListFilter aria-hidden="true" className="h-4 w-4" />
+                  {activeAdvancedCount > 0 && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[10px] font-bold tabular-nums text-white">
+                      {activeAdvancedCount}
+                    </span>
+                  )}
+                </button>
+
+                {isFilterOpen && (
+                  <div
+                    ref={filterPopoverRef}
+                    id={filterPopoverId}
+                    role="dialog"
+                    aria-label="Tùy chọn lọc và sắp xếp ghi chú"
+                    className="origin-top-right absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-white/98 dark:bg-[#161922]/98 backdrop-blur-xl p-3.5 shadow-xl shadow-[#0B1C30]/10 dark:shadow-black/50 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+                  >
+                    <div className="space-y-3.5">
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400 dark:text-neutral-500">
+                          Kiểu nội dung
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {MODE_OPTIONS.map((option) => {
+                            const selected = modeFilter === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                onClick={() =>
+                                  startTransition(() => {
+                                    setModeFilter(option.id);
+                                  })
+                                }
+                                aria-pressed={selected}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                                  selected
+                                    ? "border-[#4F46E5]/35 bg-[#4F46E5]/10 text-[#4F46E5] dark:border-indigo-400/40 dark:bg-indigo-500/20 dark:text-indigo-300 font-semibold"
+                                    : "border-black/[0.07] dark:border-white/[0.08] bg-neutral-50/70 dark:bg-white/[0.04] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                {selected && <Check aria-hidden="true" className="h-3 w-3" />}
+                                <span>{option.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="border-t border-black/[0.06] dark:border-white/[0.08]" />
+
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400 dark:text-neutral-500">
+                          Sắp xếp theo
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {SORT_OPTIONS.map((option) => {
+                            const selected = sortBy === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                onClick={() =>
+                                  startTransition(() => {
+                                    setSortBy(option.id);
+                                  })
+                                }
+                                aria-pressed={selected}
+                                className={`inline-flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                                  selected
+                                    ? "border-[#4F46E5]/35 bg-[#4F46E5]/10 text-[#4F46E5] dark:border-indigo-400/40 dark:bg-indigo-500/20 dark:text-indigo-300 font-semibold"
+                                    : "border-black/[0.07] dark:border-white/[0.08] bg-neutral-50/70 dark:bg-white/[0.04] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                <span>{option.label}</span>
+                                {selected && <Check aria-hidden="true" className="h-3 w-3 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {activeAdvancedCount > 0 && (
+                        <div className="border-t border-black/[0.06] dark:border-white/[0.08] pt-2.5 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              startTransition(() => {
+                                setModeFilter("all");
+                                setSortBy("newest");
+                              });
+                              setIsFilterOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+                          >
+                            <RotateCcw aria-hidden="true" className="h-3 w-3" />
+                            <span>Đặt lại bộ lọc</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Nút chính "Tạo ghi chú" mở Dropdown Menu 2 lựa chọn */}
               <button
                 type="button"
-                onClick={onCreateManual}
+                data-menu-trigger="true"
                 disabled={isCreatingNote}
-                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 active:scale-[0.97] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer shrink-0 disabled:opacity-60 disabled:pointer-events-none"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(createMenuPos)}
+                onClick={(e) => {
+                  if (createMenuPos) {
+                    setCreateMenuPos(null);
+                    return;
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setCreateMenuPos(
+                    computeFloatingMenuPosition(rect, {
+                      menuWidth: 248,
+                      menuHeight: 132,
+                      gap: 6,
+                    }),
+                  );
+                }}
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 cursor-pointer shrink-0 disabled:opacity-60 disabled:pointer-events-none"
               >
                 {isCreatingNote ? (
                   <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
                 ) : (
-                  <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.25]" />
+                  <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
                 )}
-                <span className="hidden sm:inline">Tạo ghi chú mới</span>
-                <span className="sm:hidden">Tạo mới</span>
+                <span>Tạo ghi chú</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 opacity-85 transition-transform duration-150 motion-reduce:transition-none ${
+                    createMenuPos ? "rotate-180" : ""
+                  }`}
+                />
               </button>
-            </>
-          }
-        />
+            </div>
+          </div>
+
+          {activeAdvancedCount > 0 && (
+            <div
+              aria-live="polite"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-indigo-500/[0.05] dark:bg-indigo-500/[0.08] px-3 py-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-[#5E5C6E] dark:text-[#9DA3AF]">
+                  Đang áp dụng:
+                </span>
+                {modeFilter !== "all" && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#4F46E5]/25 bg-white dark:bg-[#1E2330] px-2.5 py-0.5 font-semibold text-[#4F46E5] dark:text-indigo-300">
+                    <span>Kiểu: {getModeLabel(modeFilter)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startTransition(() => {
+                          setModeFilter("all");
+                        })
+                      }
+                      aria-label="Tắt lọc kiểu nội dung"
+                      className="ml-0.5 rounded-full p-0.5 hover:bg-indigo-500/10 cursor-pointer"
+                    >
+                      <X aria-hidden="true" className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+                {sortBy !== "newest" && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#4F46E5]/25 bg-white dark:bg-[#1E2330] px-2.5 py-0.5 font-semibold text-[#4F46E5] dark:text-indigo-300">
+                    <span>Sắp xếp: {getSortLabel(sortBy)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startTransition(() => {
+                          setSortBy("newest");
+                        })
+                      }
+                      aria-label="Đặt lại sắp xếp mặc định"
+                      className="ml-0.5 rounded-full p-0.5 hover:bg-indigo-500/10 cursor-pointer"
+                    >
+                      <X aria-hidden="true" className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetAllFilters}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+              >
+                <X aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Tắt toàn bộ lọc</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* Grid Danh sách các trang ghi chú */}
         {filteredSummaries.length === 0 ? (
@@ -346,22 +580,21 @@ export default function SummaryListView({
             <p className="mt-1 text-xs text-text-muted max-w-sm">
               {searchQuery
                 ? `Không có nội dung nào khớp với từ khóa “${searchQuery}”.`
-                : sourceFilter === "manual"
-                  ? "Chưa có trang ghi chú tự viết nào trong phiên học này."
-                  : sourceFilter === "ai"
-                    ? "Chưa có bản tóm tắt AI nào được tạo trong phiên học này."
-                    : "Chưa có ghi chú nào được tạo trong phiên học này."}
+                : modeFilter !== "all"
+                  ? "Không có bản tóm tắt nào thuộc kiểu nội dung đang chọn."
+                  : sourceFilter === "manual"
+                    ? "Chưa có trang ghi chú tự viết nào trong phiên học này."
+                    : sourceFilter === "ai"
+                      ? "Chưa có bản tóm tắt AI nào được tạo trong phiên học này."
+                      : "Chưa có ghi chú nào được tạo trong phiên học này."}
             </p>
-            {(searchQuery || sourceFilter !== "all") && (
+            {(searchQuery || sourceFilter !== "all" || modeFilter !== "all" || sortBy !== "newest") && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSourceFilter("all");
-                }}
+                onClick={handleResetAllFilters}
                 className="mt-3 rounded-full px-3 py-1.5 text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
-                Xem tất cả ({summaries.length})
+                Xóa bộ lọc ({summaries.length})
               </button>
             )}
           </div>
@@ -372,62 +605,50 @@ export default function SummaryListView({
               const preview = extractNotePreviewText(item.contentJson);
               const isMenuOpen = activeMenu?.item.id === item.id;
               const isAi = isAiSummaryItem(item);
-              const modeLabel = item.sourceMeta?.mode
-                ? MODE_LABELS[item.sourceMeta.mode]
-                : null;
               const docNames = item.sourceMeta?.documentNames?.filter(Boolean) ?? [];
               const docTooltip = docNames.length > 0 ? docNames.join(", ") : undefined;
-              const docLabel =
+              const rawSingleDocName =
                 item.document?.fileName ||
                 (item.documentId ? documentNameById.get(item.documentId) : undefined) ||
-                (docNames.length > 1
-                  ? `${docNames[0]} (+${docNames.length - 1})`
-                  : docNames[0]) ||
-                (item.sourceMeta?.scope === "conversation"
-                  ? "Toàn bộ tài liệu"
-                  : undefined);
+                (docNames.length === 1 ? docNames[0] : undefined);
+              const docLabel = rawSingleDocName
+                ? getDisplayDocumentTitle(rawSingleDocName)
+                : docNames.length > 1
+                  ? `${getDisplayDocumentTitle(docNames[0])} (+${docNames.length - 1})`
+                  : item.sourceMeta?.scope === "conversation"
+                    ? "Toàn bộ tài liệu"
+                    : undefined;
 
               return (
                 <article
                   key={item.id}
                   style={CARD_SQUIRCLE_STYLE}
-                  className="cv-auto group relative flex min-w-0 flex-col justify-between rounded-[22px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_4px_16px_-4px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-indigo-500/25 dark:[@media(hover:hover)]:hover:border-indigo-400/35 [@media(hover:hover)]:hover:shadow-[0_12px_28px_-8px_rgba(79,70,229,0.12),0_2px_6px_-1px_rgba(15,23,42,0.04)] dark:[@media(hover:hover)]:hover:bg-[#1B1F2A] active:scale-[0.99] transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[var(--ease-apple)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="cv-auto group relative flex min-w-0 flex-col justify-between rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-4.5 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_4px_14px_-4px_rgba(15,23,42,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-indigo-500/25 dark:[@media(hover:hover)]:hover:border-indigo-400/35 [@media(hover:hover)]:hover:shadow-[0_12px_28px_-8px_rgba(79,70,229,0.12),0_2px_6px_-1px_rgba(15,23,42,0.04)] dark:[@media(hover:hover)]:hover:bg-[#1B1F2A] active:scale-[0.99] transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[var(--ease-apple)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   {/* Stretched accessible card trigger */}
                   <button
                     type="button"
                     onClick={() => onSelectSummary(item.id)}
                     aria-label={`Mở ${isAi ? "tóm tắt AI" : "ghi chú"} ${displayTitle}`}
-                    className="absolute inset-0 rounded-[22px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                    className="absolute inset-0 rounded-[20px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                   />
 
                   <div className="pointer-events-none min-w-0">
-                    {/* Top row: Concentric Icon Squircle + Source Pill + Menu 3 chấm */}
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] transition-colors duration-150 motion-reduce:transition-none ${
-                            isAi
-                              ? "bg-indigo-500/10 text-[#4F46E5] dark:bg-indigo-500/15 dark:text-[#A5B4FC] group-hover:bg-[#4F46E5] group-hover:text-white"
-                              : "bg-emerald-500/10 text-[#006C49] dark:bg-emerald-500/15 dark:text-[#34D399] group-hover:bg-emerald-600 group-hover:text-white"
-                          }`}
-                        >
-                          {isAi ? (
-                            <StudyMateAiIcon variant="simple" className="h-4.5 w-4.5" />
-                          ) : (
-                            <NotebookPen aria-hidden="true" className="h-4.5 w-4.5" />
-                          )}
-                        </div>
-
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-tight ${
-                            isAi
-                              ? "bg-indigo-500/[0.08] text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
-                              : "bg-emerald-500/[0.08] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                          }`}
-                        >
-                          {isAi ? "Tóm tắt AI" : "Ghi chú"}
-                        </span>
+                    {/* Top row: Icon nhỏ phân biệt + Menu 3 chấm (bỏ badge chữ gây nhiễu) */}
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <div
+                        title={isAi ? "Tóm tắt AI" : "Ghi chú tự viết"}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 motion-reduce:transition-none ${
+                          isAi
+                            ? "bg-indigo-500/[0.09] text-[#4F46E5] dark:bg-indigo-500/15 dark:text-[#A5B4FC] group-hover:bg-[#4F46E5] group-hover:text-white"
+                            : "bg-emerald-500/[0.09] text-[#006C49] dark:bg-emerald-500/15 dark:text-[#34D399] group-hover:bg-emerald-600 group-hover:text-white"
+                        }`}
+                      >
+                        {isAi ? (
+                          <StudyMateAiIcon variant="simple" className="h-4 w-4" />
+                        ) : (
+                          <NotebookPen aria-hidden="true" className="h-4 w-4" />
+                        )}
                       </div>
 
                       <button
@@ -438,13 +659,13 @@ export default function SummaryListView({
                         aria-haspopup="menu"
                         aria-expanded={isMenuOpen}
                         title="Tùy chọn"
-                        className="pointer-events-auto relative z-10 -mr-1 -mt-0.5 flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-text-primary active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                        className="pointer-events-auto relative z-10 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-text-primary active:scale-[0.95] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                       >
                         <MoreVertical aria-hidden="true" className="h-4 w-4" />
                       </button>
                     </div>
 
-                    {/* Title — line-height rộng tránh cắt dấu tiếng Việt */}
+                    {/* Title */}
                     <h3
                       title={displayTitle}
                       className="font-heading text-[15px] font-bold leading-[1.4] tracking-[-0.01em] text-text-primary group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 [overflow-wrap:anywhere]"
@@ -452,24 +673,17 @@ export default function SummaryListView({
                       {displayTitle}
                     </h3>
 
-                    {/* Concentric Apple Tonal Well: Metadata AI + Preview Snippet */}
-                    <div className="mt-3 rounded-[14px] bg-[#F8F9FF]/90 dark:bg-white/[0.035] px-3.5 py-2.5">
-                      {isAi && (modeLabel || docLabel) && (
-                        <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
-                          {modeLabel && (
-                            <span className="inline-flex shrink-0 items-center rounded-md bg-white/90 dark:bg-white/[0.06] px-1.5 py-0.5 font-medium text-text-secondary shadow-2xs">
-                              {modeLabel}
-                            </span>
-                          )}
-                          {docLabel && (
-                            <span
-                              title={docTooltip ?? docLabel}
-                              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-black/[0.035] dark:bg-white/[0.05] px-1.5 py-0.5 text-text-muted"
-                            >
-                              <FileText aria-hidden="true" className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{docLabel}</span>
-                            </span>
-                          )}
+                    {/* Source chip + Preview Snippet */}
+                    <div className="mt-2.5 space-y-2">
+                      {isAi && docLabel && (
+                        <div className="flex min-w-0 items-center">
+                          <span
+                            title={docTooltip ?? rawSingleDocName ?? docLabel}
+                            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-black/[0.04] dark:bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                          >
+                            <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-text-muted" />
+                            <span className="truncate">{docLabel}</span>
+                          </span>
                         </div>
                       )}
 
@@ -479,17 +693,10 @@ export default function SummaryListView({
                     </div>
                   </div>
 
-                  {/* Card Footer: Cập nhật gần nhất + Nút mở */}
-                  <div className="pointer-events-none mt-3.5 flex items-center justify-between gap-2 border-t border-black/[0.05] dark:border-white/[0.06] pt-3 text-[11px] text-text-muted">
-                    <div className="flex min-w-0 items-center gap-1.5 tabular-nums">
-                      <Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{formatSummaryDate(item.updatedAt)}</span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 opacity-90 group-hover:opacity-100 group-hover:translate-x-0.5 transition-[opacity,transform] duration-150 motion-reduce:transition-none">
-                      <span>{isAi ? "Mở bản tóm tắt" : "Mở ghi chú"}</span>
-                      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                    </div>
+                  {/* Card Footer gọn nhẹ: chỉ giữ thời gian cập nhật (bỏ chữ "Mở ghi chú →") */}
+                  <div className="pointer-events-none mt-3.5 flex items-center gap-1.5 border-t border-black/[0.05] dark:border-white/[0.06] pt-2.5 text-[11px] text-text-muted tabular-nums">
+                    <Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{formatSummaryDate(item.updatedAt)}</span>
                   </div>
                 </article>
               );
@@ -498,7 +705,43 @@ export default function SummaryListView({
         )}
       </div>
 
-      {/* Portal FloatingActionMenu — hoạt động ổn định trên cả chuột, touch & bàn phím */}
+      {/* Dropdown Menu nút chính "Tạo ghi chú" */}
+      <FloatingActionMenu
+        isOpen={Boolean(createMenuPos)}
+        position={createMenuPos}
+        onClose={() => setCreateMenuPos(null)}
+        widthClass="w-62"
+        opaque
+        ariaLabel="Chọn kiểu tạo ghi chú"
+      >
+        <FloatingActionMenuItem
+          icon={<SquarePen className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+          description="Mở trang trắng để tự do ghi chép"
+          disabled={isCreatingNote}
+          onClick={() => {
+            setCreateMenuPos(null);
+            onCreateManual();
+          }}
+        >
+          Viết ghi chú mới
+        </FloatingActionMenuItem>
+
+        <div role="separator" className="my-1 border-t border-border-subtle" />
+
+        <FloatingActionMenuItem
+          icon={<StudyMateAiIcon variant="simple" className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" />}
+          description={aiCreateSubtitle}
+          disabled={!hasReadyDocuments}
+          onClick={() => {
+            setCreateMenuPos(null);
+            onCreateAi();
+          }}
+        >
+          Tạo bản tóm tắt bằng AI
+        </FloatingActionMenuItem>
+      </FloatingActionMenu>
+
+      {/* Portal FloatingActionMenu cho từng thẻ */}
       <FloatingActionMenu
         isOpen={Boolean(activeMenu)}
         position={activeMenu?.position ?? null}

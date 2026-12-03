@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   NotebookPen,
@@ -11,22 +11,33 @@ import {
   X,
 } from "lucide-react";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
-import type { DocumentItem, CreateSummaryRequest } from "@/types";
+import type { DocumentItem, CreateSummaryRequest, SummaryItem } from "@/types";
 import { useSummaries } from "@/hooks/useSummaries";
 import { useBeforeUnloadWarning } from "@/hooks/useBeforeUnloadWarning";
 import { useFocusMode } from "@/components/layout";
+import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import {
   DirectionalViewTransition,
   navigateWithViewTransition,
 } from "@/components/ui/NavTransition";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
+import {
+  getWebSourceUrl,
+  isWebHtmlPageDocument,
+} from "@/lib/web-source-url.helper";
 import SummaryConfigModal from "./SummaryConfigModal";
 import { RefineSummaryModal } from "./RefineSummaryModal";
 import SummarySkeleton from "./SummarySkeleton";
 import SummaryToolbar from "./SummaryToolbar";
 import SummaryListView from "./SummaryListView";
 import SummaryTtsPlayer from "./SummaryTtsPlayer";
-import { getNoteDisplayTitle } from "./noteHelpers";
+import {
+  getNoteDisplayTitle,
+  hasMeaningfulNoteContent,
+  isAiSummaryItem,
+  resolveSummarySourceDocuments,
+  type SummaryResolvedSource,
+} from "./noteHelpers";
 
 // Import SummaryEditor dynamic với SSR = false để tương thích an toàn với Next.js
 const SummaryEditor = dynamic(() => import("./SummaryEditor"), {
@@ -50,6 +61,7 @@ export interface SummaryTabProps {
 }
 
 const ZOOM_STEPS = [75, 90, 100, 115, 130, 150, 175];
+const DRAFT_SUMMARY_ID = "__draft__";
 
 export default function SummaryTab({
   conversationId,
@@ -70,12 +82,26 @@ export default function SummaryTab({
   const [titleSyncKey, setTitleSyncKey] = useState(0);
   const [refineRevision, setRefineRevision] = useState(0);
 
+  // Lazy Draft state: chỉ tạo bản ghi trong DB khi người dùng nhập ít nhất 1 ký tự hoặc thêm media
+  const [isDraftMode, setIsDraftMode] = useState(false);
+  const [draftSessionKey, setDraftSessionKey] = useState<string | null>(null);
+  const draftTitleRef = useRef("");
+  const draftBlocksRef = useRef<unknown[]>([]);
+  const draftResolvedIdRef = useRef<string | null>(null);
+  const draftCreatePromiseRef = useRef<Promise<SummaryItem | undefined> | null>(null);
+
   // Zoom state
   const [zoomPercent, setZoomPercent] = useState<number>(100);
 
   // Focus Mode (Chế độ tập trung / Mở rộng không gian hiển thị)
-  const { isFocusMode, toggleFocusMode, setFocusMode, setIsViewingDocument } =
-    useFocusMode();
+  const {
+    isFocusMode,
+    toggleFocusMode,
+    setFocusMode,
+    setIsViewingDocument,
+    setIsRightSidebarCollapsed,
+  } = useFocusMode();
+  const { openSidePanelCitation } = useCitationNavigation();
   const workspaceStore = useWorkspaceContextStore();
 
   const {
@@ -100,6 +126,46 @@ export default function SummaryTab({
     deleteSummary,
   } = useSummaries(conversationId);
 
+  // Lọc bỏ các ghi chú thủ công hoàn toàn trống rỗng đã lỡ lưu trước đây
+  const visibleSummaries = useMemo(
+    () =>
+      summaries.filter(
+        (item) =>
+          isAiSummaryItem(item) ||
+          hasMeaningfulNoteContent(item.title, item.contentJson),
+      ),
+    [summaries],
+  );
+
+  const draftSummaryPlaceholder = useMemo<SummaryItem>(
+    () => ({
+      id: DRAFT_SUMMARY_ID,
+      conversationId: conversationId ?? "",
+      documentId: null,
+      source: "manual",
+      sourceMeta: null,
+      title: "",
+      contentJson: [],
+      pdfStorageKey: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      document: null,
+    }),
+    [conversationId],
+  );
+
+  const effectiveSummary = useMemo(() => {
+    if (isDraftMode && !draftResolvedIdRef.current) {
+      return draftSummaryPlaceholder;
+    }
+    return activeSummary;
+  }, [activeSummary, draftSummaryPlaceholder, isDraftMode]);
+
+  const activeSourceDocuments = useMemo(
+    () => resolveSummarySourceDocuments(effectiveSummary, documents),
+    [effectiveSummary, documents],
+  );
+
   useBeforeUnloadWarning(
     autoSaveStatus === "unsaved" || autoSaveStatus === "saving",
   );
@@ -115,6 +181,8 @@ export default function SummaryTab({
     const targetId = initialSummaryId || storedId;
 
     if (targetId && summaries.some((s) => s.id === targetId)) {
+      setIsDraftMode(false);
+      setDraftSessionKey(null);
       setSelectedSummaryId(targetId);
       setViewMode("detail");
       if (typeof window !== "undefined") {
@@ -138,14 +206,14 @@ export default function SummaryTab({
     if (isSummariesLoading) return;
     if (initialSummaryId && !hasResolvedInitialSummaryRef.current) return;
 
-    if (viewMode === "detail" && activeSummary) {
-      onActiveSummaryChange?.(activeSummary.id);
+    if (viewMode === "detail" && effectiveSummary && effectiveSummary.id !== DRAFT_SUMMARY_ID) {
+      onActiveSummaryChange?.(effectiveSummary.id);
     } else if (viewMode === "list") {
       onActiveSummaryChange?.(null);
     }
   }, [
     viewMode,
-    activeSummary,
+    effectiveSummary,
     isSummariesLoading,
     initialSummaryId,
     onActiveSummaryChange,
@@ -153,29 +221,29 @@ export default function SummaryTab({
 
   // Đồng bộ trạng thái xem chi tiết ghi chú với FocusModeContext để tối ưu layout Box-in-box
   useEffect(() => {
-    const isViewing = viewMode === "detail" && Boolean(activeSummary);
+    const isViewing = viewMode === "detail" && Boolean(effectiveSummary);
     setIsViewingDocument(isViewing);
     return () => {
       setIsViewingDocument(false);
     };
-  }, [viewMode, activeSummary, setIsViewingDocument]);
+  }, [viewMode, effectiveSummary, setIsViewingDocument]);
 
   // Đồng bộ trạng thái Tab Ghi chú vào Context Engine Store
   useEffect(() => {
     if (!workspaceStore) return;
-    const isDetail = viewMode === "detail" && Boolean(activeSummary);
+    const isDetail = viewMode === "detail" && Boolean(effectiveSummary);
     workspaceStore.setTabSlice("summary", {
       viewMode: isDetail ? "detail" : "list",
-      totalCount: summaries.length,
+      totalCount: visibleSummaries.length,
       activeSummary:
-        isDetail && activeSummary
+        isDetail && effectiveSummary && effectiveSummary.id !== DRAFT_SUMMARY_ID
           ? {
-              summaryId: activeSummary.id,
-              title: getNoteDisplayTitle(activeSummary.title),
+              summaryId: effectiveSummary.id,
+              title: getNoteDisplayTitle(effectiveSummary.title),
             }
           : null,
     });
-  }, [workspaceStore, viewMode, activeSummary, summaries.length]);
+  }, [workspaceStore, viewMode, effectiveSummary, visibleSummaries.length]);
 
   useEffect(() => {
     return () => {
@@ -222,21 +290,87 @@ export default function SummaryTab({
   const hasDocuments = documents.length > 0;
   const hasReadyDocuments = readyDocs.length > 0;
 
-  // Tạo nhanh trang ghi chú trống (Notion-style)
-  const handleCreateManualNote = async () => {
-    try {
-      const created = await createManualNote();
-      if (created) {
-        onNotify?.("success", "Đã tạo trang ghi chú mới.");
-        navigateWithViewTransition("forward", () => {
-          setAutoFocusNoteId(created.id);
-          setSelectedSummaryId(created.id);
-          setViewMode("detail");
-        });
-      }
-    } catch {
-      // Error đã được lưu trong errorMessage của hook
+  const ensureDraftPersisted = useCallback(async (): Promise<string | undefined> => {
+    if (draftResolvedIdRef.current) return draftResolvedIdRef.current;
+    if (draftCreatePromiseRef.current) {
+      const created = await draftCreatePromiseRef.current;
+      return created?.id;
     }
+
+    const initialTitle = draftTitleRef.current.trim();
+    const initialBlocks = draftBlocksRef.current;
+    const promise = createManualNote({
+      ...(initialTitle ? { title: initialTitle } : {}),
+      ...(initialBlocks.length > 0 ? { contentJson: initialBlocks } : {}),
+    });
+    draftCreatePromiseRef.current = promise;
+
+    try {
+      const created = await promise;
+      if (created) {
+        draftResolvedIdRef.current = created.id;
+        setIsDraftMode(false);
+        setSelectedSummaryId(created.id);
+
+        if (
+          draftTitleRef.current.trim() !== initialTitle ||
+          draftBlocksRef.current !== initialBlocks
+        ) {
+          autoSaveNote(created.id, {
+            title: draftTitleRef.current,
+            contentJson: draftBlocksRef.current,
+          });
+        }
+        return created.id;
+      }
+    } finally {
+      draftCreatePromiseRef.current = null;
+    }
+    return undefined;
+  }, [autoSaveNote, createManualNote, setSelectedSummaryId]);
+
+  const handleEditorAutoSave = useCallback(
+    (summaryId: string, patch: { title?: string; contentJson?: unknown[] }) => {
+      if (summaryId !== DRAFT_SUMMARY_ID) {
+        autoSaveNote(summaryId, patch);
+        return;
+      }
+
+      if (draftResolvedIdRef.current) {
+        autoSaveNote(draftResolvedIdRef.current, patch);
+        return;
+      }
+
+      if (patch.title !== undefined) {
+        draftTitleRef.current = patch.title;
+      }
+      if (patch.contentJson !== undefined) {
+        draftBlocksRef.current = patch.contentJson;
+      }
+
+      if (hasMeaningfulNoteContent(draftTitleRef.current, draftBlocksRef.current)) {
+        void ensureDraftPersisted();
+      }
+    },
+    [autoSaveNote, ensureDraftPersisted],
+  );
+
+  // Mở trang ghi chú mới ở chế độ Lazy Draft (không tạo thẻ trống vào DB cho tới khi có ít nhất 1 ký tự)
+  const handleCreateManualNote = () => {
+    void flushPendingSave();
+    draftTitleRef.current = "";
+    draftBlocksRef.current = [];
+    draftResolvedIdRef.current = null;
+    draftCreatePromiseRef.current = null;
+    const nextKey = `draft-${Date.now()}`;
+    navigateWithViewTransition("forward", () => {
+      setDraftSessionKey(nextKey);
+      setIsDraftMode(true);
+      setAutoFocusNoteId(DRAFT_SUMMARY_ID);
+      setSelectedSummaryId(null);
+      setIsTtsOpen(false);
+      setViewMode("detail");
+    });
   };
 
   // Xử lý tạo bản tóm tắt AI từ modal cấu hình
@@ -247,6 +381,9 @@ export default function SummaryTab({
       if (created) {
         onNotify?.("success", "AI đã hoàn thành bản tóm tắt.");
         navigateWithViewTransition("forward", () => {
+          setIsDraftMode(false);
+          setDraftSessionKey(null);
+          draftResolvedIdRef.current = null;
           setAutoFocusNoteId(null);
           setSelectedSummaryId(created.id);
           setViewMode("detail");
@@ -273,6 +410,9 @@ export default function SummaryTab({
   const handleSelectSummary = (summaryId: string) => {
     void flushPendingSave();
     navigateWithViewTransition("forward", () => {
+      setIsDraftMode(false);
+      setDraftSessionKey(null);
+      draftResolvedIdRef.current = null;
       setAutoFocusNoteId(null);
       setIsTtsOpen(false);
       setSelectedSummaryId(summaryId);
@@ -284,6 +424,9 @@ export default function SummaryTab({
   const handleBackToList = () => {
     void flushPendingSave();
     navigateWithViewTransition("back", () => {
+      setIsDraftMode(false);
+      setDraftSessionKey(null);
+      draftResolvedIdRef.current = null;
       setAutoFocusNoteId(null);
       setIsTtsOpen(false);
       setFocusMode(false);
@@ -301,12 +444,44 @@ export default function SummaryTab({
   const handleDeleteSummary = async (summaryId: string) => {
     setIsTtsOpen(false);
     await deleteSummary(summaryId);
-    if (summaries.length <= 1) {
+    if (visibleSummaries.length <= 1) {
+      setIsDraftMode(false);
+      setDraftSessionKey(null);
       setAutoFocusNoteId(null);
       setFocusMode(false);
       setViewMode("list");
     }
   };
+
+  // Mở tài liệu nguồn đối chiếu song song ở RightSidebar (hoặc mở tab trình duyệt nếu là Web HTML)
+  const handleOpenSourceDocument = useCallback(
+    (source: SummaryResolvedSource) => {
+      const doc = source.document;
+      if (!doc) {
+        onNotify?.(
+          "error",
+          `Tài liệu "${source.fileName}" không còn trong phiên học hiện tại.`,
+        );
+        return;
+      }
+
+      if (isWebHtmlPageDocument(doc)) {
+        const sourceUrl = getWebSourceUrl(doc);
+        if (sourceUrl && typeof window !== "undefined") {
+          window.open(sourceUrl, "_blank", "noopener,noreferrer");
+        }
+        return;
+      }
+
+      setIsRightSidebarCollapsed(false);
+      openSidePanelCitation({
+        documentId: doc.id,
+        fileName: doc.file_name,
+        pageNo: 1,
+      });
+    },
+    [onNotify, openSidePanelCitation, setIsRightSidebarCollapsed],
+  );
 
   // 1. Loading ban đầu
   if (isSummariesLoading && summaries.length === 0) {
@@ -326,10 +501,13 @@ export default function SummaryTab({
     );
   }
 
-  // 3. Trạng thái ĐÃ CÓ các trang ghi chú
-  if (summaries.length > 0) {
+  // 3. Trạng thái ĐÃ CÓ ghi chú hoặc đang viết nháp mới
+  if (visibleSummaries.length > 0 || isDraftMode) {
     // 3A. Chế độ xem Chi tiết (Detail / Notion Editor View)
-    if (viewMode === "detail" && activeSummary) {
+    if (viewMode === "detail" && effectiveSummary) {
+      const editorInstanceKey = draftSessionKey ?? effectiveSummary.id;
+      const isDraftPending = effectiveSummary.id === DRAFT_SUMMARY_ID;
+
       return (
         <DirectionalViewTransition key="summary-detail">
           <div
@@ -355,11 +533,12 @@ export default function SummaryTab({
 
             {/* Header Toolbar tinh gọn */}
             <SummaryToolbar
-              summaries={summaries}
-              activeSummary={activeSummary}
+              summaries={visibleSummaries}
+              activeSummary={effectiveSummary}
+              isDraft={isDraftPending}
               onSelectSummary={handleSelectSummary}
               onBackToList={handleBackToList}
-              onCreateManual={() => void handleCreateManualNote()}
+              onCreateManual={handleCreateManualNote}
               onOpenAiModal={() => setIsConfigModalOpen(true)}
               onOpenRefineModal={() => setIsRefineModalOpen(true)}
               isCreatingNote={isCreatingNote}
@@ -376,7 +555,7 @@ export default function SummaryTab({
               onRenameSummary={handleRenameFromToolbar}
               onDeleteSummary={handleDeleteSummary}
               onNotify={onNotify}
-              autoSaveStatus={autoSaveStatus}
+              autoSaveStatus={isDraftPending ? "saved" : autoSaveStatus}
               zoomPercent={zoomPercent}
               onZoomIn={handleZoomIn}
               onZoomOut={handleZoomOut}
@@ -388,17 +567,21 @@ export default function SummaryTab({
             {/* Vùng soạn thảo Ghi chú BlockNote + TTS neo bên trong để không che RightSidebar */}
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
               <SummaryEditor
-                summaryId={activeSummary.id}
+                summaryId={effectiveSummary.id}
+                editorInstanceKey={editorInstanceKey}
                 contentRevision={refineRevision}
-                title={activeSummary.title}
+                title={effectiveSummary.title}
                 titleSyncKey={titleSyncKey}
-                autoFocusTitle={autoFocusNoteId === activeSummary.id}
-                initialContent={activeSummary.contentJson}
+                autoFocusTitle={autoFocusNoteId === effectiveSummary.id}
+                initialContent={effectiveSummary.contentJson}
+                sourceDocuments={activeSourceDocuments}
+                onOpenSourceDocument={handleOpenSourceDocument}
+                ensureSummaryId={ensureDraftPersisted}
                 onChange={(blocks) =>
-                  autoSaveNote(activeSummary.id, { contentJson: blocks })
+                  handleEditorAutoSave(effectiveSummary.id, { contentJson: blocks })
                 }
                 onTitleChange={(nextTitle) =>
-                  autoSaveNote(activeSummary.id, { title: nextTitle })
+                  handleEditorAutoSave(effectiveSummary.id, { title: nextTitle })
                 }
                 onTitleBlur={() => void flushPendingSave()}
                 onMediaCommitted={() => void flushPendingSave()}
@@ -407,8 +590,8 @@ export default function SummaryTab({
 
               {/* Web Speech API TTS Floating Mini-Player Pill (anchored inside pane) */}
               <SummaryTtsPlayer
-                blocks={activeSummary.contentJson}
-                title={getNoteDisplayTitle(activeSummary.title)}
+                blocks={effectiveSummary.contentJson}
+                title={getNoteDisplayTitle(effectiveSummary.title)}
                 isOpen={isTtsOpen}
                 onClose={() => setIsTtsOpen(false)}
               />
@@ -426,7 +609,7 @@ export default function SummaryTab({
             {/* Modal tinh chỉnh ghi chú với AI */}
             <RefineSummaryModal
               isOpen={isRefineModalOpen}
-              summaryTitle={getNoteDisplayTitle(activeSummary.title)}
+              summaryTitle={getNoteDisplayTitle(effectiveSummary.title)}
               isSubmitting={isRefining}
               onClose={() => setIsRefineModalOpen(false)}
               onSubmit={handleRefineSummary}
@@ -460,10 +643,10 @@ export default function SummaryTab({
           )}
 
           <SummaryListView
-            summaries={summaries}
+            summaries={visibleSummaries}
             documents={documents}
             onSelectSummary={handleSelectSummary}
-            onCreateManual={() => void handleCreateManualNote()}
+            onCreateManual={handleCreateManualNote}
             onCreateAi={() => setIsConfigModalOpen(true)}
             onRenameSummary={renameSummary}
             onDeleteSummary={handleDeleteSummary}

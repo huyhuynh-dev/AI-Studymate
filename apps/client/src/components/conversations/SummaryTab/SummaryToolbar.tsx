@@ -19,7 +19,7 @@ import {
   List,
   NotebookText,
   SquarePen,
-  Sparkles,
+  Cloud,
 } from "lucide-react";
 import type { SummaryItem } from "@/types";
 import type { AutoSaveStatus } from "@/hooks/useSummaries";
@@ -40,6 +40,7 @@ import { getNoteDisplayTitle } from "./noteHelpers";
 interface SummaryToolbarProps {
   summaries: SummaryItem[];
   activeSummary: SummaryItem | null;
+  isDraft?: boolean;
   onSelectSummary: (summaryId: string) => void;
   onCreateManual: () => void;
   onOpenAiModal: () => void;
@@ -70,11 +71,14 @@ interface SummaryToolbarProps {
 export default function SummaryToolbar({
   summaries,
   activeSummary,
+  isDraft = false,
   onSelectSummary,
   onCreateManual,
   onOpenAiModal,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onOpenRefineModal,
   isCreatingNote = false,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   isRefining = false,
   hasDocuments = false,
   hasReadyDocuments = false,
@@ -160,14 +164,8 @@ export default function SummaryToolbar({
     const isNarrow = window.innerWidth < 768;
     setOptionsMenuPos(
       computeFloatingMenuPosition(rect, {
-        menuWidth: 224,
-        menuHeight: isNarrow
-          ? onOpenRefineModal
-            ? 300
-            : 256
-          : onOpenRefineModal
-            ? 156
-            : 112,
+        menuWidth: 232,
+        menuHeight: isNarrow ? 300 : 230,
       }),
     );
   };
@@ -275,99 +273,56 @@ export default function SummaryToolbar({
           )}
         </button>
 
-        {/* Trạng thái Auto-save — luôn hiển thị ở mọi độ rộng */}
+        {/* Trạng thái Auto-save tối giản (icon đám mây / chấm trạng thái — tránh đè chữ khi mở RightSidebar) */}
         <div
           role="status"
           aria-live="polite"
-          title={
-            autoSaveStatus === "saving"
-              ? "Đang tự động lưu…"
-              : autoSaveStatus === "unsaved"
-                ? "Có thay đổi chưa lưu"
-                : "Đã lưu tự động"
+          aria-label={
+            isDraft
+              ? "Bản nháp — tự động lưu khi bạn bắt đầu viết"
+              : autoSaveStatus === "saving"
+                ? "Đang tự động lưu"
+                : autoSaveStatus === "unsaved"
+                  ? "Có thay đổi chưa lưu"
+                  : "Đã lưu tự động"
           }
-          className="flex items-center gap-1.5 text-[11px] text-text-muted pl-0.5 sm:pl-1 shrink-0"
+          title={
+            isDraft
+              ? "Bản nháp — tự động lưu khi bạn bắt đầu viết"
+              : autoSaveStatus === "saving"
+                ? "Đang tự động lưu…"
+                : autoSaveStatus === "unsaved"
+                  ? "Có thay đổi chưa lưu"
+                  : "Đã lưu tự động"
+          }
+          className="flex h-7 w-7 items-center justify-center rounded-full text-text-muted shrink-0"
         >
-          {autoSaveStatus === "saving" && (
-            <>
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-500" />
-              <span className="hidden md:inline text-indigo-600 dark:text-indigo-400">
-                Đang lưu…
-              </span>
-            </>
-          )}
-          {autoSaveStatus === "saved" && (
-            <>
-              <Check aria-hidden="true" className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="hidden md:inline">Đã lưu</span>
-            </>
-          )}
-          {autoSaveStatus === "unsaved" && (
-            <>
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400" />
-              <span className="hidden md:inline text-amber-600 dark:text-amber-400">
-                Chưa lưu
-              </span>
-            </>
+          {autoSaveStatus === "saving" ? (
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-500" />
+          ) : autoSaveStatus === "unsaved" ? (
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400 ring-2 ring-amber-400/20" />
+          ) : (
+            <span className="relative inline-flex items-center justify-center">
+              <Cloud aria-hidden="true" className="h-3.5 w-3.5 text-neutral-400 dark:text-neutral-500" />
+              <span
+                aria-hidden="true"
+                className={`absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-white dark:ring-[#12151C] ${
+                  isDraft ? "bg-neutral-300 dark:bg-neutral-600" : "bg-emerald-500"
+                }`}
+              />
+            </span>
           )}
         </div>
       </div>
 
-      {/* Cụm Bên Phải: Zoom (md+) + Tinh chỉnh AI + Focus Mode (md+) + TTS + Tải PDF (md+) + Menu 3 chấm */}
+      {/* Cụm Bên Phải: Focus Mode (md+) + TTS + Tải PDF (md+) + Menu 3 chấm (chứa Zoom) */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        {/* Zoom Segmented Control (hiển thị từ tablet/desktop; trên mobile nằm trong Menu 3 chấm) */}
-        <div className="hidden md:flex items-center rounded-full border border-border-default bg-bg-subtle/80 p-0.5 shadow-2xs">
-          <button
-            type="button"
-            onClick={onZoomOut}
-            disabled={zoomPercent <= 75}
-            aria-label="Thu nhỏ cỡ chữ"
-            title="Thu nhỏ cỡ chữ"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-surface-card hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            <ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onZoomReset}
-            aria-label={`Cỡ chữ ${zoomPercent}%, nhấn để đặt lại 100%`}
-            title="Nhấn để đặt lại 100%"
-            className="px-1.5 sm:px-2 rounded-full text-[11px] font-semibold text-text-primary hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer min-w-[38px] text-center tabular-nums"
-          >
-            {zoomPercent}%
-          </button>
-
-          <button
-            type="button"
-            onClick={onZoomIn}
-            disabled={zoomPercent >= 175}
-            aria-label="Phóng to cỡ chữ"
-            title="Phóng to cỡ chữ"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-surface-card hover:text-indigo-600 dark:hover:text-indigo-400 active:scale-[0.97] transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            <ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Nút Tinh chỉnh AI */}
-        {onOpenRefineModal && (
-          <button
-            type="button"
-            onClick={onOpenRefineModal}
-            disabled={!activeSummary || isRefining}
-            aria-label="Tinh chỉnh ghi chú với AI"
-            title="Yêu cầu AI viết lại hoặc tinh chỉnh trang ghi chú này"
-            className="hidden sm:inline-flex h-8.5 items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 sm:px-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300 shadow-2xs hover:bg-indigo-500/18 active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer disabled:opacity-50"
-          >
-            {isRefining ? (
-              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
-            ) : (
-              <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden xl:inline">Tinh chỉnh AI</span>
-          </button>
-        )}
+        {/*
+          Tạm ẩn nút "Tinh chỉnh AI" trên thanh Toolbar theo yêu cầu:
+          {onOpenRefineModal && (
+            <button onClick={onOpenRefineModal}>Tinh chỉnh AI</button>
+          )}
+        */}
 
         {/* Focus Mode */}
         <button
@@ -533,7 +488,7 @@ export default function SummaryToolbar({
         </FloatingActionMenuItem>
       </FloatingActionMenu>
 
-      {/* Portal Menu 3: Tùy chọn trang hiện tại */}
+      {/* Portal Menu 3: Tùy chọn trang hiện tại (bao gồm Zoom ở mọi kích thước màn hình) */}
       <FloatingActionMenu
         isOpen={Boolean(optionsMenuPos)}
         position={optionsMenuPos}
@@ -543,59 +498,56 @@ export default function SummaryToolbar({
       >
         <FloatingActionMenuItem
           icon={<Edit2 aria-hidden="true" className="h-3.5 w-3.5" />}
+          disabled={isDraft}
           onClick={handleStartRename}
         >
           Đổi tên ghi chú
         </FloatingActionMenuItem>
 
-        {onOpenRefineModal && (
+        {/*
+          Tạm ẩn mục "Tinh chỉnh với AI" trong menu theo yêu cầu:
+          {onOpenRefineModal && (
+            <FloatingActionMenuItem onClick={onOpenRefineModal}>Tinh chỉnh với AI</FloatingActionMenuItem>
+          )}
+        */}
+
+        <div role="separator" className="my-1 border-t border-border-subtle" />
+
+        <FloatingActionMenuItem
+          icon={<ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />}
+          disabled={zoomPercent >= 175}
+          onClick={() => {
+            setOptionsMenuPos(null);
+            onZoomIn();
+          }}
+        >
+          Phóng to chữ ({zoomPercent}%)
+        </FloatingActionMenuItem>
+
+        <FloatingActionMenuItem
+          icon={<ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />}
+          disabled={zoomPercent <= 75}
+          onClick={() => {
+            setOptionsMenuPos(null);
+            onZoomOut();
+          }}
+        >
+          Thu nhỏ chữ
+        </FloatingActionMenuItem>
+
+        {zoomPercent !== 100 && (
           <FloatingActionMenuItem
-            icon={<Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
-            disabled={!activeSummary || isRefining}
             onClick={() => {
               setOptionsMenuPos(null);
-              onOpenRefineModal();
+              onZoomReset();
             }}
           >
-            Tinh chỉnh với AI
+            Đặt lại cỡ chữ 100%
           </FloatingActionMenuItem>
         )}
 
         <div className="md:hidden">
           <div role="separator" className="my-1 border-t border-border-subtle" />
-
-          <FloatingActionMenuItem
-            icon={<ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />}
-            disabled={zoomPercent >= 175}
-            onClick={() => {
-              setOptionsMenuPos(null);
-              onZoomIn();
-            }}
-          >
-            Phóng to chữ ({zoomPercent}%)
-          </FloatingActionMenuItem>
-
-          <FloatingActionMenuItem
-            icon={<ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />}
-            disabled={zoomPercent <= 75}
-            onClick={() => {
-              setOptionsMenuPos(null);
-              onZoomOut();
-            }}
-          >
-            Thu nhỏ chữ
-          </FloatingActionMenuItem>
-
-          {zoomPercent !== 100 && (
-            <FloatingActionMenuItem
-              onClick={() => {
-                setOptionsMenuPos(null);
-                onZoomReset();
-              }}
-            >
-              Đặt lại cỡ chữ 100%
-            </FloatingActionMenuItem>
-          )}
 
           <FloatingActionMenuItem
             icon={
@@ -615,7 +567,7 @@ export default function SummaryToolbar({
 
           <FloatingActionMenuItem
             icon={<FileDown aria-hidden="true" className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
-            disabled={isExportingPdf}
+            disabled={isDraft || isExportingPdf}
             onClick={() => {
               setOptionsMenuPos(null);
               onExportPdf();
@@ -629,6 +581,7 @@ export default function SummaryToolbar({
 
         <FloatingActionMenuItem
           tone="danger"
+          disabled={isDraft}
           icon={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
           onClick={() => {
             setOptionsMenuPos(null);

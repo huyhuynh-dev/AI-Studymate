@@ -1,6 +1,6 @@
 "use client";
 
-import React, { ViewTransition, useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -9,7 +9,6 @@ import {
   ListFilter,
   Plus,
   RotateCcw,
-  Search,
   Upload,
   X,
 } from "lucide-react";
@@ -19,6 +18,8 @@ import {
   computeFloatingMenuPosition,
   type FloatingMenuPosition,
 } from "@/components/ui";
+import { WorkspaceSearchInput } from "@/components/conversations/shared/WorkspaceSearchInput";
+import { WorkspaceSegmentedPills } from "@/components/conversations/shared/WorkspaceSegmentedPills";
 import type {
   DocumentFormatFilter,
   DocumentSortOption,
@@ -41,15 +42,6 @@ export interface KnowledgeSourcesHeaderProps {
   onOpenAddWebSource?: () => void;
   onOpenImportGoogleDoc?: () => void;
 }
-
-const SOURCE_PILLS: ReadonlyArray<{
-  id: KnowledgeSourceFilter;
-  label: string;
-}> = [
-  { id: "all", label: "Tất cả" },
-  { id: "documents", label: "Tài liệu" },
-  { id: "web", label: "Liên kết web" },
-];
 
 const FORMAT_OPTIONS: ReadonlyArray<{
   id: DocumentFormatFilter;
@@ -135,11 +127,14 @@ export default function KnowledgeSourcesHeader({
     };
   }, [isFilterOpen]);
 
-  const getCountForPill = (pillId: KnowledgeSourceFilter): number => {
-    if (pillId === "all") return counts.totalCount;
-    if (pillId === "documents") return counts.documentsCount;
-    return counts.webLinksCount;
-  };
+  const pillOptions = useMemo(
+    () => [
+      { id: "all" as const, label: "Tất cả", count: counts.totalCount },
+      { id: "documents" as const, label: "Tài liệu", count: counts.documentsCount },
+      { id: "web" as const, label: "Liên kết web", count: counts.webLinksCount },
+    ],
+    [counts.documentsCount, counts.totalCount, counts.webLinksCount],
+  );
 
   return (
     <div className="flex flex-col gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
@@ -150,87 +145,23 @@ export default function KnowledgeSourcesHeader({
             Nguồn tri thức
           </h2>
 
-          <div
-            role="group"
-            aria-label="Lọc theo loại nguồn tri thức"
-            className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] p-1"
-          >
-            {SOURCE_PILLS.map((pill) => {
-              const isActive = sourceFilter === pill.id;
-              const pillCount = getCountForPill(pill.id);
-
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => onSourceFilterChange(pill.id)}
-                  aria-pressed={isActive}
-                  className={`relative inline-flex h-7.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-[color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                    isActive
-                      ? "text-[#0B1C30] dark:text-white"
-                      : "text-[#5E5C6E] dark:text-[#9DA3AF] hover:text-[#0B1C30] dark:hover:text-white"
-                  }`}
-                >
-                  {isActive &&
-                    (typeof ViewTransition === "function" ? (
-                      <ViewTransition name="knowledge-source-filter-pill" share="vt-tab-pill">
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-0 rounded-full bg-white dark:bg-[#232838] shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                        />
-                      </ViewTransition>
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-white dark:bg-[#232838] shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                      />
-                    ))}
-                  <span className="relative z-10">{pill.label}</span>
-                  <span
-                    className={`relative z-10 tabular-nums text-[11px] font-semibold ${
-                      isActive
-                        ? "text-[#4F46E5] dark:text-[#A5B4FC]"
-                        : "text-neutral-400 dark:text-neutral-500"
-                    }`}
-                  >
-                    {pillCount}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <WorkspaceSegmentedPills
+            options={pillOptions}
+            value={sourceFilter}
+            onChange={onSourceFilterChange}
+            ariaLabel="Lọc theo loại nguồn tri thức"
+            transitionName="knowledge-source-filter-pill"
+          />
         </div>
 
         {/* Bên phải: Ô tìm kiếm + Icon Filter + Nút chính "Thêm nguồn" */}
         <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5 xl:justify-end">
-          {/* Ô tìm kiếm */}
-          <div className="relative min-w-[160px] flex-1 sm:w-56 sm:flex-none">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5E5C6E] dark:text-[#9DA3AF]"
-            />
-            <input
-              type="search"
-              enterKeyHint="search"
-              value={searchQuery}
-              onChange={(e) => onSearchQueryChange(e.target.value)}
-              placeholder="Tìm kiếm…"
-              aria-label="Tìm kiếm nguồn tri thức"
-              autoComplete="off"
-              className="h-10 sm:h-9 w-full rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.025] dark:bg-white/[0.04] pl-9.5 pr-8 text-[13.5px] text-[#0B1C30] dark:text-[#EFF0F6] placeholder:text-[#5E5C6E] dark:placeholder:text-[#9DA3AF] transition-[border-color,background-color,box-shadow] duration-150 focus:border-[#4F46E5] focus:bg-white dark:focus:bg-[#1A1E29] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => onSearchQueryChange("")}
-                aria-label="Xóa từ khóa tìm kiếm"
-                title="Xóa từ khóa tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 sm:h-6 sm:w-6 items-center justify-center rounded-full text-[#5E5C6E] dark:text-[#9DA3AF] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#0B1C30] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-              >
-                <X aria-hidden="true" className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <WorkspaceSearchInput
+            value={searchQuery}
+            onChange={onSearchQueryChange}
+            placeholder="Tìm kiếm…"
+            ariaLabel="Tìm kiếm nguồn tri thức"
+          />
 
           {/* Biểu tượng Lọc + Menu Filter Popover */}
           <div className="relative">
