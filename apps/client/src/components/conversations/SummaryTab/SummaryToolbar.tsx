@@ -12,8 +12,7 @@ import {
   Trash2,
   Edit2,
   ChevronLeft,
-  ZoomIn,
-  ZoomOut,
+  Minus,
   Maximize2,
   Minimize2,
   List,
@@ -315,7 +314,7 @@ export default function SummaryToolbar({
         </div>
       </div>
 
-      {/* Cụm Bên Phải: Focus Mode (md+) + TTS + Tải PDF (md+) + Menu 3 chấm (chứa Zoom) */}
+      {/* Cụm Bên Phải: Zoom pill (sm+) + Focus Mode (md+) + TTS + Tải PDF (md+) + Menu 3 chấm */}
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         {/*
           Tạm ẩn nút "Tinh chỉnh AI" trên thanh Toolbar theo yêu cầu:
@@ -323,6 +322,54 @@ export default function SummaryToolbar({
             <button onClick={onOpenRefineModal}>Tinh chỉnh AI</button>
           )}
         */}
+
+        {/* Zoom Segmented Pill (Apple HIG): - | % | + (nhấn % để đặt lại 100%) */}
+        <div
+          role="group"
+          aria-label="Thu phóng nội dung ghi chú"
+          className="hidden sm:inline-flex h-8.5 items-center rounded-full border border-border-default bg-surface-card/85 p-0.5 shadow-2xs"
+        >
+          <button
+            type="button"
+            onClick={onZoomOut}
+            disabled={zoomPercent <= 75}
+            aria-label="Thu nhỏ chữ"
+            title="Thu nhỏ"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-bg-subtle hover:text-text-primary active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+          >
+            <Minus aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+          <span aria-hidden="true" className="h-3.5 w-px bg-border-subtle" />
+          <button
+            type="button"
+            onClick={onZoomReset}
+            disabled={zoomPercent === 100}
+            aria-label={`Cỡ chữ ${zoomPercent}% — nhấn để đặt lại 100%`}
+            title={
+              zoomPercent === 100
+                ? "Cỡ chữ mặc định (100%)"
+                : "Nhấn để đặt lại mặc định (100%)"
+            }
+            className={`flex h-7 min-w-[3rem] items-center justify-center rounded-full px-1.5 text-[11.5px] font-semibold tabular-nums tracking-tight transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+              zoomPercent === 100
+                ? "text-text-secondary cursor-default"
+                : "text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15 active:scale-95 cursor-pointer"
+            }`}
+          >
+            {zoomPercent}%
+          </button>
+          <span aria-hidden="true" className="h-3.5 w-px bg-border-subtle" />
+          <button
+            type="button"
+            onClick={onZoomIn}
+            disabled={zoomPercent >= 175}
+            aria-label="Phóng to chữ"
+            title="Phóng to"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-bg-subtle hover:text-text-primary active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+          >
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </div>
 
         {/* Focus Mode */}
         <button
@@ -488,7 +535,7 @@ export default function SummaryToolbar({
         </FloatingActionMenuItem>
       </FloatingActionMenu>
 
-      {/* Portal Menu 3: Tùy chọn trang hiện tại (bao gồm Zoom ở mọi kích thước màn hình) */}
+      {/* Portal Menu 3: Tùy chọn trang hiện tại */}
       <FloatingActionMenu
         isOpen={Boolean(optionsMenuPos)}
         position={optionsMenuPos}
@@ -510,41 +557,6 @@ export default function SummaryToolbar({
             <FloatingActionMenuItem onClick={onOpenRefineModal}>Tinh chỉnh với AI</FloatingActionMenuItem>
           )}
         */}
-
-        <div role="separator" className="my-1 border-t border-border-subtle" />
-
-        <FloatingActionMenuItem
-          icon={<ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />}
-          disabled={zoomPercent >= 175}
-          onClick={() => {
-            setOptionsMenuPos(null);
-            onZoomIn();
-          }}
-        >
-          Phóng to chữ ({zoomPercent}%)
-        </FloatingActionMenuItem>
-
-        <FloatingActionMenuItem
-          icon={<ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />}
-          disabled={zoomPercent <= 75}
-          onClick={() => {
-            setOptionsMenuPos(null);
-            onZoomOut();
-          }}
-        >
-          Thu nhỏ chữ
-        </FloatingActionMenuItem>
-
-        {zoomPercent !== 100 && (
-          <FloatingActionMenuItem
-            onClick={() => {
-              setOptionsMenuPos(null);
-              onZoomReset();
-            }}
-          >
-            Đặt lại cỡ chữ 100%
-          </FloatingActionMenuItem>
-        )}
 
         <div className="md:hidden">
           <div role="separator" className="my-1 border-t border-border-subtle" />

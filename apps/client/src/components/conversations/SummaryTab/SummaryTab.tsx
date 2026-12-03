@@ -574,6 +574,13 @@ export default function SummaryTab({
                 titleSyncKey={titleSyncKey}
                 autoFocusTitle={autoFocusNoteId === effectiveSummary.id}
                 initialContent={effectiveSummary.contentJson}
+                noteMeta={{
+                  isAi: isAiSummaryItem(effectiveSummary),
+                  mode: effectiveSummary.sourceMeta?.mode,
+                  createdAt: effectiveSummary.createdAt,
+                  updatedAt: effectiveSummary.updatedAt,
+                  isDraft: isDraftPending,
+                }}
                 sourceDocuments={activeSourceDocuments}
                 onOpenSourceDocument={handleOpenSourceDocument}
                 ensureSummaryId={ensureDraftPersisted}

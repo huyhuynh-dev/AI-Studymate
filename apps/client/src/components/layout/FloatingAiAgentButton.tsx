@@ -24,8 +24,8 @@ export function FloatingAiAgentButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label="Mở Trợ lý StudyMate AI"
-      title="Mở Trợ lý StudyMate AI"
+      aria-label="Mở trợ lý AI"
+      title={compact ? undefined : "Mở Trợ lý StudyMate AI"}
       className={`apple-floating-ai-trigger group fixed right-5 sm:right-7 z-[60] inline-flex items-center rounded-full hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] cursor-pointer select-none ${
         compact
           ? "h-11 w-11 justify-center p-0"
@@ -36,6 +36,15 @@ export function FloatingAiAgentButton({
           : "bottom-[max(1.125rem,env(safe-area-inset-bottom))]"
       }`}
     >
+      {compact && (
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute right-full top-1/2 mr-2.5 -translate-y-1/2 translate-x-1 rounded-lg bg-[#0B1C30]/95 dark:bg-white/95 backdrop-blur-md px-2.5 py-1 text-[0.6875rem] font-medium text-white dark:text-[#0B1C30] shadow-xl whitespace-nowrap opacity-0 transition-[opacity,transform] duration-150 ease-[var(--ease-out)] group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 motion-reduce:transition-none"
+        >
+          Mở trợ lý AI
+        </span>
+      )}
+
       <span
         aria-hidden="true"
         className={`relative flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4F46E5] via-[#5B4CEB] to-[#7C3AED] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_2px_8px_-1px_rgba(79,70,229,0.5)] transition-transform duration-150 ease-[var(--ease-out)] group-hover:scale-[1.05] group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none ${

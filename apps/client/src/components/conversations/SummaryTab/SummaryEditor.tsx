@@ -47,15 +47,17 @@ import {
 } from "@blocknote/xl-ai";
 import { en } from "@blocknote/core/locales";
 import { en as aiEn } from "@blocknote/xl-ai/locales";
-import { ExternalLink } from "lucide-react";
+import { Clock, ExternalLink, FileText, NotebookPen } from "lucide-react";
 import {
   FloatingActionMenu,
   FloatingActionMenuItem,
   computeFloatingMenuPosition,
   type FloatingMenuPosition,
 } from "@/components/ui";
+import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import { useThemePreference } from "@/contexts/ThemePreferenceProvider";
 import { isWebHtmlPageDocument } from "@/lib/web-source-url.helper";
+import type { SummaryMode } from "@/types/summary";
 import { getDisplayDocumentTitle } from "../DocumentsTab/shared/document-filename.helper";
 import { getFileIconByFileName } from "../DocumentsTab/shared/DocumentFileIcon";
 import { WebSourceFavicon } from "../DocumentsTab/shared/WebSourceFavicon";
@@ -70,6 +72,14 @@ import {
   uploadNoteMediaFile,
 } from "./noteMediaUtils";
 
+export interface SummaryNoteMeta {
+  isAi: boolean;
+  mode?: SummaryMode;
+  createdAt?: string;
+  updatedAt?: string;
+  isDraft?: boolean;
+}
+
 interface SummaryEditorProps {
   summaryId: string;
   editorInstanceKey?: string;
@@ -78,6 +88,7 @@ interface SummaryEditorProps {
   titleSyncKey?: number;
   autoFocusTitle?: boolean;
   initialContent: unknown[];
+  noteMeta?: SummaryNoteMeta;
   sourceDocuments?: SummaryResolvedSource[];
   onOpenSourceDocument?: (source: SummaryResolvedSource) => void;
   ensureSummaryId?: () => Promise<string | undefined>;
@@ -489,22 +500,47 @@ function NoteTitleInput({
   };
 
   return (
-    <div className="px-3 sm:px-6 pt-1 pb-3 mb-1">
-      <textarea
-        ref={textareaRef}
-        rows={1}
-        value={value}
-        readOnly={!editable}
-        maxLength={255}
-        placeholder={UNTITLED_NOTE_LABEL}
-        aria-label="Tiêu đề ghi chú"
-        onChange={handleChange}
-        onBlur={onBlur}
-        onKeyDown={handleKeyDown}
-        className="w-full resize-none overflow-hidden bg-transparent border-0 outline-hidden font-heading text-2xl sm:text-[30px] leading-[1.3] font-bold tracking-[-0.025em] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-300 dark:placeholder:text-neutral-600"
-      />
-    </div>
+    <textarea
+      ref={textareaRef}
+      rows={1}
+      value={value}
+      readOnly={!editable}
+      maxLength={255}
+      placeholder={UNTITLED_NOTE_LABEL}
+      aria-label="Tiêu đề ghi chú"
+      onChange={handleChange}
+      onBlur={onBlur}
+      onKeyDown={handleKeyDown}
+      style={{
+        fontSize: "clamp(1.625rem, 2.5vw, 2.125rem)",
+        lineHeight: 1.22,
+        fontWeight: 700,
+      }}
+      className="w-full resize-none overflow-hidden bg-transparent border-0 outline-hidden font-heading tracking-[-0.025em] text-neutral-900 dark:text-neutral-50 placeholder:text-neutral-300 dark:placeholder:text-neutral-600"
+    />
   );
+}
+
+const SUMMARY_MODE_LABELS: Record<SummaryMode, string> = {
+  key_takeaways: "Dàn ý cốt lõi",
+  study_guide: "Hồ sơ ôn thi",
+  qa_style: "Hỏi & Đáp",
+};
+
+function formatNoteDateTime(iso?: string): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const timePart = new Intl.DateTimeFormat("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+  const datePart = new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+  return `${timePart} · ${datePart}`;
 }
 
 function SourceBacklinkChip({
@@ -555,10 +591,12 @@ function SourceBacklinkChip({
   );
 }
 
-function SourceBacklinkBar({
+function NoteDocumentProperties({
+  noteMeta,
   sources,
   onOpenSource,
 }: {
+  noteMeta?: SummaryNoteMeta;
   sources?: SummaryResolvedSource[];
   onOpenSource?: (source: SummaryResolvedSource) => void;
 }) {
@@ -566,10 +604,15 @@ function SourceBacklinkBar({
     useState<FloatingMenuPosition | null>(null);
   const overflowBtnRef = useRef<HTMLButtonElement>(null);
 
-  if (!sources || sources.length === 0) return null;
+  const hasSources = Boolean(sources && sources.length > 0);
+  const formattedUpdated = noteMeta?.isDraft
+    ? "Bản nháp — tự động lưu khi nhập"
+    : formatNoteDateTime(noteMeta?.updatedAt || noteMeta?.createdAt);
 
-  const visibleSources = sources.slice(0, 2);
-  const overflowCount = sources.length - visibleSources.length;
+  if (!formattedUpdated && !hasSources) return null;
+
+  const visibleSources = sources?.slice(0, 2) ?? [];
+  const overflowCount = (sources?.length ?? 0) - visibleSources.length;
 
   const toggleOverflowMenu = () => {
     if (overflowMenuPos) {
@@ -577,7 +620,7 @@ function SourceBacklinkBar({
       return;
     }
     const rect = overflowBtnRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    if (!rect || !sources) return;
     setOverflowMenuPos(
       computeFloatingMenuPosition(rect, {
         menuWidth: 260,
@@ -588,75 +631,94 @@ function SourceBacklinkBar({
   };
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-1.5">
-      <span className="mr-0.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 select-none">
-        Nguồn:
-      </span>
-      {visibleSources.map((source) => (
-        <SourceBacklinkChip
-          key={source.key}
-          source={source}
-          onOpen={onOpenSource}
-        />
-      ))}
-      {overflowCount > 0 && (
-        <>
-          <button
-            ref={overflowBtnRef}
-            type="button"
-            data-menu-trigger="true"
-            onClick={toggleOverflowMenu}
-            aria-expanded={Boolean(overflowMenuPos)}
-            aria-haspopup="menu"
-            className="inline-flex items-center rounded-lg border border-black/[0.06] bg-slate-50/80 px-2 py-1 text-[11.5px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-slate-200 cursor-pointer"
-          >
-            +{overflowCount} nguồn
-          </button>
-          <FloatingActionMenu
-            isOpen={Boolean(overflowMenuPos)}
-            position={overflowMenuPos}
-            onClose={() => setOverflowMenuPos(null)}
-            ariaLabel="Danh sách tài liệu nguồn"
-            widthClass="w-64"
-            opaque
-          >
-            {sources.slice(2).map((source) => {
-              const displayName = getDisplayDocumentTitle(source.fileName);
-              const doc = source.document;
-              const isWebHtml = Boolean(doc && isWebHtmlPageDocument(doc));
-              return (
-                <FloatingActionMenuItem
-                  key={source.key}
-                  disabled={!doc}
-                  onClick={() => {
-                    setOverflowMenuPos(null);
-                    if (doc) onOpenSource?.(source);
-                  }}
+    <div className="mt-4 space-y-2 text-[12.5px]">
+      {formattedUpdated && (
+        <div className="flex items-center gap-3">
+          <div className="flex w-24 shrink-0 items-center gap-1.5 text-slate-400 dark:text-slate-500 select-none">
+            <Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span>{noteMeta?.isDraft ? "Trạng thái" : "Cập nhật"}</span>
+          </div>
+          <div className="min-w-0 flex-1 text-slate-600 dark:text-slate-300 font-medium">
+            {formattedUpdated}
+          </div>
+        </div>
+      )}
+
+      {hasSources && sources && (
+        <div className="flex items-start gap-3">
+          <div className="flex w-24 shrink-0 items-center gap-1.5 pt-1 text-slate-400 dark:text-slate-500 select-none">
+            <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span>Nguồn</span>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {visibleSources.map((source) => (
+              <SourceBacklinkChip
+                key={source.key}
+                source={source}
+                onOpen={onOpenSource}
+              />
+            ))}
+            {overflowCount > 0 && (
+              <>
+                <button
+                  ref={overflowBtnRef}
+                  type="button"
+                  data-menu-trigger="true"
+                  onClick={toggleOverflowMenu}
+                  aria-expanded={Boolean(overflowMenuPos)}
+                  aria-haspopup="menu"
+                  className="inline-flex items-center rounded-lg border border-black/[0.06] bg-slate-50/80 px-2 py-1 text-[11.5px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-slate-200 cursor-pointer"
                 >
-                  <span className="flex w-full items-center gap-2 min-w-0">
-                    {isWebHtml && doc ? (
-                      <WebSourceFavicon
-                        doc={doc}
-                        className="!h-4 !w-4 !rounded-md !border-0 !bg-transparent !shadow-none [&_img]:!h-3.5 [&_img]:!w-3.5 [&_svg]:!h-3.5 [&_svg]:!w-3.5"
-                      />
-                    ) : (
-                      getFileIconByFileName(
-                        source.fileName,
-                        "h-3.5 w-3.5 shrink-0",
-                      )
-                    )}
-                    <span className="truncate flex-1 text-left">
-                      {displayName}
-                    </span>
-                    {doc && (
-                      <ExternalLink className="h-3 w-3 shrink-0 opacity-50" />
-                    )}
-                  </span>
-                </FloatingActionMenuItem>
-              );
-            })}
-          </FloatingActionMenu>
-        </>
+                  +{overflowCount} nguồn
+                </button>
+                <FloatingActionMenu
+                  isOpen={Boolean(overflowMenuPos)}
+                  position={overflowMenuPos}
+                  onClose={() => setOverflowMenuPos(null)}
+                  ariaLabel="Danh sách tài liệu nguồn"
+                  widthClass="w-64"
+                  opaque
+                >
+                  {sources.slice(2).map((source) => {
+                    const displayName = getDisplayDocumentTitle(source.fileName);
+                    const doc = source.document;
+                    const isWebHtml = Boolean(doc && isWebHtmlPageDocument(doc));
+                    return (
+                      <FloatingActionMenuItem
+                        key={source.key}
+                        disabled={!doc}
+                        onClick={() => {
+                          setOverflowMenuPos(null);
+                          if (doc) onOpenSource?.(source);
+                        }}
+                      >
+                        <span className="flex w-full items-center gap-2 min-w-0">
+                          {isWebHtml && doc ? (
+                            <WebSourceFavicon
+                              doc={doc}
+                              className="!h-4 !w-4 !rounded-md !border-0 !bg-transparent !shadow-none [&_img]:!h-3.5 [&_img]:!w-3.5 [&_svg]:!h-3.5 [&_svg]:!w-3.5"
+                            />
+                          ) : (
+                            getFileIconByFileName(
+                              source.fileName,
+                              "h-3.5 w-3.5 shrink-0",
+                            )
+                          )}
+                          <span className="truncate flex-1 text-left">
+                            {displayName}
+                          </span>
+                          {doc && (
+                            <ExternalLink className="h-3 w-3 shrink-0 opacity-50" />
+                          )}
+                        </span>
+                      </FloatingActionMenuItem>
+                    );
+                  })}
+                </FloatingActionMenu>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
@@ -669,6 +731,7 @@ function InnerBlockNoteEditor({
   titleSyncKey = 0,
   autoFocusTitle = false,
   initialContent,
+  noteMeta,
   sourceDocuments,
   onOpenSourceDocument,
   ensureSummaryId,
@@ -908,20 +971,50 @@ function InnerBlockNoteEditor({
           fontSize: `${(zoomPercent / 100) * 16}px`,
         }}
       >
-        <NoteTitleInput
-          key={`${editorInstanceKey ?? summaryId}-${titleSyncKey}`}
-          initialTitle={title}
-          autoFocus={autoFocusTitle}
-          editable={editable}
-          onChange={onTitleChange}
-          onBlur={onTitleBlur}
-          onEnterPress={() => editor.focus()}
-        />
+        {/* Notion-style Document Header & Metadata Zone (tách biệt rõ với BlockNote blocks) */}
+        <header className="mx-3 sm:mx-[54px] mb-6 pb-5 border-b border-slate-200/80 dark:border-white/[0.08]">
+          {noteMeta && (
+            <div className="mb-2.5 flex items-center gap-2">
+              {noteMeta.isAi ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200/70 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-400/25 select-none">
+                  <StudyMateAiIcon variant="simple" className="h-3 w-3 shrink-0" />
+                  <span>Tóm tắt AI</span>
+                  {noteMeta.mode && SUMMARY_MODE_LABELS[noteMeta.mode] && (
+                    <>
+                      <span aria-hidden="true" className="opacity-45">
+                        ·
+                      </span>
+                      <span className="font-medium opacity-90">
+                        {SUMMARY_MODE_LABELS[noteMeta.mode]}
+                      </span>
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.06] dark:text-slate-300 dark:ring-white/[0.1] select-none">
+                  <NotebookPen aria-hidden="true" className="h-3 w-3 shrink-0" />
+                  <span>{noteMeta.isDraft ? "Bản nháp mới" : "Ghi chú cá nhân"}</span>
+                </span>
+              )}
+            </div>
+          )}
 
-        <SourceBacklinkBar
-          sources={sourceDocuments}
-          onOpenSource={onOpenSourceDocument}
-        />
+          <NoteTitleInput
+            key={`${editorInstanceKey ?? summaryId}-${titleSyncKey}`}
+            initialTitle={title}
+            autoFocus={autoFocusTitle}
+            editable={editable}
+            onChange={onTitleChange}
+            onBlur={onTitleBlur}
+            onEnterPress={() => editor.focus()}
+          />
+
+          <NoteDocumentProperties
+            noteMeta={noteMeta}
+            sources={sourceDocuments}
+            onOpenSource={onOpenSourceDocument}
+          />
+        </header>
 
         <BlockNoteView
           editor={editor}
