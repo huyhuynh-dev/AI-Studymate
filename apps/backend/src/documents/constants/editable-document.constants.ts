@@ -1,4 +1,4 @@
-export const MAX_EDITABLE_TEXT_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_EDITABLE_TEXT_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_READONLY_PREVIEW_BYTES = 200 * 1024; // 200 KB
 
 export const EDITABLE_TEXT_EXTENSION_TO_MIME: Record<string, string> = {

@@ -64,7 +64,7 @@ export function AiDiscoveryPanel({
   candidates,
   error,
   savedUrlMap,
-  maxBatchUrls = 10,
+  maxBatchUrls = 20,
   isSubmittingIngest,
   onSearch,
   onCancelSearch,
@@ -80,10 +80,24 @@ export function AiDiscoveryPanel({
     [candidates, savedUrlMap],
   );
 
+  const selectableIdSet = useMemo(
+    () => new Set(selectableCandidates.map((c) => c.id)),
+    [selectableCandidates],
+  );
+
   const selectedCandidates = useMemo(
     () => selectableCandidates.filter((c) => selectedIds.has(c.id)),
     [selectableCandidates, selectedIds],
   );
+
+  const allAllowedCandidates = useMemo(
+    () => selectableCandidates.slice(0, maxBatchUrls),
+    [maxBatchUrls, selectableCandidates],
+  );
+
+  const allSelectableSelected =
+    allAllowedCandidates.length > 0 &&
+    allAllowedCandidates.every((c) => selectedIds.has(c.id));
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,19 +110,24 @@ export function AiDiscoveryPanel({
       const next = new Set(prev);
       if (next.has(id)) {
         next.delete(id);
-      } else if (next.size < maxBatchUrls) {
-        next.add(id);
+      } else {
+        const activeCount = Array.from(prev).filter((existingId) =>
+          selectableIdSet.has(existingId),
+        ).length;
+        if (activeCount < maxBatchUrls) {
+          next.add(id);
+        }
       }
       return next;
     });
   };
 
-  const selectTopN = (count: number) => {
-    const next = new Set<string>();
-    for (const c of selectableCandidates.slice(0, Math.min(count, maxBatchUrls))) {
-      next.add(c.id);
+  const handleToggleSelectAll = () => {
+    if (allSelectableSelected) {
+      setSelectedIds(new Set());
+      return;
     }
-    setSelectedIds(next);
+    setSelectedIds(new Set(allAllowedCandidates.map((c) => c.id)));
   };
 
   const handleIngest = async () => {
@@ -219,7 +238,7 @@ export function AiDiscoveryPanel({
               {stage === "planning"
                 ? "1/3 Lập kế hoạch truy vấn"
                 : stage === "searching"
-                  ? "2/3 Tìm Tavily + arXiv + Semantic Scholar"
+                  ? "2/3 Tìm Tavily + arXiv + Học thuật"
                   : "3/3 Xếp hạng bge-reranker & độ uy tín"}
             </p>
           </div>
@@ -265,10 +284,15 @@ export function AiDiscoveryPanel({
               {selectableCandidates.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => selectTopN(5)}
-                  className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06] cursor-pointer"
+                  aria-pressed={allSelectableSelected}
+                  onClick={handleToggleSelectAll}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    allSelectableSelected
+                      ? "bg-[#EEF2FF] dark:bg-[#4F46E5]/20 text-[#4F46E5] dark:text-[#818CF8]"
+                      : "text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06]"
+                  }`}
                 >
-                  Chọn nhanh Top 5
+                  Tất cả
                 </button>
               )}
               {selectedIds.size > 0 && (

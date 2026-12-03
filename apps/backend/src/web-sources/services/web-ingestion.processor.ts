@@ -124,7 +124,8 @@ export class WebIngestionProcessor
     const fallbackCred = evaluateDomainCredibility(extra.domain, {
       isAcademicApi:
         payload.sourceProvider === 'arxiv' ||
-        payload.sourceProvider === 'semantic_scholar',
+        payload.sourceProvider === 'semantic_scholar' ||
+        payload.sourceProvider === 'openalex',
     });
 
     return {

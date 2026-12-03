@@ -55,11 +55,11 @@ export class WebIngestionQueueService
     private readonly eventsService: WebIngestionEventsService,
   ) {
     const rawBatchLimit = Number(
-      this.configService.get<string>('WEB_SOURCE_MAX_BATCH_URLS') ?? '10',
+      this.configService.get<string>('WEB_SOURCE_MAX_BATCH_URLS') ?? '20',
     );
     this.maxBatchUrls = Number.isFinite(rawBatchLimit) && rawBatchLimit > 0
       ? Math.min(rawBatchLimit, 25)
-      : 10;
+      : 20;
 
     const rawConvLimit = Number(
       this.configService.get<string>('WEB_SOURCE_MAX_PER_CONVERSATION') ?? '30',

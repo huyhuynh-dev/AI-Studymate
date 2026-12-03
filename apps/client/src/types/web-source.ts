@@ -1,6 +1,11 @@
 export type WebSearchScope = "auto" | "academic" | "web";
 export type WebSearchLanguagePreference = "auto" | "vi" | "en";
-export type WebSourceProvider = "tavily" | "arxiv" | "semantic_scholar" | "direct";
+export type WebSourceProvider =
+  | "tavily"
+  | "arxiv"
+  | "semantic_scholar"
+  | "openalex"
+  | "direct";
 export type WebCredibilityTier = 1 | 2 | 3;
 
 export interface WebDiscoveryCandidate {
@@ -43,7 +48,7 @@ export type WebDiscoverySseEvent =
     }
   | {
       type: "source_warning";
-      provider: "tavily" | "arxiv" | "semantic_scholar" | "reranker";
+      provider: "tavily" | "arxiv" | "semantic_scholar" | "openalex" | "reranker";
       message: string;
     }
   | {

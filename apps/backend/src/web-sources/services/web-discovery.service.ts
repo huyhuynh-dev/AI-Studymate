@@ -133,7 +133,7 @@ export class WebDiscoveryService {
       type: 'stage',
       stage: 'searching',
       message: plan.useAcademicApis
-        ? 'Đang tìm kiếm song song trên Web, arXiv và Semantic Scholar…'
+        ? 'Đang tìm kiếm song song trên Web, arXiv và thư viện học thuật…'
         : 'Đang tìm kiếm nguồn uy tín qua Tavily Search…',
     });
 

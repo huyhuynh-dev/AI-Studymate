@@ -129,17 +129,25 @@ describe('DocumentsService', () => {
     );
   });
 
-  it('getDocumentContent trả về nội dung UTF-8 đầy đủ khi tệp <= 2MB và chuyển sang readOnly khi > 2MB', async () => {
+  it('getDocumentContent trả về nội dung UTF-8 đầy đủ khi tệp <= 10MB (bao gồm tệp 3MB) và chuyển sang readOnly khi > 10MB', async () => {
     const normalRes = await service.getDocumentContent('user-1', 'doc-1');
     expect(normalRes.readOnly).toBe(false);
     expect(normalRes.isTruncated).toBe(false);
     expect(normalRes.content).toBe('# Xin chào\nNội dung');
+
+    const threeMbBuf = Buffer.alloc(3 * 1024 * 1024, 'b');
+    storageService.getObjectBuffer.mockResolvedValueOnce(threeMbBuf);
+    const mediumRes = await service.getDocumentContent('user-1', 'doc-1');
+    expect(mediumRes.readOnly).toBe(false);
+    expect(mediumRes.isTruncated).toBe(false);
+    expect(mediumRes.content.length).toBe(threeMbBuf.length);
 
     const oversizedBuf = Buffer.alloc(MAX_EDITABLE_TEXT_BYTES + 1024, 'a');
     storageService.getObjectBuffer.mockResolvedValueOnce(oversizedBuf);
     const largeRes = await service.getDocumentContent('user-1', 'doc-1');
     expect(largeRes.readOnly).toBe(true);
     expect(largeRes.isTruncated).toBe(true);
+    expect(largeRes.readOnlyReason).toContain('10 MB');
     expect(largeRes.content.length).toBeLessThan(oversizedBuf.length);
   });
 

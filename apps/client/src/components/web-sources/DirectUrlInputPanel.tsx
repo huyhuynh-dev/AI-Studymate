@@ -25,7 +25,7 @@ interface DirectUrlInputPanelProps {
 export function DirectUrlInputPanel({
   savedUrlMap,
   currentWebCount,
-  maxBatchUrls = 10,
+  maxBatchUrls = 20,
   maxPerConversation = 30,
   isSubmitting,
   onSubmit,

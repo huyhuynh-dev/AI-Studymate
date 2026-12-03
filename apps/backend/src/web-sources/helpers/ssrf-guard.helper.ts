@@ -48,7 +48,7 @@ export interface SafeFetchResponse {
 
 const DEFAULT_MAX_REDIRECTS = 5;
 const DEFAULT_TIMEOUT_MS = 20_000;
-const DEFAULT_MAX_HTML_BYTES = 5 * 1024 * 1024;
+const DEFAULT_MAX_HTML_BYTES = 15 * 1024 * 1024;
 const DEFAULT_MAX_BINARY_BYTES = 50 * 1024 * 1024;
 
 const BLOCKED_HOSTNAMES = new Set([

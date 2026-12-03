@@ -10,7 +10,7 @@ export interface WebSourceDocumentMeta {
   credibilityTier?: 1 | 2 | 3;
   credibilityScore?: number;
   extractorUsed?: string;
-  sourceProvider?: 'tavily' | 'arxiv' | 'semantic_scholar' | 'direct';
+  sourceProvider?: 'tavily' | 'arxiv' | 'semantic_scholar' | 'openalex' | 'direct';
   arxivId?: string | null;
   doi?: string | null;
   cachedFromGlobal?: boolean;

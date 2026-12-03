@@ -511,7 +511,7 @@ export class DocumentsService {
             syncError: doc.sync_error ?? null,
             readOnly: isTooLarge,
             readOnlyReason: isTooLarge
-                ? 'Tệp vượt quá giới hạn chỉnh sửa trực tiếp (2 MB) nên đang mở ở chế độ chỉ đọc (hiển thị trước 200 KB đầu).'
+                ? 'Tệp vượt quá giới hạn chỉnh sửa trực tiếp (10 MB) nên đang mở ở chế độ chỉ đọc (hiển thị trước 200 KB đầu).'
                 : null,
             isTruncated: isTooLarge,
             updatedAt: doc.updated_at,
@@ -534,7 +534,7 @@ export class DocumentsService {
         const buffer = Buffer.from(dto.content, 'utf-8');
         if (buffer.length > MAX_EDITABLE_TEXT_BYTES) {
             throw new BadRequestException(
-                'Dung lượng nội dung sau chỉnh sửa vượt quá giới hạn 2 MB cho phép chỉnh sửa trên trình duyệt'
+                'Dung lượng nội dung sau chỉnh sửa vượt quá giới hạn 10 MB cho phép chỉnh sửa trên trình duyệt'
             );
         }
 
@@ -649,7 +649,7 @@ export class DocumentsService {
 
         const buffer = Buffer.from(content, 'utf-8');
         if (buffer.length > MAX_EDITABLE_TEXT_BYTES) {
-            throw new BadRequestException('Dung lượng tài liệu vượt quá giới hạn 2 MB cho phép');
+            throw new BadRequestException('Dung lượng tài liệu vượt quá giới hạn 10 MB cho phép');
         }
 
         const documentId = randomUUID();

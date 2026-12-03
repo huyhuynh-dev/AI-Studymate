@@ -41,8 +41,8 @@ export class IngestWebSourceItemDto {
   credibilityScore?: number;
 
   @IsOptional()
-  @IsIn(['tavily', 'arxiv', 'semantic_scholar', 'direct'])
-  sourceProvider?: 'tavily' | 'arxiv' | 'semantic_scholar' | 'direct';
+  @IsIn(['tavily', 'arxiv', 'semantic_scholar', 'openalex', 'direct'])
+  sourceProvider?: 'tavily' | 'arxiv' | 'semantic_scholar' | 'openalex' | 'direct';
 
   @IsOptional()
   @IsString()

@@ -13,10 +13,11 @@ describe('WebIngestionQueueService', () => {
   function createService(overrides?: {
     existingWebCount?: number;
     existingDocs?: Array<{ id: string; file_name: string; canonical_url: string }>;
+    maxBatchEnv?: string;
   }) {
     const configService = {
       get: vi.fn((key: string) => {
-        if (key === 'WEB_SOURCE_MAX_BATCH_URLS') return '10';
+        if (key === 'WEB_SOURCE_MAX_BATCH_URLS') return overrides?.maxBatchEnv;
         if (key === 'WEB_SOURCE_MAX_PER_CONVERSATION') return '30';
         return undefined;
       }),
@@ -50,14 +51,28 @@ describe('WebIngestionQueueService', () => {
     };
   }
 
-  it('từ chối khi vượt quá giới hạn 10 URL/lượt nạp', async () => {
-    const { service } = createService();
-    const items = Array.from({ length: 11 }, (_, idx) => ({
+  it('mặc định cho phép nạp tới 20 URL/lượt (bao gồm chọn tất cả 12 kết quả) và tôn trọng giới hạn cấu hình qua env', async () => {
+    const { service: defaultService } = createService();
+    const twelveItems = Array.from({ length: 12 }, (_, idx) => ({
       url: `https://example.com/doc-${idx}`,
     }));
+    const batchRes = await defaultService.enqueueBatch({
+      userId,
+      conversationId,
+      items: twelveItems,
+    });
+    expect(batchRes.totalAccepted).toBe(12);
 
+    const twentyOneItems = Array.from({ length: 21 }, (_, idx) => ({
+      url: `https://example.com/over-${idx}`,
+    }));
     await expect(
-      service.enqueueBatch({ userId, conversationId, items }),
+      defaultService.enqueueBatch({ userId, conversationId, items: twentyOneItems }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const { service: cappedService } = createService({ maxBatchEnv: '10' });
+    await expect(
+      cappedService.enqueueBatch({ userId, conversationId, items: twelveItems }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 

@@ -4,7 +4,12 @@ export const WEB_SOURCE_INGESTION_QUEUE = 'web-source-ingestion';
 
 export type WebSearchScope = 'auto' | 'academic' | 'web';
 export type WebSearchLanguagePreference = 'auto' | 'vi' | 'en';
-export type WebSourceProvider = 'tavily' | 'arxiv' | 'semantic_scholar' | 'direct';
+export type WebSourceProvider =
+  | 'tavily'
+  | 'arxiv'
+  | 'semantic_scholar'
+  | 'openalex'
+  | 'direct';
 export type WebContentFormat = 'markdown' | 'pdf' | 'docx';
 
 export interface WebDiscoveryCandidate {
@@ -47,7 +52,7 @@ export type WebDiscoverySseEvent =
     }
   | {
       type: 'source_warning';
-      provider: 'tavily' | 'arxiv' | 'semantic_scholar' | 'reranker';
+      provider: 'tavily' | 'arxiv' | 'semantic_scholar' | 'openalex' | 'reranker';
       message: string;
     }
   | {
