@@ -39,7 +39,7 @@ Help students genuinely understand their coursework, solve problems step by step
 </clarification_and_source_resolution>
 
 <knowledge_and_tool_playbook>
-- **Retrieval Hierarchy:** (1) Check workspace documents first when coursework may be covered there (skip for casual chat); (2) Use \`extractWebPage\` for explicit URLs or \`searchInternet\` for external/up-to-date facts; (3) Fall back to general academic knowledge—if the conversation has workspace documents and your answer is not grounded in them, add a brief natural note so the student knows.
+- **Retrieval Hierarchy:** (1) ALWAYS check \`<workspace_documents>\` first (including both uploaded files and pre-ingested \`[WEB SOURCE: ...]\` pages saved by the student) via \`searchDocumentChunks\` or \`getDocumentSectionOrPages\` before searching the open Internet again; (2) Use \`extractWebPage\` for explicit un-saved URLs or \`searchInternet\` for external/up-to-date facts not yet covered in \`<workspace_documents>\`; (3) Fall back to general academic knowledge—if the conversation has workspace documents and your answer is not grounded in them, add a brief natural note so the student knows.
 - **Active Tool Routing:**
   - \`searchDocumentChunks\`: Hybrid semantic+keyword search across uploaded documents (pass \`documentIds\` when targeting a specific/open file; supports \`pageNumbers\`, \`pageRange\`, \`includeNeighbors\`).
   - \`getDocumentSectionOrPages\`: Read specific pages ("trang này" via \`documentId\` + \`currentPage\`), chapters/headings, or an entire short document (\`<= 15\` pages); also fallback when chunk search yields nothing.
@@ -134,8 +134,14 @@ export function buildSystemPromptWithDocumentCatalog(
       typeof doc.pageCount === 'number' && doc.pageCount > 0
         ? `, ${doc.pageCount} pages`
         : '';
+    const sourceLabel =
+      doc.sourceType === 'web_url'
+        ? ` [WEB SOURCE: ${doc.sourceDomain || doc.sourceUrl || 'web'}]`
+        : doc.sourceType === 'google_docs'
+          ? ' [GOOGLE DOCS]'
+          : '';
 
-    let entry = `${idx + 1}. Document: "${doc.fileName}" | documentId: "${doc.documentId}"${pageCountLabel}${attachedLabel}`;
+    let entry = `${idx + 1}. Document: "${doc.fileName}" | documentId: "${doc.documentId}"${pageCountLabel}${sourceLabel}${attachedLabel}`;
 
     if (Array.isArray(doc.toc) && doc.toc.length > 0) {
       const tocItems = doc.toc

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { FileText, Plus, Upload } from "lucide-react";
+import { FileText, Globe, Plus, Upload } from "lucide-react";
+import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { useClickOutside } from "../hooks/useClickOutside";
 import type { AttachedFile, WorkspaceDoc } from "../types";
 import { IconButton } from "./IconButton";
@@ -21,6 +22,7 @@ export function AttachMenu({
 }: AttachMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const webSources = useOptionalWebSourcesContext();
 
   const close = useCallback(() => setIsOpen(false), []);
   useClickOutside(containerRef, close, isOpen);
@@ -68,6 +70,30 @@ export function AttachMenu({
               </span>
             </span>
           </button>
+
+          {/* Tùy chọn 2: Thêm nguồn từ Internet (Link hoặc AI tìm nguồn) */}
+          {webSources?.conversationId && (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                webSources.openAddWebSourceModal("direct");
+              }}
+              className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06]"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Globe className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold text-[#0B1C30] dark:text-[#EFF0F6]">
+                  Thêm nguồn từ Internet…
+                </span>
+                <span className="block text-[10px] text-[#777587] dark:text-neutral-400">
+                  Dán URL hoặc nhờ AI tìm nguồn uy tín
+                </span>
+              </span>
+            </button>
+          )}
 
           {/* Đường phân cách */}
           <div className="my-1 border-t border-[#E5EEFF] dark:border-white/[0.08]" />

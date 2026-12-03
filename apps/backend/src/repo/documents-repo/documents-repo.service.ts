@@ -172,6 +172,59 @@ export class DocumentsRepoService {
         });
     }
 
+    async findByConversationAndCanonicalUrl(
+        conversationId: string,
+        userId: string,
+        canonicalUrl: string,
+    ): Promise<DocumentResponse | null> {
+        const doc = await this.prisma.document.findFirst({
+            where: {
+                conversation_id: conversationId,
+                user_id: userId,
+                canonical_url: canonicalUrl,
+            },
+        });
+        return doc ? serializeDocument(doc) : null;
+    }
+
+    async findByConversationAndCanonicalUrls(
+        conversationId: string,
+        userId: string,
+        canonicalUrls: string[],
+    ): Promise<Array<Pick<Document, 'id' | 'file_name' | 'canonical_url' | 'source_url' | 'embed_status' | 'ocr_status'>>> {
+        if (!canonicalUrls.length) {
+            return [];
+        }
+        return await this.prisma.document.findMany({
+            where: {
+                conversation_id: conversationId,
+                user_id: userId,
+                canonical_url: { in: canonicalUrls },
+            },
+            select: {
+                id: true,
+                file_name: true,
+                canonical_url: true,
+                source_url: true,
+                embed_status: true,
+                ocr_status: true,
+            },
+        });
+    }
+
+    async countWebSourcesByConversation(
+        conversationId: string,
+        userId: string,
+    ): Promise<number> {
+        return await this.prisma.document.count({
+            where: {
+                conversation_id: conversationId,
+                user_id: userId,
+                source_type: 'web_url',
+            },
+        });
+    }
+
     async updateDocument(
         documentId: string,
         userId: string,

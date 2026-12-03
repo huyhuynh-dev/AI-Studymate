@@ -79,6 +79,12 @@ export interface PromptPayloadMap {
     previousSummary?: string;
     maxSummaryChars?: number;
   };
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    userQuery: string;
+    searchScope: 'auto' | 'academic' | 'web';
+    languagePreference?: 'auto' | 'vi' | 'en';
+    existingDomains?: string[];
+  };
 }
 
 export type FeatureKey = keyof PromptPayloadMap;

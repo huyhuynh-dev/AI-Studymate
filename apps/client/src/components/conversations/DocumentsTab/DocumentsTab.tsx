@@ -16,6 +16,8 @@ import {
   Eye,
   Layers,
   Globe,
+  ExternalLink,
+  Link2,
   MoreVertical,
   Pencil,
 } from "lucide-react";
@@ -28,8 +30,14 @@ import {
 import { ConfirmDialog, FloatingActionMenu, FloatingActionMenuItem, computeFloatingMenuPosition, type FloatingMenuPosition } from "@/components/ui";
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
+import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { DocumentViewerKind } from "@/contexts/workspace-context.types";
+import {
+  getWebSourceDomain,
+  getWebSourceUrl,
+  isWebSourceDocument,
+} from "@/lib/web-source-url.helper";
 import { DocumentsSkeleton } from "./DocumentsSkeleton";
 import { RenameDocumentModal } from "./RenameDocumentModal";
 import ImportGoogleDocModal from "./word/ImportGoogleDocModal";
@@ -198,11 +206,12 @@ export default function DocumentsTab({
   } | null>(null);
   const [pendingCitationTarget, setPendingCitationTarget] =
     useState<EditorCitationTarget | null>(null);
-  const [filterType, setFilterType] = useState<"all" | "pdf" | "image">("all");
+  const [filterType, setFilterType] = useState<"all" | "pdf" | "image" | "web">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const { setIsViewingDocument, setFocusMode } = useFocusMode();
   const { activeTarget, consumeActiveTarget } = useCitationNavigation();
   const workspaceStore = useWorkspaceContextStore();
+  const webSources = useOptionalWebSourcesContext();
 
   // Tự động mở tài liệu tương ứng khi người dùng click vào trích dẫn từ Chatbox (bỏ qua nếu mở ở cột phải)
   useEffect(() => {
@@ -329,17 +338,29 @@ export default function DocumentsTab({
     [documents]
   );
 
+  const webCount = useMemo(
+    () => documents.filter((doc) => isWebSourceDocument(doc)).length,
+    [documents]
+  );
+
   const filteredDocuments = useMemo(() => {
     let result = documents;
     if (filterType === "pdf") {
       result = result.filter((doc) => !doc.mime_type.startsWith("image/"));
-    }
-    if (filterType === "image") {
+    } else if (filterType === "image") {
       result = result.filter((doc) => doc.mime_type.startsWith("image/"));
+    } else if (filterType === "web") {
+      result = result.filter((doc) => isWebSourceDocument(doc));
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      result = result.filter((doc) => doc.file_name.toLowerCase().includes(q));
+      result = result.filter((doc) => {
+        const domain = getWebSourceDomain(doc)?.toLowerCase() ?? "";
+        return (
+          doc.file_name.toLowerCase().includes(q) ||
+          domain.includes(q)
+        );
+      });
     }
     return result;
   }, [documents, filterType, searchQuery]);
@@ -750,6 +771,19 @@ export default function DocumentsTab({
             <span>Tải lên tài liệu</span>
           </button>
 
+          {webSources?.conversationId && (
+            <button
+              type="button"
+              onClick={() => webSources.openAddWebSourceModal("discover")}
+              aria-label="Thêm nguồn tri thức từ Internet"
+              title="Dán link hoặc nhờ AI tìm nguồn Web"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-4 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
+            >
+              <Link2 aria-hidden="true" className="h-4 w-4" />
+              <span>Nguồn Web</span>
+            </button>
+          )}
+
           {onImportGoogleDoc && (
             <button
               type="button"
@@ -891,10 +925,41 @@ export default function DocumentsTab({
                     Ảnh (<span className="tabular-nums">{imageCount}</span>)
                   </span>
                 </button>
+
+                {/* Nút: Nguồn Web */}
+                <button
+                  type="button"
+                  onClick={() => setFilterType("web")}
+                  aria-pressed={filterType === "web"}
+                  title={`Nguồn từ Internet (${webCount})`}
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                    filterType === "web"
+                      ? "bg-white dark:bg-[#232838] text-sky-600 dark:text-sky-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
+                      : "text-text-muted hover:text-text-primary"
+                  }`}
+                >
+                  <Link2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Nguồn Web (<span className="tabular-nums">{webCount}</span>)
+                  </span>
+                </button>
               </div>
             }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {webSources?.conversationId && (
+              <button
+                type="button"
+                onClick={() => webSources.openAddWebSourceModal("discover")}
+                aria-label="Thêm nguồn tri thức từ Internet"
+                title="Dán link hoặc nhờ AI tìm nguồn Web"
+                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-3.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+              >
+                <Link2 aria-hidden="true" className="h-4 w-4" />
+                <span className="hidden sm:inline">Nguồn Web</span>
+              </button>
+            )}
+
             {onImportGoogleDoc && (
               <button
                 type="button"
@@ -996,15 +1061,25 @@ export default function DocumentsTab({
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-neutral-800 shadow-2xs border border-black/[0.06] dark:border-white/[0.08] text-neutral-400 mb-3">
               {filterType === "pdf" ? (
                 <FileText className="h-6 w-6 text-rose-500" />
+              ) : filterType === "web" ? (
+                <Link2 className="h-6 w-6 text-sky-500" />
               ) : (
                 <ImageIcon className="h-6 w-6 text-emerald-500" />
               )}
             </div>
             <p className="text-sm font-semibold font-heading text-neutral-900 dark:text-white">
-              Không có {filterType === "pdf" ? "tài liệu văn bản" : "hình ảnh"} nào
+              Không có{" "}
+              {filterType === "pdf"
+                ? "tài liệu văn bản"
+                : filterType === "web"
+                  ? "nguồn Web"
+                  : "hình ảnh"}{" "}
+              nào
             </p>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học.
+              {filterType === "web"
+                ? "Chưa có nguồn Web nào được thêm vào phiên học này."
+                : "Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học."}
             </p>
             <button
               type="button"
@@ -1021,6 +1096,8 @@ export default function DocumentsTab({
             const isDocx = isDocxDocument(doc);
             const isLegacyWord = isLegacyWordOrOdtDocument(doc);
             const isGoogleDoc = isGoogleDocsImported(doc);
+            const isWebDoc = isWebSourceDocument(doc);
+            const webDomain = isWebDoc ? getWebSourceDomain(doc) : null;
             const textProfile = resolveDocumentEditorProfile(doc);
             const isEditableText = textProfile.mode !== "unsupported";
             const formatBadge = getDocumentFormatBadge(doc);
@@ -1065,6 +1142,15 @@ export default function DocumentsTab({
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
                           <Globe aria-hidden="true" className="h-2.5 w-2.5" />
                           Google Docs
+                        </span>
+                      )}
+                      {isWebDoc && (
+                        <span
+                          title={getWebSourceUrl(doc) ?? webDomain ?? "Nguồn Web"}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                        >
+                          <Globe aria-hidden="true" className="h-2.5 w-2.5" />
+                          <span>Web{webDomain ? ` · ${webDomain}` : ""}</span>
                         </span>
                       )}
                     </div>
@@ -1155,6 +1241,21 @@ export default function DocumentsTab({
                   }}
                 >
                   Mở xem / sửa
+                </FloatingActionMenuItem>
+              )}
+
+              {getWebSourceUrl(activeMenuDoc) && (
+                <FloatingActionMenuItem
+                  icon={<ExternalLink className="h-4 w-4" />}
+                  onClick={() => {
+                    const sourceUrl = getWebSourceUrl(activeMenuDoc);
+                    setMenuState(null);
+                    if (sourceUrl) {
+                      window.open(sourceUrl, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                >
+                  Mở trang gốc
                 </FloatingActionMenuItem>
               )}
 

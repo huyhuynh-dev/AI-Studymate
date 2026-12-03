@@ -151,3 +151,8 @@ export type AgentTrace = Prisma.AgentTraceModel
  * 
  */
 export type UserWorkspaceState = Prisma.UserWorkspaceStateModel
+/**
+ * Model WebSourceCache
+ * 
+ */
+export type WebSourceCache = Prisma.WebSourceCacheModel

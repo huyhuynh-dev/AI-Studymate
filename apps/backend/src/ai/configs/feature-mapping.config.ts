@@ -73,6 +73,14 @@ export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
       ollama: { think: false },
     },
   },
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    profile: 'FAST',
+    temperature: 0.1,
+    maxRetries: 1,
+    providerOptions: {
+      ollama: { think: false },
+    },
+  },
   DOCUMENT_RERANK: {
     profile: 'RERANK',
     maxRetries: 1,

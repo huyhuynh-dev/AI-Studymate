@@ -30,7 +30,7 @@ export interface ViewingDocumentContext {
 
 export interface DocumentsTabContextSlice {
   viewMode: "list" | "viewer";
-  filterType: "all" | "pdf" | "image";
+  filterType: "all" | "pdf" | "image" | "web";
   totalCount: number;
   visibleCount: number;
   viewingDocument?: ViewingDocumentContext | null;

@@ -17,6 +17,7 @@ import {
   type DocumentCitationItem,
   type WebCitationItem,
 } from "@/lib/citation-parser";
+import { SaveWebSourceButton } from "./SaveWebSourceButton";
 
 interface CollapsibleSourceBarProps {
   citedList: CitationBadgeMeta[];
@@ -247,9 +248,18 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
                           {locationLabel}
                         </span>
                       ) : webItem?.domain ? (
-                        <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30">
-                          {webItem.domain}
-                        </span>
+                        <>
+                          <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30">
+                            {webItem.domain}
+                          </span>
+                          <SaveWebSourceButton
+                            url={webItem.url}
+                            title={webItem.title}
+                            favicon={webItem.favicon}
+                            publishedDate={webItem.publishedDate}
+                            compact
+                          />
+                        </>
                       ) : null}
                       <ArrowUpRight className="h-3.5 w-3.5 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
                     </div>

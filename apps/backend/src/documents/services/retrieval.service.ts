@@ -73,6 +73,9 @@ export interface AvailableDocumentItem {
   fileName: string;
   uploadedAt: Date;
   pageCount?: number | null;
+  sourceType?: string | null;
+  sourceUrl?: string | null;
+  sourceDomain?: string | null;
   toc?: AvailableDocumentTocItem[];
 }
 
@@ -246,6 +249,9 @@ export class RetrievalService {
         uploaded_at: true,
         page_count: true,
         doc_metadata: true,
+        source_type: true,
+        source_url: true,
+        source_meta: true,
       },
       orderBy: {
         uploaded_at: 'asc',
@@ -276,11 +282,33 @@ export class RetrievalService {
           }));
       }
 
+      const rawMetaDomain =
+        doc.source_meta &&
+        typeof doc.source_meta === 'object' &&
+        !Array.isArray(doc.source_meta) &&
+        typeof (doc.source_meta as Record<string, unknown>).domain === 'string'
+          ? String((doc.source_meta as Record<string, unknown>).domain)
+          : null;
+      let fallbackUrlDomain: string | null = null;
+      if (!rawMetaDomain && doc.source_url) {
+        try {
+          fallbackUrlDomain = new URL(doc.source_url).hostname.replace(
+            /^www\./i,
+            '',
+          );
+        } catch {
+          fallbackUrlDomain = null;
+        }
+      }
+
       return {
         documentId: doc.id,
         fileName: doc.file_name,
         uploadedAt: doc.uploaded_at,
         pageCount: doc.page_count ?? null,
+        sourceType: doc.source_type ?? 'upload',
+        sourceUrl: doc.source_url ?? null,
+        sourceDomain: rawMetaDomain ?? fallbackUrlDomain,
         toc,
       };
     });

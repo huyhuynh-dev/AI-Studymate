@@ -24,6 +24,10 @@ import {
   queryDecomposeSchema,
   type QueryDecomposeOutput,
 } from './query-decompose.schema.js';
+import {
+  webSourceDiscoveryPlanSchema,
+  type WebSourceDiscoveryPlanOutput,
+} from './web-source-discovery.schema.js';
 
 export * from './blocknote.schema.js';
 export * from './quiz-ai.schema.js';
@@ -31,6 +35,7 @@ export * from './flashcard-ai.schema.js';
 export * from './chat-agent.schema.js';
 export * from './vision-ingestion.schema.js';
 export * from './query-decompose.schema.js';
+export * from './web-source-discovery.schema.js';
 
 export interface FeatureOutputMap {
   SUMMARIZE_GENERATE: SummaryOutput;
@@ -41,6 +46,7 @@ export interface FeatureOutputMap {
   FOLLOW_UP_SUGGESTIONS: FollowUpSuggestionsOutput;
   VISION_OCR: VisionIngestionOutput;
   QUERY_DECOMPOSE: QueryDecomposeOutput;
+  WEB_SOURCE_DISCOVERY_PLAN: WebSourceDiscoveryPlanOutput;
 }
 
 export type StructuredFeatureKey = keyof FeatureOutputMap;
@@ -104,6 +110,12 @@ export const FEATURE_SCHEMAS: {
     schemaName: 'QueryDecomposition',
     schemaDescription:
       'Phân rã câu hỏi đa ý và mở rộng từ khóa chuyên ngành phục vụ truy xuất Hybrid RAG',
+  },
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    schema: webSourceDiscoveryPlanSchema,
+    schemaName: 'WebSourceDiscoveryPlan',
+    schemaDescription:
+      'Kế hoạch truy vấn đa nguồn và phân loại ý định học thuật cho AI Web Source Discovery',
   },
 };
 

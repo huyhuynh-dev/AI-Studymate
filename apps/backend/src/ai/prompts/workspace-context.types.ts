@@ -39,7 +39,7 @@ export interface ResolvedWorkspaceInventory {
 
 export interface ResolvedDocumentsViewContext {
   viewMode: 'list' | 'viewer';
-  filterType?: 'all' | 'pdf' | 'image';
+  filterType?: 'all' | 'pdf' | 'image' | 'web';
   visibleCount?: number;
   viewingDocument?: {
     documentId: string;

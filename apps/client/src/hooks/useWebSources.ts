@@ -1,0 +1,597 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDocuments } from "@/hooks/useDocuments";
+import { useToast } from "@/hooks/useToast";
+import {
+  canonicalizeWebUrl,
+  getWebSourceUrl,
+  isWebSourceDocument,
+} from "@/lib/web-source-url.helper";
+import { publishWorkspaceSync } from "@/lib/workspace-sync";
+import {
+  extractWebSourcesApiError,
+  webSourcesApi,
+} from "@/services/webSources.api";
+import type { DocumentItem } from "@/types/document";
+import type {
+  DiscoverWebSourcesParams,
+  IngestWebSourceItemInput,
+  WebDiscoveryCandidate,
+  WebIngestBatchSnapshot,
+  WebSearchLanguagePreference,
+  WebSearchScope,
+} from "@/types/web-source";
+
+export type AddWebSourceModalTab = "direct" | "discover" | "progress";
+
+const IN_PROGRESS_STATUSES = new Set([
+  "queued",
+  "fetching",
+  "extracting",
+  "embedding",
+]);
+
+export function useWebSources(conversationId?: string | null) {
+  const {
+    documents,
+    isLoading: isLoadingDocuments,
+    deleteDocument,
+    refresh: mutateDocuments,
+  } = useDocuments(conversationId);
+  const toast = useToast();
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalTab, setModalTab] = useState<AddWebSourceModalTab>("direct");
+  const [isMinimizedInBackground, setIsMinimizedInBackground] = useState(false);
+
+  // Discovery state
+  const [discoveryQuery, setDiscoveryQuery] = useState("");
+  const [discoveryScope, setDiscoveryScope] = useState<WebSearchScope>("auto");
+  const [discoveryLanguage, setDiscoveryLanguage] =
+    useState<WebSearchLanguagePreference>("auto");
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoveryStage, setDiscoveryStage] = useState<
+    "idle" | "planning" | "searching" | "ranking"
+  >("idle");
+  const [discoveryStageMessage, setDiscoveryStageMessage] = useState<
+    string | null
+  >(null);
+  const [discoveryPlanSummary, setDiscoveryPlanSummary] = useState<
+    string | null
+  >(null);
+  const [discoveryWarnings, setDiscoveryWarnings] = useState<string[]>([]);
+  const [discoveryCandidates, setDiscoveryCandidates] = useState<
+    WebDiscoveryCandidate[]
+  >([]);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+
+  // Ingest batch state scoped by conversationId
+  const [batchesByConversation, setBatchesByConversation] = useState<
+    Record<string, WebIngestBatchSnapshot>
+  >({});
+  const [isSubmittingIngest, setIsSubmittingIngest] = useState(false);
+  const [isBatchStreaming, setIsBatchStreaming] = useState(false);
+  const [ingestError, setIngestError] = useState<string | null>(null);
+  const [quickSavingCanonicals, setQuickSavingCanonicals] = useState<
+    Record<string, boolean>
+  >({});
+
+  const discoverAbortRef = useRef<AbortController | null>(null);
+  const batchAbortRefs = useRef<Record<string, AbortController>>({});
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const discoverCtrl = discoverAbortRef.current;
+    const batchCtrls = batchAbortRefs.current;
+    return () => {
+      mountedRef.current = false;
+      discoverCtrl?.abort();
+      for (const ctrl of Object.values(batchCtrls)) {
+        ctrl.abort();
+      }
+    };
+  }, []);
+
+  const activeBatch = useMemo(() => {
+    if (!conversationId) return null;
+    return batchesByConversation[conversationId] ?? null;
+  }, [batchesByConversation, conversationId]);
+
+  const webSourceDocuments = useMemo<DocumentItem[]>(
+    () => documents.filter((doc) => isWebSourceDocument(doc)),
+    [documents],
+  );
+
+  // Tập URL đã chuẩn hóa có sẵn trong phiên học hiện tại (từ documents hoặc mới hoàn tất)
+  const savedUrlMap = useMemo(() => {
+    const map = new Map<string, { documentId: string; fileName: string }>();
+    for (const doc of documents) {
+      const rawUrl = doc.canonical_url || getWebSourceUrl(doc);
+      if (!rawUrl) continue;
+      const canonical = canonicalizeWebUrl(rawUrl) ?? rawUrl;
+      map.set(canonical, { documentId: doc.id, fileName: doc.file_name });
+    }
+    if (activeBatch) {
+      for (const item of activeBatch.items) {
+        if (
+          (item.status === "ready" || item.status === "duplicate") &&
+          item.documentId
+        ) {
+          map.set(item.canonicalUrl, {
+            documentId: item.documentId,
+            fileName: item.fileName ?? item.title,
+          });
+        }
+      }
+    }
+    return map;
+  }, [documents, activeBatch]);
+
+  const backgroundProgressSummary = useMemo(() => {
+    if (!activeBatch) {
+      return { total: 0, done: 0, failed: 0, active: 0 };
+    }
+    let done = 0;
+    let failed = 0;
+    let active = 0;
+    for (const item of activeBatch.items) {
+      if (item.status === "ready" || item.status === "duplicate") {
+        done += 1;
+      } else if (item.status === "failed") {
+        failed += 1;
+      } else if (IN_PROGRESS_STATUSES.has(item.status)) {
+        active += 1;
+      }
+    }
+    return {
+      total: activeBatch.items.length,
+      done,
+      failed,
+      active,
+    };
+  }, [activeBatch]);
+
+  const updateBatchSnapshot = useCallback(
+    (convId: string, snapshot: WebIngestBatchSnapshot) => {
+      if (!mountedRef.current) return;
+      setBatchesByConversation((prev) => ({
+        ...prev,
+        [convId]: snapshot,
+      }));
+    },
+    [],
+  );
+
+  const attachBatchSseListener = useCallback(
+    (convId: string, batchId: string) => {
+      batchAbortRefs.current[batchId]?.abort();
+      const controller = new AbortController();
+      batchAbortRefs.current[batchId] = controller;
+      setIsBatchStreaming(true);
+
+      void (async () => {
+        try {
+          await webSourcesApi.streamBatchProgress(
+            batchId,
+            (event) => {
+              if (!mountedRef.current) return;
+              if (event.type === "snapshot") {
+                updateBatchSnapshot(convId, event.batch);
+              } else if (event.type === "item_updated") {
+                setBatchesByConversation((prev) => {
+                  const current = prev[convId];
+                  if (!current || current.batchId !== event.batchId) {
+                    return prev;
+                  }
+                  return {
+                    ...prev,
+                    [convId]: {
+                      ...current,
+                      updatedAt: event.item.updatedAt,
+                      items: current.items.map((it) =>
+                        it.itemId === event.item.itemId ? event.item : it,
+                      ),
+                    },
+                  };
+                });
+                if (event.item.status === "ready") {
+                  void mutateDocuments();
+                  if (event.item.documentId) {
+                    publishWorkspaceSync({
+                      resource: "document",
+                      action: "created",
+                      entityId: event.item.documentId,
+                      conversationId: convId,
+                      occurredAt: event.item.updatedAt || new Date().toISOString(),
+                      title: event.item.fileName ?? event.item.title,
+                    });
+                  }
+                }
+              } else if (event.type === "batch_completed") {
+                updateBatchSnapshot(convId, event.batch);
+                void mutateDocuments();
+                const readyCount = event.batch.items.filter(
+                  (i) => i.status === "ready",
+                ).length;
+                const failCount = event.batch.items.filter(
+                  (i) => i.status === "failed",
+                ).length;
+                if (readyCount > 0 && failCount === 0) {
+                  toast.show(
+                    "success",
+                    `Đã nạp thành công ${readyCount} nguồn Web vào phiên học.`,
+                  );
+                } else if (readyCount > 0 && failCount > 0) {
+                  toast.show(
+                    "success",
+                    `Đã nạp ${readyCount} nguồn Web (${failCount} liên kết gặp lỗi).`,
+                  );
+                } else if (failCount > 0) {
+                  toast.show(
+                    "error",
+                    `Không thể trích xuất ${failCount} liên kết đã chọn.`,
+                  );
+                }
+              }
+            },
+            controller.signal,
+          );
+        } catch (err: unknown) {
+          if (controller.signal.aborted || !mountedRef.current) return;
+          setIngestError(
+            extractWebSourcesApiError(
+              err,
+              "Mất kết nối theo dõi tiến trình nạp nguồn Web.",
+            ),
+          );
+        } finally {
+          if (mountedRef.current) {
+            setIsBatchStreaming(false);
+          }
+          if (batchAbortRefs.current[batchId] === controller) {
+            delete batchAbortRefs.current[batchId];
+          }
+        }
+      })();
+    },
+    [mutateDocuments, toast, updateBatchSnapshot],
+  );
+
+  const openAddWebSourceModal = useCallback(
+    (tab: AddWebSourceModalTab = "direct") => {
+      setIsMinimizedInBackground(false);
+      setModalTab(tab);
+      setIsModalOpen(true);
+    },
+    [],
+  );
+
+  const openBatchProgressView = useCallback(() => {
+    setIsMinimizedInBackground(false);
+    setModalTab("progress");
+    setIsModalOpen(true);
+  }, []);
+
+  const closeAddWebSourceModal = useCallback(() => {
+    if (backgroundProgressSummary.active > 0) {
+      setIsMinimizedInBackground(true);
+    }
+    setIsModalOpen(false);
+  }, [backgroundProgressSummary.active]);
+
+  const minimizeModalToBackground = useCallback(() => {
+    setIsMinimizedInBackground(true);
+    setIsModalOpen(false);
+  }, []);
+
+  const cancelDiscovery = useCallback(() => {
+    discoverAbortRef.current?.abort();
+    discoverAbortRef.current = null;
+    setIsDiscovering(false);
+  }, []);
+
+  const startDiscovery = useCallback(
+    async (override?: Partial<DiscoverWebSourcesParams>) => {
+      const targetConvId = override?.conversationId ?? conversationId;
+      const q = (override?.query ?? discoveryQuery).trim();
+      const scope = override?.scope ?? discoveryScope;
+      const language = override?.language ?? discoveryLanguage;
+
+      if (!targetConvId || q.length < 2) {
+        setDiscoveryError("Vui lòng nhập mô tả chủ đề ít nhất 2 ký tự.");
+        return;
+      }
+
+      discoverAbortRef.current?.abort();
+      const controller = new AbortController();
+      discoverAbortRef.current = controller;
+
+      setIsDiscovering(true);
+      setDiscoveryStage("planning");
+      setDiscoveryStageMessage("Đang khởi tạo tìm kiếm nguồn…");
+      setDiscoveryPlanSummary(null);
+      setDiscoveryWarnings([]);
+      setDiscoveryCandidates([]);
+      setDiscoveryError(null);
+
+      try {
+        await webSourcesApi.streamDiscover(
+          {
+            conversationId: targetConvId,
+            query: q,
+            scope,
+            language,
+          },
+          (event) => {
+            if (!mountedRef.current) return;
+            if (event.type === "stage") {
+              setDiscoveryStage(event.stage);
+              setDiscoveryStageMessage(event.message);
+            } else if (event.type === "plan") {
+              setDiscoveryPlanSummary(event.reasoningSummary);
+            } else if (event.type === "source_warning") {
+              setDiscoveryWarnings((prev) =>
+                prev.includes(event.message) ? prev : [...prev, event.message],
+              );
+            } else if (event.type === "result") {
+              setDiscoveryCandidates(event.candidates);
+            } else if (event.type === "error") {
+              setDiscoveryError(event.message);
+            }
+          },
+          controller.signal,
+        );
+      } catch (err: unknown) {
+        if (!controller.signal.aborted && mountedRef.current) {
+          setDiscoveryError(
+            extractWebSourcesApiError(
+              err,
+              "Không thể tìm kiếm nguồn từ Internet.",
+            ),
+          );
+        }
+      } finally {
+        if (mountedRef.current) {
+          setIsDiscovering(false);
+          setDiscoveryStage("idle");
+        }
+        if (discoverAbortRef.current === controller) {
+          discoverAbortRef.current = null;
+        }
+      }
+    },
+    [conversationId, discoveryLanguage, discoveryQuery, discoveryScope],
+  );
+
+  const startIngestBatch = useCallback(
+    async (
+      items: IngestWebSourceItemInput[],
+      opts?: { minimizeImmediately?: boolean },
+    ): Promise<WebIngestBatchSnapshot | null> => {
+      if (!conversationId) {
+        toast.show("error", "Hãy mở một cuộc trò chuyện trước khi thêm nguồn.");
+        return null;
+      }
+
+      setIsSubmittingIngest(true);
+      setIngestError(null);
+
+      try {
+        const res = await webSourcesApi.ingest(conversationId, items);
+        updateBatchSnapshot(conversationId, res.snapshot);
+
+        if (opts?.minimizeImmediately) {
+          setIsMinimizedInBackground(true);
+          setIsModalOpen(false);
+        } else {
+          setIsMinimizedInBackground(false);
+          setModalTab("progress");
+          setIsModalOpen(true);
+        }
+
+        if (res.totalAccepted > 0) {
+          attachBatchSseListener(conversationId, res.batchId);
+        } else if (res.duplicatesSkipped > 0) {
+          toast.show(
+            "success",
+            "Tất cả liên kết đều đã có trong phiên học.",
+          );
+        }
+
+        return res.snapshot;
+      } catch (err: unknown) {
+        const msg = extractWebSourcesApiError(
+          err,
+          "Không thể bắt đầu nạp nguồn Web.",
+        );
+        setIngestError(msg);
+        toast.show("error", msg);
+        return null;
+      } finally {
+        if (mountedRef.current) {
+          setIsSubmittingIngest(false);
+        }
+      }
+    },
+    [attachBatchSseListener, conversationId, toast, updateBatchSnapshot],
+  );
+
+  const retryBatchItem = useCallback(
+    async (itemId: string) => {
+      if (!conversationId || !activeBatch) return;
+      setIngestError(null);
+      try {
+        const updated = await webSourcesApi.retryBatchItem(
+          activeBatch.batchId,
+          itemId,
+        );
+        updateBatchSnapshot(conversationId, updated);
+        attachBatchSseListener(conversationId, activeBatch.batchId);
+      } catch (err: unknown) {
+        const msg = extractWebSourcesApiError(
+          err,
+          "Không thể thử lại liên kết này.",
+        );
+        setIngestError(msg);
+        toast.show("error", msg);
+      }
+    },
+    [activeBatch, attachBatchSseListener, conversationId, toast, updateBatchSnapshot],
+  );
+
+  const removeBatchItem = useCallback(
+    async (itemId: string) => {
+      if (!conversationId || !activeBatch) return;
+      try {
+        const updated = await webSourcesApi.removeBatchItem(
+          activeBatch.batchId,
+          itemId,
+        );
+        updateBatchSnapshot(conversationId, updated);
+      } catch (err: unknown) {
+        toast.show(
+          "error",
+          extractWebSourcesApiError(err, "Không thể gỡ liên kết khỏi danh sách."),
+        );
+      }
+    },
+    [activeBatch, conversationId, toast, updateBatchSnapshot],
+  );
+
+  const dismissFinishedBatch = useCallback(() => {
+    if (!conversationId) return;
+    setBatchesByConversation((prev) => {
+      const next = { ...prev };
+      delete next[conversationId];
+      return next;
+    });
+    setIsMinimizedInBackground(false);
+    setModalTab("direct");
+  }, [conversationId]);
+
+  const getUrlSaveState = useCallback(
+    (rawUrl: string): "saved" | "saving" | "idle" => {
+      const canonical = canonicalizeWebUrl(rawUrl) ?? rawUrl.trim();
+      if (!canonical) return "idle";
+      if (savedUrlMap.has(canonical)) return "saved";
+      if (quickSavingCanonicals[canonical]) return "saving";
+      if (activeBatch) {
+        const activeItem = activeBatch.items.find(
+          (i) => i.canonicalUrl === canonical,
+        );
+        if (activeItem && IN_PROGRESS_STATUSES.has(activeItem.status)) {
+          return "saving";
+        }
+      }
+      return "idle";
+    },
+    [activeBatch, quickSavingCanonicals, savedUrlMap],
+  );
+
+  const quickSaveWebUrl = useCallback(
+    async (item: IngestWebSourceItemInput) => {
+      if (!conversationId) return;
+      const canonical = canonicalizeWebUrl(item.url) ?? item.url.trim();
+      if (!canonical) return;
+
+      if (savedUrlMap.has(canonical)) {
+        toast.show("success", "Nguồn Web này đã có trong phiên học.");
+        return;
+      }
+
+      setQuickSavingCanonicals((prev) => ({ ...prev, [canonical]: true }));
+      try {
+        const res = await webSourcesApi.ingest(conversationId, [item]);
+        updateBatchSnapshot(conversationId, res.snapshot);
+
+        if (res.duplicatesSkipped > 0 && res.totalAccepted === 0) {
+          toast.show("success", "Liên kết đã tồn tại trong phiên học.");
+          return;
+        }
+
+        toast.show(
+          "success",
+          `Đang lưu "${item.title || canonical}" vào kho nguồn…`,
+        );
+        if (res.totalAccepted > 0) {
+          attachBatchSseListener(conversationId, res.batchId);
+        }
+      } catch (err: unknown) {
+        toast.show(
+          "error",
+          extractWebSourcesApiError(err, "Không thể lưu nguồn Web."),
+        );
+      } finally {
+        if (mountedRef.current) {
+          setQuickSavingCanonicals((prev) => {
+            const next = { ...prev };
+            delete next[canonical];
+            return next;
+          });
+        }
+      }
+    },
+    [
+      attachBatchSseListener,
+      conversationId,
+      savedUrlMap,
+      toast,
+      updateBatchSnapshot,
+    ],
+  );
+
+  return {
+    conversationId: conversationId ?? null,
+    documents,
+    webSourceDocuments,
+    isLoadingDocuments,
+    deleteDocument,
+    mutateDocuments,
+    savedUrlMap,
+    toast,
+
+    // Modal state
+    isModalOpen,
+    modalTab,
+    setModalTab,
+    openAddWebSourceModal,
+    closeAddWebSourceModal,
+    openBatchProgressView,
+    minimizeModalToBackground,
+    isMinimizedInBackground,
+
+    // Discovery
+    discoveryQuery,
+    setDiscoveryQuery,
+    discoveryScope,
+    setDiscoveryScope,
+    discoveryLanguage,
+    setDiscoveryLanguage,
+    isDiscovering,
+    discoveryStage,
+    discoveryStageMessage,
+    discoveryPlanSummary,
+    discoveryWarnings,
+    discoveryCandidates,
+    discoveryError,
+    startDiscovery,
+    cancelDiscovery,
+
+    // Batch ingest
+    activeBatch,
+    isSubmittingIngest,
+    isBatchStreaming,
+    ingestError,
+    backgroundProgressSummary,
+    startIngestBatch,
+    retryBatchItem,
+    removeBatchItem,
+    dismissFinishedBatch,
+
+    // Quick-save [wX]
+    getUrlSaveState,
+    quickSaveWebUrl,
+  };
+}

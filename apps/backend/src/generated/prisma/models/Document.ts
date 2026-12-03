@@ -52,6 +52,9 @@ export type DocumentMinAggregateOutputType = {
   docling_json_key: string | null
   raw_text: string | null
   page_count: number | null
+  source_type: string | null
+  source_url: string | null
+  canonical_url: string | null
   processing_error: string | null
   uploaded_at: Date | null
   ocr_status: $Enums.ProcessingStatus | null
@@ -75,6 +78,9 @@ export type DocumentMaxAggregateOutputType = {
   docling_json_key: string | null
   raw_text: string | null
   page_count: number | null
+  source_type: string | null
+  source_url: string | null
+  canonical_url: string | null
   processing_error: string | null
   uploaded_at: Date | null
   ocr_status: $Enums.ProcessingStatus | null
@@ -99,6 +105,10 @@ export type DocumentCountAggregateOutputType = {
   raw_text: number
   page_count: number
   doc_metadata: number
+  source_type: number
+  source_url: number
+  canonical_url: number
+  source_meta: number
   processing_error: number
   uploaded_at: number
   ocr_status: number
@@ -138,6 +148,9 @@ export type DocumentMinAggregateInputType = {
   docling_json_key?: true
   raw_text?: true
   page_count?: true
+  source_type?: true
+  source_url?: true
+  canonical_url?: true
   processing_error?: true
   uploaded_at?: true
   ocr_status?: true
@@ -161,6 +174,9 @@ export type DocumentMaxAggregateInputType = {
   docling_json_key?: true
   raw_text?: true
   page_count?: true
+  source_type?: true
+  source_url?: true
+  canonical_url?: true
   processing_error?: true
   uploaded_at?: true
   ocr_status?: true
@@ -185,6 +201,10 @@ export type DocumentCountAggregateInputType = {
   raw_text?: true
   page_count?: true
   doc_metadata?: true
+  source_type?: true
+  source_url?: true
+  canonical_url?: true
+  source_meta?: true
   processing_error?: true
   uploaded_at?: true
   ocr_status?: true
@@ -296,6 +316,10 @@ export type DocumentGroupByOutputType = {
   raw_text: string | null
   page_count: number | null
   doc_metadata: runtime.JsonValue | null
+  source_type: string
+  source_url: string | null
+  canonical_url: string | null
+  source_meta: runtime.JsonValue | null
   processing_error: string | null
   uploaded_at: Date
   ocr_status: $Enums.ProcessingStatus
@@ -343,6 +367,10 @@ export type DocumentWhereInput = {
   raw_text?: Prisma.StringNullableFilter<"Document"> | string | null
   page_count?: Prisma.IntNullableFilter<"Document"> | number | null
   doc_metadata?: Prisma.JsonNullableFilter<"Document">
+  source_type?: Prisma.StringFilter<"Document"> | string
+  source_url?: Prisma.StringNullableFilter<"Document"> | string | null
+  canonical_url?: Prisma.StringNullableFilter<"Document"> | string | null
+  source_meta?: Prisma.JsonNullableFilter<"Document">
   processing_error?: Prisma.StringNullableFilter<"Document"> | string | null
   uploaded_at?: Prisma.DateTimeFilter<"Document"> | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFilter<"Document"> | $Enums.ProcessingStatus
@@ -372,6 +400,10 @@ export type DocumentOrderByWithRelationInput = {
   raw_text?: Prisma.SortOrderInput | Prisma.SortOrder
   page_count?: Prisma.SortOrderInput | Prisma.SortOrder
   doc_metadata?: Prisma.SortOrderInput | Prisma.SortOrder
+  source_type?: Prisma.SortOrder
+  source_url?: Prisma.SortOrderInput | Prisma.SortOrder
+  canonical_url?: Prisma.SortOrderInput | Prisma.SortOrder
+  source_meta?: Prisma.SortOrderInput | Prisma.SortOrder
   processing_error?: Prisma.SortOrderInput | Prisma.SortOrder
   uploaded_at?: Prisma.SortOrder
   ocr_status?: Prisma.SortOrder
@@ -404,6 +436,10 @@ export type DocumentWhereUniqueInput = Prisma.AtLeast<{
   raw_text?: Prisma.StringNullableFilter<"Document"> | string | null
   page_count?: Prisma.IntNullableFilter<"Document"> | number | null
   doc_metadata?: Prisma.JsonNullableFilter<"Document">
+  source_type?: Prisma.StringFilter<"Document"> | string
+  source_url?: Prisma.StringNullableFilter<"Document"> | string | null
+  canonical_url?: Prisma.StringNullableFilter<"Document"> | string | null
+  source_meta?: Prisma.JsonNullableFilter<"Document">
   processing_error?: Prisma.StringNullableFilter<"Document"> | string | null
   uploaded_at?: Prisma.DateTimeFilter<"Document"> | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFilter<"Document"> | $Enums.ProcessingStatus
@@ -433,6 +469,10 @@ export type DocumentOrderByWithAggregationInput = {
   raw_text?: Prisma.SortOrderInput | Prisma.SortOrder
   page_count?: Prisma.SortOrderInput | Prisma.SortOrder
   doc_metadata?: Prisma.SortOrderInput | Prisma.SortOrder
+  source_type?: Prisma.SortOrder
+  source_url?: Prisma.SortOrderInput | Prisma.SortOrder
+  canonical_url?: Prisma.SortOrderInput | Prisma.SortOrder
+  source_meta?: Prisma.SortOrderInput | Prisma.SortOrder
   processing_error?: Prisma.SortOrderInput | Prisma.SortOrder
   uploaded_at?: Prisma.SortOrder
   ocr_status?: Prisma.SortOrder
@@ -465,6 +505,10 @@ export type DocumentScalarWhereWithAggregatesInput = {
   raw_text?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
   page_count?: Prisma.IntNullableWithAggregatesFilter<"Document"> | number | null
   doc_metadata?: Prisma.JsonNullableWithAggregatesFilter<"Document">
+  source_type?: Prisma.StringWithAggregatesFilter<"Document"> | string
+  source_url?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
+  canonical_url?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
+  source_meta?: Prisma.JsonNullableWithAggregatesFilter<"Document">
   processing_error?: Prisma.StringNullableWithAggregatesFilter<"Document"> | string | null
   uploaded_at?: Prisma.DateTimeWithAggregatesFilter<"Document"> | Date | string
   ocr_status?: Prisma.EnumProcessingStatusWithAggregatesFilter<"Document"> | $Enums.ProcessingStatus
@@ -487,6 +531,10 @@ export type DocumentCreateInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -516,6 +564,10 @@ export type DocumentUncheckedCreateInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -541,6 +593,10 @@ export type DocumentUpdateInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -570,6 +626,10 @@ export type DocumentUncheckedUpdateInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -597,6 +657,10 @@ export type DocumentCreateManyInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -619,6 +683,10 @@ export type DocumentUpdateManyMutationInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -643,6 +711,10 @@ export type DocumentUncheckedUpdateManyInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -677,6 +749,10 @@ export type DocumentCountOrderByAggregateInput = {
   raw_text?: Prisma.SortOrder
   page_count?: Prisma.SortOrder
   doc_metadata?: Prisma.SortOrder
+  source_type?: Prisma.SortOrder
+  source_url?: Prisma.SortOrder
+  canonical_url?: Prisma.SortOrder
+  source_meta?: Prisma.SortOrder
   processing_error?: Prisma.SortOrder
   uploaded_at?: Prisma.SortOrder
   ocr_status?: Prisma.SortOrder
@@ -707,6 +783,9 @@ export type DocumentMaxOrderByAggregateInput = {
   docling_json_key?: Prisma.SortOrder
   raw_text?: Prisma.SortOrder
   page_count?: Prisma.SortOrder
+  source_type?: Prisma.SortOrder
+  source_url?: Prisma.SortOrder
+  canonical_url?: Prisma.SortOrder
   processing_error?: Prisma.SortOrder
   uploaded_at?: Prisma.SortOrder
   ocr_status?: Prisma.SortOrder
@@ -730,6 +809,9 @@ export type DocumentMinOrderByAggregateInput = {
   docling_json_key?: Prisma.SortOrder
   raw_text?: Prisma.SortOrder
   page_count?: Prisma.SortOrder
+  source_type?: Prisma.SortOrder
+  source_url?: Prisma.SortOrder
+  canonical_url?: Prisma.SortOrder
   processing_error?: Prisma.SortOrder
   uploaded_at?: Prisma.SortOrder
   ocr_status?: Prisma.SortOrder
@@ -909,6 +991,10 @@ export type DocumentCreateWithoutUserInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -936,6 +1022,10 @@ export type DocumentUncheckedCreateWithoutUserInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -992,6 +1082,10 @@ export type DocumentScalarWhereInput = {
   raw_text?: Prisma.StringNullableFilter<"Document"> | string | null
   page_count?: Prisma.IntNullableFilter<"Document"> | number | null
   doc_metadata?: Prisma.JsonNullableFilter<"Document">
+  source_type?: Prisma.StringFilter<"Document"> | string
+  source_url?: Prisma.StringNullableFilter<"Document"> | string | null
+  canonical_url?: Prisma.StringNullableFilter<"Document"> | string | null
+  source_meta?: Prisma.JsonNullableFilter<"Document">
   processing_error?: Prisma.StringNullableFilter<"Document"> | string | null
   uploaded_at?: Prisma.DateTimeFilter<"Document"> | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFilter<"Document"> | $Enums.ProcessingStatus
@@ -1014,6 +1108,10 @@ export type DocumentCreateWithoutConversationInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1041,6 +1139,10 @@ export type DocumentUncheckedCreateWithoutConversationInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1092,6 +1194,10 @@ export type DocumentCreateWithoutChunksInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1120,6 +1226,10 @@ export type DocumentUncheckedCreateWithoutChunksInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1160,6 +1270,10 @@ export type DocumentUpdateWithoutChunksInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1188,6 +1302,10 @@ export type DocumentUncheckedUpdateWithoutChunksInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1212,6 +1330,10 @@ export type DocumentCreateWithoutAssetsInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1240,6 +1362,10 @@ export type DocumentUncheckedCreateWithoutAssetsInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1280,6 +1406,10 @@ export type DocumentUpdateWithoutAssetsInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1308,6 +1438,10 @@ export type DocumentUncheckedUpdateWithoutAssetsInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1332,6 +1466,10 @@ export type DocumentCreateWithoutSummariesInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1360,6 +1498,10 @@ export type DocumentUncheckedCreateWithoutSummariesInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1400,6 +1542,10 @@ export type DocumentUpdateWithoutSummariesInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1428,6 +1574,10 @@ export type DocumentUncheckedUpdateWithoutSummariesInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1453,6 +1603,10 @@ export type DocumentCreateManyUserInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1475,6 +1629,10 @@ export type DocumentUpdateWithoutUserInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1502,6 +1660,10 @@ export type DocumentUncheckedUpdateWithoutUserInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1528,6 +1690,10 @@ export type DocumentUncheckedUpdateManyWithoutUserInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1551,6 +1717,10 @@ export type DocumentCreateManyConversationInput = {
   raw_text?: string | null
   page_count?: number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: string
+  source_url?: string | null
+  canonical_url?: string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: string | null
   uploaded_at?: Date | string
   ocr_status?: $Enums.ProcessingStatus
@@ -1573,6 +1743,10 @@ export type DocumentUpdateWithoutConversationInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1600,6 +1774,10 @@ export type DocumentUncheckedUpdateWithoutConversationInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1626,6 +1804,10 @@ export type DocumentUncheckedUpdateManyWithoutConversationInput = {
   raw_text?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   page_count?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   doc_metadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  source_type?: Prisma.StringFieldUpdateOperationsInput | string
+  source_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  canonical_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   processing_error?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   uploaded_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ocr_status?: Prisma.EnumProcessingStatusFieldUpdateOperationsInput | $Enums.ProcessingStatus
@@ -1699,6 +1881,10 @@ export type DocumentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   raw_text?: boolean
   page_count?: boolean
   doc_metadata?: boolean
+  source_type?: boolean
+  source_url?: boolean
+  canonical_url?: boolean
+  source_meta?: boolean
   processing_error?: boolean
   uploaded_at?: boolean
   ocr_status?: boolean
@@ -1729,6 +1915,10 @@ export type DocumentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   raw_text?: boolean
   page_count?: boolean
   doc_metadata?: boolean
+  source_type?: boolean
+  source_url?: boolean
+  canonical_url?: boolean
+  source_meta?: boolean
   processing_error?: boolean
   uploaded_at?: boolean
   ocr_status?: boolean
@@ -1755,6 +1945,10 @@ export type DocumentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   raw_text?: boolean
   page_count?: boolean
   doc_metadata?: boolean
+  source_type?: boolean
+  source_url?: boolean
+  canonical_url?: boolean
+  source_meta?: boolean
   processing_error?: boolean
   uploaded_at?: boolean
   ocr_status?: boolean
@@ -1781,6 +1975,10 @@ export type DocumentSelectScalar = {
   raw_text?: boolean
   page_count?: boolean
   doc_metadata?: boolean
+  source_type?: boolean
+  source_url?: boolean
+  canonical_url?: boolean
+  source_meta?: boolean
   processing_error?: boolean
   uploaded_at?: boolean
   ocr_status?: boolean
@@ -1792,7 +1990,7 @@ export type DocumentSelectScalar = {
   updated_at?: boolean
 }
 
-export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversation_id" | "user_id" | "file_name" | "mime_type" | "file_size" | "file_hash" | "storage_key" | "docling_json_key" | "raw_text" | "page_count" | "doc_metadata" | "processing_error" | "uploaded_at" | "ocr_status" | "embed_status" | "content_version" | "indexed_version" | "sync_error" | "created_at" | "updated_at", ExtArgs["result"]["document"]>
+export type DocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "conversation_id" | "user_id" | "file_name" | "mime_type" | "file_size" | "file_hash" | "storage_key" | "docling_json_key" | "raw_text" | "page_count" | "doc_metadata" | "source_type" | "source_url" | "canonical_url" | "source_meta" | "processing_error" | "uploaded_at" | "ocr_status" | "embed_status" | "content_version" | "indexed_version" | "sync_error" | "created_at" | "updated_at", ExtArgs["result"]["document"]>
 export type DocumentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -1832,6 +2030,10 @@ export type $DocumentPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     raw_text: string | null
     page_count: number | null
     doc_metadata: runtime.JsonValue | null
+    source_type: string
+    source_url: string | null
+    canonical_url: string | null
+    source_meta: runtime.JsonValue | null
     processing_error: string | null
     uploaded_at: Date
     ocr_status: $Enums.ProcessingStatus
@@ -2281,6 +2483,10 @@ export interface DocumentFieldRefs {
   readonly raw_text: Prisma.FieldRef<"Document", 'String'>
   readonly page_count: Prisma.FieldRef<"Document", 'Int'>
   readonly doc_metadata: Prisma.FieldRef<"Document", 'Json'>
+  readonly source_type: Prisma.FieldRef<"Document", 'String'>
+  readonly source_url: Prisma.FieldRef<"Document", 'String'>
+  readonly canonical_url: Prisma.FieldRef<"Document", 'String'>
+  readonly source_meta: Prisma.FieldRef<"Document", 'Json'>
   readonly processing_error: Prisma.FieldRef<"Document", 'String'>
   readonly uploaded_at: Prisma.FieldRef<"Document", 'DateTime'>
   readonly ocr_status: Prisma.FieldRef<"Document", 'ProcessingStatus'>

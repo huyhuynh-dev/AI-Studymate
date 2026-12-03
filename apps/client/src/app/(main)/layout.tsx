@@ -15,6 +15,8 @@ import { AskAiProvider } from "@/contexts/AskAiContext";
 import { CitationNavigationProvider, useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useThemePreference } from "@/contexts/ThemePreferenceProvider";
 import { WordAgentProvider } from "@/contexts/WordAgentContext";
+import { WebSourcesProvider } from "@/contexts/WebSourcesContext";
+import { AddWebSourceModal } from "@/components/web-sources/AddWebSourceModal";
 import {
     WorkspaceContextProvider,
     useWorkspaceContextStore,
@@ -234,6 +236,10 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
         : undefined;
 
     return (
+        <WebSourcesProvider
+            conversationId={currentConversationId}
+            modalSlot={<AddWebSourceModal />}
+        >
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F8F9FF] dark:bg-[#090B10] text-[#0B1C30] dark:text-[#EFF0F6]">
             {/* Mobile Header Bar (< md) */}
             {!isFocusMode ? (
@@ -409,6 +415,7 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                 )}
             </div>
         </div>
+        </WebSourcesProvider>
     );
 }
 

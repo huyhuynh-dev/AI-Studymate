@@ -311,6 +311,10 @@ model Document {
   raw_text         String?  @db.Text // text đã extract
   page_count       Int?
   doc_metadata     Json?    @db.JsonB
+  source_type      String   @default("upload") @db.VarChar(20)
+  source_url       String?  @db.VarChar(2048)
+  canonical_url    String?  @db.VarChar(2048)
+  source_meta      Json?    @db.JsonB
   processing_error String?  @db.Text
   uploaded_at      DateTime @default(now()) @db.Timestamptz(6)
   ocr_status       ProcessingStatus @default(pending)
@@ -328,6 +332,7 @@ model Document {
   summaries    Summary[]
 
   @@index([conversation_id, embed_status])
+  @@index([conversation_id, source_type], map: "idx_documents_conv_source_type")
   @@index([user_id])
   @@index([file_hash])
   @@map("documents")
@@ -604,4 +609,30 @@ model UserWorkspaceState {
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@map("user_workspace_states")
+}
+
+model WebSourceCache {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  url_hash              String   @unique @db.VarChar(64)
+  canonical_url         String   @db.VarChar(2048)
+  source_url            String   @db.VarChar(2048)
+  domain                String   @db.VarChar(255)
+  title                 String   @db.VarChar(500)
+  mime_type             String   @db.VarChar(100)
+  content_format        String   @db.VarChar(20)
+  storage_key           String   @db.VarChar(1000)
+  file_hash             String   @db.VarChar(64)
+  file_size             BigInt   @db.BigInt
+  page_count            Int?
+  doc_metadata          Json?    @db.JsonB
+  source_meta           Json?    @db.JsonB
+  reference_document_id String?  @db.Uuid
+  fetched_at            DateTime @default(now()) @db.Timestamptz(6)
+  expires_at            DateTime @db.Timestamptz(6)
+  hit_count             Int      @default(1)
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@index([expires_at], map: "idx_web_source_caches_expires_at")
+  @@map("web_source_caches")
 }

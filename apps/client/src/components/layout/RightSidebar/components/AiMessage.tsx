@@ -31,6 +31,7 @@ import type { AgentStatusEvent, ChatMessage } from "../types";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { MessageActions } from "./MessageActions";
 import { CollapsibleSourceBar } from "./CollapsibleSourceBar";
+import { SaveWebSourceButton } from "./SaveWebSourceButton";
 import { ToolApprovalCard } from "./ToolApprovalCard";
 import { MutationResultCard } from "./MutationResultCard";
 import {
@@ -1258,9 +1259,17 @@ export const AiMessage = React.memo(function AiMessage({
                                   <span className="truncate">{res.title}</span>
                                   <ArrowUpRight className="h-3 w-3 shrink-0 text-[#777587] group-hover/link:text-blue-600" />
                                 </a>
-                                <span className="shrink-0 text-[10px] text-[#777587] font-medium">
-                                  {res.domain}
-                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <span className="text-[10px] text-[#777587] font-medium">
+                                    {res.domain}
+                                  </span>
+                                  <SaveWebSourceButton
+                                    url={res.url}
+                                    title={res.title}
+                                    favicon={res.favicon}
+                                    publishedDate={res.publishedDate}
+                                  />
+                                </div>
                               </div>
                               {(res.previewSnippet || res.contentSnippet) && (
                                 <p className="mt-1 line-clamp-2 text-[11px] text-[#555] dark:text-neutral-400 leading-normal">
@@ -1386,9 +1395,16 @@ export const AiMessage = React.memo(function AiMessage({
                                   <span className="truncate">{res.title}</span>
                                   <ArrowUpRight className="h-3 w-3 shrink-0 text-[#777587] group-hover/link:text-sky-600" />
                                 </a>
-                                <span className="shrink-0 text-[10px] text-[#777587] font-medium">
-                                  {res.domain}
-                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <span className="text-[10px] text-[#777587] font-medium">
+                                    {res.domain}
+                                  </span>
+                                  <SaveWebSourceButton
+                                    url={res.url}
+                                    title={res.title}
+                                    favicon={res.favicon}
+                                  />
+                                </div>
                               </div>
                               {res.previewSnippet && (
                                 <p className="mt-1 line-clamp-2 text-[11px] text-[#555] dark:text-neutral-400 leading-normal">

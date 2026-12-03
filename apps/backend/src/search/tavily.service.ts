@@ -1,6 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { tavily } from '@tavily/core';
+import { RedisService } from '../redis/redis.service.js';
+import {
+  type CredibilityTier,
+  evaluateDomainCredibility,
+  isBlacklistedDomain,
+} from '../web-sources/helpers/domain-credibility.helper.js';
+
+const SEARCH_CACHE_TTL_SECONDS = 30 * 60;
+const FULL_EXTRACT_MAX_CHARS = 200_000;
 
 export interface TavilySearchParams {
   query: string;
@@ -11,6 +21,9 @@ export interface TavilySearchParams {
   includeDomains?: string[];
   excludeDomains?: string[];
   exactMatch?: boolean;
+  maxResults?: number;
+  useCache?: boolean;
+  applyDomainFilter?: boolean;
 }
 
 export interface TavilySearchResultItem {
@@ -19,6 +32,9 @@ export interface TavilySearchResultItem {
   domain: string;
   favicon?: string;
   publishedDate?: string;
+  score?: number;
+  credibilityTier?: CredibilityTier;
+  credibilityScore?: number;
   contentSnippet: string;
   previewSnippet: string;
 }
@@ -28,6 +44,7 @@ export interface TavilySearchToolOutput {
   totalResults: number;
   results: TavilySearchResultItem[];
   message?: string;
+  cached?: boolean;
 }
 
 export interface TavilyExtractParams {
@@ -99,7 +116,10 @@ export class TavilyService {
   private readonly logger = new Logger(TavilyService.name);
   private readonly client?: ReturnType<typeof tavily>;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Optional() private readonly redisService?: RedisService,
+  ) {
     const apiKey = this.configService.get<string>('TAVILY_API_KEY');
     if (apiKey && apiKey.trim().length > 0) {
       this.client = tavily({ apiKey: apiKey.trim() });
@@ -111,11 +131,49 @@ export class TavilyService {
     }
   }
 
+  private buildSearchCacheKey(params: TavilySearchParams): string {
+    const normalizedPayload = JSON.stringify({
+      q: params.query.trim().toLowerCase(),
+      d: params.searchDepth || 'basic',
+      t: params.topic || 'general',
+      l: params.language || null,
+      r: params.timeRange || null,
+      id: params.includeDomains ? [...params.includeDomains].sort() : null,
+      ed: params.excludeDomains ? [...params.excludeDomains].sort() : null,
+      ex: Boolean(params.exactMatch),
+      mr: params.maxResults ?? 5,
+      df: params.applyDomainFilter !== false,
+    });
+    const hash = createHash('sha256').update(normalizedPayload).digest('hex');
+    return `web_search:v1:${hash}`;
+  }
+
   /**
-   * Tìm kiếm trên Internet bằng Tavily Search API
+   * Tìm kiếm trên Internet bằng Tavily Search API (hỗ trợ Redis cache 30 phút và lọc domain blacklist)
    */
   async search(params: TavilySearchParams): Promise<TavilySearchToolOutput> {
     const startTime = Date.now();
+    const maxResults = Math.min(Math.max(params.maxResults ?? 5, 1), 15);
+    const shouldUseCache = params.useCache !== false && Boolean(this.redisService);
+    const cacheKey = shouldUseCache ? this.buildSearchCacheKey(params) : null;
+
+    if (cacheKey && this.redisService) {
+      try {
+        const cachedRaw = await this.redisService.get(cacheKey);
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw) as TavilySearchToolOutput;
+          this.logger.log(
+            `[TavilyService] ⚡ CACHE HIT Redis cho query="${params.query}" (${parsed.totalResults} kết quả)`,
+          );
+          return { ...parsed, cached: true };
+        }
+      } catch (cacheError: unknown) {
+        const reason =
+          cacheError instanceof Error ? cacheError.message : String(cacheError);
+        this.logger.warn(`[TavilyService] Đọc Redis search cache thất bại: ${reason}`);
+      }
+    }
+
     this.logger.log(
       `[TavilyService] 🌐 GỌI TAVILY SEARCH: query="${params.query}" | depth=${params.searchDepth || 'basic'} | topic=${params.topic || 'general'} | timeRange=${params.timeRange || 'none'} | domains=${params.includeDomains?.join(',') || 'all'}`,
     );
@@ -151,9 +209,8 @@ export class TavilyService {
             ? 'prefer'
             : undefined,
         exactMatch: params.exactMatch ?? false,
-        // Cấu hình cứng chuẩn Production theo kiến trúc
         chunksPerSource: 3,
-        maxResults: 5,
+        maxResults,
         includePublishedDate: true,
         filterByPublishedDate: false,
         includeFavicon: true,
@@ -177,32 +234,60 @@ export class TavilyService {
         );
       }
 
-      const results: TavilySearchResultItem[] = rawResults.map((r, idx) => {
+      const applyDomainFilter = params.applyDomainFilter !== false;
+      const mappedItems: TavilySearchResultItem[] = [];
+
+      for (let idx = 0; idx < rawResults.length; idx += 1) {
+        const r = rawResults[idx];
         const domain = extractDomain(r.url);
+        if (applyDomainFilter && isBlacklistedDomain(domain)) {
+          this.logger.debug(
+            `   [Lọc Blacklist] Bỏ qua tên miền không đáng tin cậy: ${domain}`,
+          );
+          continue;
+        }
+
+        const credibility = evaluateDomainCredibility(domain);
         const title = r.title?.trim() || domain;
         const contentSnippet = truncateText(r.content, 800);
         const previewSnippet = truncateText(r.content, 300);
+        const rawScore = (r as { score?: unknown }).score;
+        const score = typeof rawScore === 'number' ? rawScore : undefined;
 
         this.logger.log(
-          `   [${idx + 1}] "${title}" | Domain: ${domain} | URL: ${r.url} | Ngày: ${r.publishedDate || 'N/A'} | Snippet: ${contentSnippet.slice(0, 120)}...`,
+          `   [${idx + 1}] "${title}" | Domain: ${domain} (Tier ${credibility.tier}) | URL: ${r.url} | Ngày: ${r.publishedDate || 'N/A'} | Snippet: ${contentSnippet.slice(0, 120)}...`,
         );
 
-        return {
+        mappedItems.push({
           title,
           url: r.url,
           domain,
           favicon: r.favicon,
           publishedDate: r.publishedDate,
+          ...(score !== undefined ? { score } : {}),
+          credibilityTier: credibility.tier,
+          credibilityScore: credibility.score,
           contentSnippet,
           previewSnippet,
-        };
-      });
+        });
+      }
 
-      return {
+      const output: TavilySearchToolOutput = {
         query: params.query,
-        totalResults: results.length,
-        results,
+        totalResults: mappedItems.length,
+        results: mappedItems,
       };
+
+      if (cacheKey && this.redisService && mappedItems.length > 0) {
+        await this.redisService
+          .set(cacheKey, JSON.stringify(output), SEARCH_CACHE_TTL_SECONDS)
+          .catch((e: unknown) => {
+            const reason = e instanceof Error ? e.message : String(e);
+            this.logger.warn(`[TavilyService] Ghi Redis search cache thất bại: ${reason}`);
+          });
+      }
+
+      return output;
     } catch (error: any) {
       const duration = Date.now() - startTime;
       const errorDetails = error?.response?.data || error?.data || error?.message || String(error);
@@ -219,10 +304,10 @@ export class TavilyService {
     }
   }
 
-  /**
-   * Bóc tách nội dung chi tiết từ 1-3 URL bằng Tavily Extract API
-   */
-  async extract(params: TavilyExtractParams): Promise<TavilyExtractToolOutput> {
+  private async runExtract(
+    params: TavilyExtractParams,
+    maxContentChars: number,
+  ): Promise<TavilyExtractToolOutput> {
     const startTime = Date.now();
     this.logger.log(
       `[TavilyService] 📄 GỌI TAVILY EXTRACT: URLs=[${params.urls.join(', ')}] | query="${params.query}"`,
@@ -268,10 +353,9 @@ export class TavilyService {
 
       const results: TavilyExtractResultItem[] = rawResults.map((r, idx) => {
         const domain = extractDomain(r.url);
-        // Fallback title: title từ Tavily (nếu có) -> Heading 1 trong markdown -> domain
         const extractedHeading = extractTitleFromMarkdown(r.rawContent);
         const title = (r as any).title?.trim() || extractedHeading || domain;
-        const extractedContent = truncateText(r.rawContent, 4000);
+        const extractedContent = truncateText(r.rawContent, maxContentChars);
         const previewSnippet = truncateText(r.rawContent, 300);
 
         this.logger.log(
@@ -324,5 +408,22 @@ export class TavilyService {
         message: 'Tìm kiếm Internet bị lỗi.',
       };
     }
+  }
+
+  /**
+   * Bóc tách nội dung chi tiết từ 1-3 URL bằng Tavily Extract API (cắt 4000 ký tự cho chat tool)
+   */
+  async extract(params: TavilyExtractParams): Promise<TavilyExtractToolOutput> {
+    return this.runExtract(params, 4000);
+  }
+
+  /**
+   * Bóc tách toàn bộ nội dung Markdown phục vụ pipeline nạp nguồn tri thức Web
+   */
+  async extractFullContent(
+    urls: string[],
+    query = 'Extract full article content',
+  ): Promise<TavilyExtractToolOutput> {
+    return this.runExtract({ urls, query }, FULL_EXTRACT_MAX_CHARS);
   }
 }

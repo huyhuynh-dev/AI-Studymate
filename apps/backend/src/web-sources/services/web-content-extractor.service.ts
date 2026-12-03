@@ -1,0 +1,519 @@
+import { createHash } from 'node:crypto';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { parseHTML } from 'linkedom';
+import { Readability } from '@mozilla/readability';
+import TurndownService from 'turndown';
+import { TavilyService } from '../../search/tavily.service.js';
+import {
+  canonicalizeUrl,
+  extractDomainFromUrl,
+} from '../helpers/canonical-url.helper.js';
+import {
+  type DnsLookupFn,
+  type SafeFetchResponse,
+  safeFetchWithRedirectGuard,
+  SsrfGuardError,
+} from '../helpers/ssrf-guard.helper.js';
+import {
+  sanitizeExtractedMarkdown,
+  sanitizeHtmlDomForReadability,
+  type SanitizableDomDocument,
+} from '../helpers/prompt-injection-sanitizer.helper.js';
+
+export type WebExtractionErrorCode =
+  | 'SSRF_BLOCKED'
+  | 'PAYWALL_OR_BOT_BLOCKED'
+  | 'TIMEOUT'
+  | 'HTTP_ERROR'
+  | 'UNSUPPORTED_CONTENT'
+  | 'TOO_LARGE'
+  | 'EMPTY_CONTENT';
+
+export class WebExtractionError extends Error {
+  constructor(
+    public readonly code: WebExtractionErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WebExtractionError';
+  }
+}
+
+export interface ExtractedWebContentResult {
+  kind: 'markdown' | 'binary';
+  finalUrl: string;
+  canonicalUrl: string;
+  domain: string;
+  title: string;
+  mimeType: string;
+  contentFormat: 'markdown' | 'pdf' | 'docx';
+  buffer: Buffer;
+  markdownText?: string;
+  fileHash: string;
+  fileSize: number;
+  favicon?: string;
+  publishedDate?: string;
+  extractorUsed:
+    | 'readability_turndown'
+    | 'tavily_extract'
+    | 'direct_binary'
+    | 'direct_markdown';
+  isCacheablePublic: boolean;
+}
+
+const DOCX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const MIN_HTML_TEXT_QUALITY_CHARS = 220;
+const MIN_PLAIN_TEXT_CHARS = 80;
+
+const BOT_CHALLENGE_PATTERNS = [
+  /just a moment\.\.\./i,
+  /checking your browser before accessing/i,
+  /enable javascript and cookies to continue/i,
+  /attention required!\s*\|\s*cloudflare/i,
+  /verify you are human/i,
+  /access denied\s*-\s*cloudflare/i,
+];
+
+function createTurndownInstance(): TurndownService {
+  const maybeDefault = (TurndownService as unknown as { default?: typeof TurndownService })
+    .default;
+  const Ctor =
+    typeof maybeDefault === 'function' ? maybeDefault : TurndownService;
+  return new Ctor({
+    headingStyle: 'atx',
+    codeBlockStyle: 'fenced',
+    bulletListMarker: '-',
+    emDelimiter: '_',
+  });
+}
+
+function sha256Hex(buffer: Buffer): string {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+function isPdfBuffer(buf: Buffer): boolean {
+  return buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
+}
+
+function isZipOrDocxBuffer(buf: Buffer): boolean {
+  return buf.length >= 4 && buf.subarray(0, 4).toString('hex') === '504b0304';
+}
+
+function isBotChallengeMarkdown(text: string): boolean {
+  const sample = text.slice(0, 1500);
+  return BOT_CHALLENGE_PATTERNS.some((pattern) => pattern.test(sample));
+}
+
+function checkIsCacheablePublic(
+  status: number,
+  headers: Headers,
+): boolean {
+  if (status !== 200) return false;
+  const cacheControl = (headers.get('cache-control') || '').toLowerCase();
+  if (
+    cacheControl.includes('private') ||
+    cacheControl.includes('no-store')
+  ) {
+    return false;
+  }
+  const setCookie = (headers.get('set-cookie') || '').toLowerCase();
+  if (
+    setCookie.includes('session') ||
+    setCookie.includes('auth') ||
+    setCookie.includes('token=')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function extractTitleFromPdfUrl(url: string, fallbackDomain: string): string {
+  try {
+    const parsed = new URL(url);
+    const lastSeg = parsed.pathname.split('/').filter(Boolean).pop();
+    if (lastSeg) {
+      const cleaned = decodeURIComponent(lastSeg)
+        .replace(/\.(pdf|docx?)$/i, '')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+      if (cleaned.length >= 3) {
+        return cleaned;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return fallbackDomain;
+}
+
+@Injectable()
+export class WebContentExtractorService {
+  private readonly logger = new Logger(WebContentExtractorService.name);
+
+  constructor(
+    @Optional() private readonly tavilyService?: TavilyService,
+  ) {}
+
+  async extractFromUrl(
+    sourceUrl: string,
+    options?: {
+      suggestedTitle?: string;
+      lookupFn?: DnsLookupFn;
+      fetchFn?: typeof fetch;
+    },
+  ): Promise<ExtractedWebContentResult> {
+    let response: SafeFetchResponse;
+    try {
+      response = await safeFetchWithRedirectGuard(sourceUrl, {
+        lookupFn: options?.lookupFn,
+        fetchFn: options?.fetchFn,
+      });
+    } catch (error: unknown) {
+      if (error instanceof SsrfGuardError) {
+        if (error.code === 'TIMEOUT') {
+          throw new WebExtractionError('TIMEOUT', error.message);
+        }
+        if (error.code === 'TOO_LARGE') {
+          throw new WebExtractionError('TOO_LARGE', error.message);
+        }
+        throw new WebExtractionError('SSRF_BLOCKED', error.message);
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      throw new WebExtractionError(
+        'HTTP_ERROR',
+        `Không thể kết nối tới liên kết (${message}).`,
+      );
+    }
+
+    const finalUrl = response.finalUrl;
+    const canonicalUrl = canonicalizeUrl(finalUrl) ?? canonicalizeUrl(sourceUrl) ?? finalUrl;
+    const domain = extractDomainFromUrl(finalUrl);
+    const lowerMime = response.contentType.split(';')[0].trim().toLowerCase();
+    const isCacheablePublic = checkIsCacheablePublic(
+      response.status,
+      response.headers,
+    );
+
+    // Nếu HTTP bị chặn bot (403/429/503), thử fallback Tavily Extract trước khi báo lỗi
+    if (
+      response.status === 401 ||
+      response.status === 403 ||
+      response.status === 429 ||
+      response.status === 503
+    ) {
+      return await this.tryTavilyFallback({
+        url: finalUrl,
+        canonicalUrl,
+        domain,
+        suggestedTitle: options?.suggestedTitle,
+        isCacheablePublic: false,
+        fallbackErrorCode:
+          response.status === 401 || response.status === 403
+            ? 'PAYWALL_OR_BOT_BLOCKED'
+            : 'HTTP_ERROR',
+        fallbackReason: `Trang trả về HTTP ${response.status} khi truy cập trực tiếp.`,
+      });
+    }
+
+    if (response.status < 200 || response.status >= 400) {
+      throw new WebExtractionError(
+        'HTTP_ERROR',
+        `Trang web trả về mã lỗi HTTP ${response.status}.`,
+      );
+    }
+
+    // 1. Nhánh nhị phân PDF / DOCX
+    if (
+      lowerMime === 'application/pdf' ||
+      isPdfBuffer(response.bodyBuffer)
+    ) {
+      const title =
+        options?.suggestedTitle?.trim() ||
+        extractTitleFromPdfUrl(finalUrl, domain);
+      return {
+        kind: 'binary',
+        finalUrl,
+        canonicalUrl,
+        domain,
+        title,
+        mimeType: 'application/pdf',
+        contentFormat: 'pdf',
+        buffer: response.bodyBuffer,
+        fileHash: sha256Hex(response.bodyBuffer),
+        fileSize: response.bodyBuffer.length,
+        extractorUsed: 'direct_binary',
+        isCacheablePublic,
+      };
+    }
+
+    const looksLikeDocx =
+      lowerMime === DOCX_MIME_TYPE ||
+      (isZipOrDocxBuffer(response.bodyBuffer) &&
+        finalUrl.toLowerCase().split('?')[0].endsWith('.docx'));
+    if (looksLikeDocx) {
+      const title =
+        options?.suggestedTitle?.trim() ||
+        extractTitleFromPdfUrl(finalUrl, domain);
+      return {
+        kind: 'binary',
+        finalUrl,
+        canonicalUrl,
+        domain,
+        title,
+        mimeType: DOCX_MIME_TYPE,
+        contentFormat: 'docx',
+        buffer: response.bodyBuffer,
+        fileHash: sha256Hex(response.bodyBuffer),
+        fileSize: response.bodyBuffer.length,
+        extractorUsed: 'direct_binary',
+        isCacheablePublic,
+      };
+    }
+
+    if (
+      lowerMime &&
+      !lowerMime.startsWith('text/') &&
+      !lowerMime.includes('html') &&
+      !lowerMime.includes('xml') &&
+      !lowerMime.includes('json')
+    ) {
+      throw new WebExtractionError(
+        'UNSUPPORTED_CONTENT',
+        `Định dạng nội dung chưa được hỗ trợ (${lowerMime}).`,
+      );
+    }
+
+    const decodedText = response.bodyBuffer.toString('utf-8');
+
+    // 2. Nhánh Markdown / Plain text trực tiếp (ví dụ raw.githubusercontent.com .md)
+    if (
+      lowerMime === 'text/markdown' ||
+      lowerMime === 'text/x-markdown' ||
+      (lowerMime === 'text/plain' &&
+        !decodedText.trimStart().toLowerCase().startsWith('<'))
+    ) {
+      const cleanMarkdown = sanitizeExtractedMarkdown(decodedText);
+      if (cleanMarkdown.length < MIN_PLAIN_TEXT_CHARS) {
+        throw new WebExtractionError(
+          'EMPTY_CONTENT',
+          'Nội dung văn bản quá ngắn hoặc rỗng.',
+        );
+      }
+      const title =
+        options?.suggestedTitle?.trim() ||
+        extractTitleFromPdfUrl(finalUrl, domain);
+      const buffer = Buffer.from(cleanMarkdown, 'utf-8');
+      return {
+        kind: 'markdown',
+        finalUrl,
+        canonicalUrl,
+        domain,
+        title,
+        mimeType: 'text/markdown',
+        contentFormat: 'markdown',
+        buffer,
+        markdownText: cleanMarkdown,
+        fileHash: sha256Hex(buffer),
+        fileSize: buffer.length,
+        extractorUsed: 'direct_markdown',
+        isCacheablePublic,
+      };
+    }
+
+    // 3. Nhánh HTML: Linkedom + Sanitizer + Readability + Turndown
+    const htmlParsed = this.extractHtmlWithReadability(
+      decodedText,
+      finalUrl,
+      domain,
+      options?.suggestedTitle,
+    );
+
+    if (
+      htmlParsed &&
+      htmlParsed.markdownText.length >= MIN_HTML_TEXT_QUALITY_CHARS &&
+      !isBotChallengeMarkdown(htmlParsed.markdownText)
+    ) {
+      const withHeading = htmlParsed.markdownText.startsWith('#')
+        ? htmlParsed.markdownText
+        : `# ${htmlParsed.title}\n\n${htmlParsed.markdownText}`;
+      const buffer = Buffer.from(withHeading, 'utf-8');
+      return {
+        kind: 'markdown',
+        finalUrl,
+        canonicalUrl,
+        domain,
+        title: htmlParsed.title,
+        mimeType: 'text/markdown',
+        contentFormat: 'markdown',
+        buffer,
+        markdownText: withHeading,
+        fileHash: sha256Hex(buffer),
+        fileSize: buffer.length,
+        favicon: htmlParsed.favicon,
+        publishedDate: htmlParsed.publishedDate,
+        extractorUsed: 'readability_turndown',
+        isCacheablePublic,
+      };
+    }
+
+    // 4. Fallback Layer 2: Tavily Extract cho SPA hoặc trang chặn parser tĩnh
+    this.logger.log(
+      `[WebContentExtractor] HTML Readability không đạt ngưỡng (${htmlParsed?.markdownText.length ?? 0} ký tự), fallback Tavily Extract cho [${finalUrl}]`,
+    );
+    return await this.tryTavilyFallback({
+      url: finalUrl,
+      canonicalUrl,
+      domain,
+      suggestedTitle: htmlParsed?.title ?? options?.suggestedTitle,
+      favicon: htmlParsed?.favicon,
+      publishedDate: htmlParsed?.publishedDate,
+      isCacheablePublic,
+      fallbackErrorCode: 'EMPTY_CONTENT',
+      fallbackReason:
+        'Trang web không đủ nội dung văn bản có nghĩa (có thể yêu cầu JavaScript hoặc đăng nhập).',
+    });
+  }
+
+  private extractHtmlWithReadability(
+    html: string,
+    finalUrl: string,
+    domain: string,
+    suggestedTitle?: string,
+  ): {
+    title: string;
+    markdownText: string;
+    favicon?: string;
+    publishedDate?: string;
+  } | null {
+    try {
+      const { document } = parseHTML(html);
+      const doc = document as unknown as SanitizableDomDocument & {
+        title?: string;
+        querySelector?(selector: string): { getAttribute(n: string): string | null } | null;
+      };
+
+      const metaTitle = doc
+        .querySelector?.('meta[property="og:title"], meta[name="twitter:title"]')
+        ?.getAttribute('content')
+        ?.trim();
+      const rawDocTitle = doc.title?.trim();
+      const publishedDate = doc
+        .querySelector?.(
+          'meta[property="article:published_time"], meta[name="citation_publication_date"], meta[name="date"]',
+        )
+        ?.getAttribute('content')
+        ?.trim();
+      const rawFavicon = doc
+        .querySelector?.('link[rel="icon"], link[rel="shortcut icon"]')
+        ?.getAttribute('href')
+        ?.trim();
+      let favicon: string | undefined;
+      if (rawFavicon) {
+        try {
+          favicon = new URL(rawFavicon, finalUrl).toString();
+        } catch {
+          favicon = undefined;
+        }
+      }
+
+      sanitizeHtmlDomForReadability(doc);
+
+      const reader = new Readability(document as unknown as never);
+      const article = reader.parse();
+      if (!article?.content) {
+        return null;
+      }
+
+      const turndown = createTurndownInstance();
+      const rawMarkdown = turndown.turndown(article.content);
+      const cleanMarkdown = sanitizeExtractedMarkdown(rawMarkdown);
+      const title =
+        article.title?.trim() ||
+        metaTitle ||
+        rawDocTitle ||
+        suggestedTitle?.trim() ||
+        domain;
+
+      return {
+        title,
+        markdownText: cleanMarkdown,
+        favicon,
+        publishedDate,
+      };
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `[WebContentExtractor] Lỗi bóc tách Readability/Turndown cho [${finalUrl}]: ${reason}`,
+      );
+      return null;
+    }
+  }
+
+  private async tryTavilyFallback(params: {
+    url: string;
+    canonicalUrl: string;
+    domain: string;
+    suggestedTitle?: string;
+    favicon?: string;
+    publishedDate?: string;
+    isCacheablePublic: boolean;
+    fallbackErrorCode: WebExtractionErrorCode;
+    fallbackReason: string;
+  }): Promise<ExtractedWebContentResult> {
+    if (!this.tavilyService) {
+      throw new WebExtractionError(
+        params.fallbackErrorCode,
+        params.fallbackReason,
+      );
+    }
+
+    const extractRes = await this.tavilyService.extractFullContent([params.url]);
+    const item = extractRes.results?.[0];
+    if (!item || !item.extractedContent) {
+      const remoteErr = extractRes.failedResults?.[0]?.error;
+      throw new WebExtractionError(
+        params.fallbackErrorCode,
+        remoteErr
+          ? `${params.fallbackReason} (${remoteErr})`
+          : params.fallbackReason,
+      );
+    }
+
+    const cleanMarkdown = sanitizeExtractedMarkdown(item.extractedContent);
+    if (
+      cleanMarkdown.length < MIN_PLAIN_TEXT_CHARS ||
+      isBotChallengeMarkdown(cleanMarkdown)
+    ) {
+      throw new WebExtractionError(
+        params.fallbackErrorCode,
+        params.fallbackReason,
+      );
+    }
+
+    const title =
+      item.title?.trim() || params.suggestedTitle?.trim() || params.domain;
+    const withHeading = cleanMarkdown.startsWith('#')
+      ? cleanMarkdown
+      : `# ${title}\n\n${cleanMarkdown}`;
+    const buffer = Buffer.from(withHeading, 'utf-8');
+
+    return {
+      kind: 'markdown',
+      finalUrl: params.url,
+      canonicalUrl: params.canonicalUrl,
+      domain: params.domain,
+      title,
+      mimeType: 'text/markdown',
+      contentFormat: 'markdown',
+      buffer,
+      markdownText: withHeading,
+      fileHash: sha256Hex(buffer),
+      fileSize: buffer.length,
+      favicon: item.favicon ?? params.favicon,
+      publishedDate: params.publishedDate,
+      extractorUsed: 'tavily_extract',
+      isCacheablePublic: params.isCacheablePublic,
+    };
+  }
+}

@@ -77,11 +77,13 @@ import {
   AlertCircle,
   ListTree,
   Download,
+  ExternalLink,
   Pencil,
 } from "lucide-react";
 
 import type { DocumentItem, DocumentStatus } from "@/types";
 import { documentsApi } from "@/services/documents.api";
+import { getWebSourceDomain, getWebSourceUrl, isWebSourceDocument } from "@/lib/web-source-url.helper";
 import { useFocusMode } from "@/components/layout";
 import { UnsavedChangesDialog } from "@/components/ui";
 import { useBeforeUnloadWarning } from "@/hooks/useBeforeUnloadWarning";
@@ -126,6 +128,8 @@ interface PdfToolbarProps {
   documentId: string;
   backendDocumentId: string;
   fileName: string;
+  sourceUrl?: string | null;
+  sourceDomain?: string | null;
   initialContentVersion: number;
   initialIndexedVersion: number;
   initialEmbedStatus: DocumentStatus;
@@ -151,6 +155,8 @@ function PdfToolbar({
   documentId,
   backendDocumentId,
   fileName,
+  sourceUrl = null,
+  sourceDomain = null,
   initialContentVersion,
   initialIndexedVersion,
   initialEmbedStatus,
@@ -583,6 +589,19 @@ function PdfToolbar({
   ) : null;
 
   const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(sourceUrl
+      ? [
+          {
+            id: "open-source-url",
+            label: "Mở trang gốc",
+            description: sourceDomain ?? undefined,
+            icon: <ExternalLink className="h-4 w-4" />,
+            onSelect: () => {
+              window.open(sourceUrl, "_blank", "noopener,noreferrer");
+            },
+          },
+        ]
+      : []),
     ...(!compactReaderMode
       ? [
           {
@@ -708,6 +727,19 @@ function PdfToolbar({
         statusSlot={syncStatusSlot}
         actionsSlot={
           <>
+            {sourceUrl && (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Mở trang gốc (${sourceDomain ?? sourceUrl})`}
+                className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors shrink-0"
+              >
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Mở trang gốc</span>
+              </a>
+            )}
+
             {compactReaderMode ? (
               zoomControlsPill
             ) : (
@@ -1913,6 +1945,16 @@ export default function DocumentPdfViewer({
                           documentId={activeDocumentId}
                           backendDocumentId={document.id}
                           fileName={document.file_name}
+                          sourceUrl={
+                            isWebSourceDocument(document)
+                              ? getWebSourceUrl(document)
+                              : null
+                          }
+                          sourceDomain={
+                            isWebSourceDocument(document)
+                              ? getWebSourceDomain(document)
+                              : null
+                          }
                           initialContentVersion={document.content_version ?? 1}
                           initialIndexedVersion={document.indexed_version ?? 0}
                           initialEmbedStatus={document.embed_status}

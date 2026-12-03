@@ -113,6 +113,9 @@ describe('RetrievalService', () => {
           uploaded_at: true,
           page_count: true,
           doc_metadata: true,
+          source_type: true,
+          source_url: true,
+          source_meta: true,
         },
         orderBy: {
           uploaded_at: 'asc',
@@ -124,12 +127,43 @@ describe('RetrievalService', () => {
           fileName: 'Chuong_1.pdf',
           uploadedAt: now,
           pageCount: 25,
+          sourceType: 'upload',
+          sourceUrl: null,
+          sourceDomain: null,
           toc: [
             { text: 'Chương 1: Giới thiệu', level: 1, pageNo: 1 },
             { text: '1.1 Khái niệm cơ bản', level: 2, pageNo: 3 },
           ],
         },
       ]);
+    });
+
+    it('nên đính kèm sourceType, sourceUrl và sourceDomain cho tài liệu web_url', async () => {
+      const now = new Date();
+      prismaMock.document.findMany.mockResolvedValueOnce([
+        {
+          id: validDocId,
+          file_name: 'Attention Is All You Need.pdf',
+          uploaded_at: now,
+          page_count: 15,
+          source_type: 'web_url',
+          source_url: 'https://arxiv.org/pdf/1706.03762.pdf',
+          source_meta: { domain: 'arxiv.org' },
+          doc_metadata: { toc: [] },
+        },
+      ]);
+
+      const catalog = await service.getAvailableDocumentsCatalog(
+        validUserId,
+        validConversationId,
+      );
+
+      expect(catalog[0]).toMatchObject({
+        documentId: validDocId,
+        sourceType: 'web_url',
+        sourceUrl: 'https://arxiv.org/pdf/1706.03762.pdf',
+        sourceDomain: 'arxiv.org',
+      });
     });
   });
 

@@ -39,6 +39,7 @@ import { EmptyState } from "./components/EmptyState";
 import { MessageList } from "./components/MessageList";
 import { WordAgentContextBar } from "./components/WordAgentContextBar";
 import { WorkspaceContextPill } from "./components/WorkspaceContextPill";
+import { WebSourcesPill } from "./components/WebSourcesPill";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 import {
   EDITABLE_TEXT_EXTENSIONS_ACCEPT,
@@ -1890,6 +1891,8 @@ export default function RightSidebar({
               isWordContextForConversation && activeWordDocument
             )}
           />
+
+          <WebSourcesPill />
 
           <ChatComposer
             value={inputValue}

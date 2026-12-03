@@ -6,6 +6,8 @@ import {
   Check,
   CheckCircle2,
   Download,
+  ExternalLink,
+  Globe,
   Loader2,
   Maximize2,
   Minimize2,
@@ -18,6 +20,11 @@ import {
 } from 'lucide-react';
 import type { DocumentItem, DocumentStatus } from '@/types';
 import { documentsApi, extractDocumentApiError } from '@/services/documents.api';
+import {
+  getWebSourceDomain,
+  getWebSourceUrl,
+  isWebSourceDocument,
+} from '@/lib/web-source-url.helper';
 import { useFocusMode } from '@/components/layout';
 import { useBeforeUnloadWarning } from '@/hooks/useBeforeUnloadWarning';
 import DocumentViewerHeader, {
@@ -477,7 +484,24 @@ export default function DocumentTextEditor({
       profile.mode === 'plain_text' ||
       profile.mode === 'structured_source');
 
+  const isWebSource = isWebSourceDocument(document);
+  const webSourceUrl = getWebSourceUrl(document);
+  const webSourceDomain = getWebSourceDomain(document);
+
   const overflowItems: DocumentViewerOverflowItem[] = [
+    ...(isWebSource && webSourceUrl
+      ? [
+          {
+            id: 'open-source-url',
+            label: 'Mở trang gốc',
+            description: webSourceDomain ?? undefined,
+            icon: <ExternalLink className="h-4 w-4" />,
+            onSelect: () => {
+              window.open(webSourceUrl, '_blank', 'noopener,noreferrer');
+            },
+          },
+        ]
+      : []),
     ...(supportsWysiwygBar && !isLoading && !loadError
       ? [
           {
@@ -628,6 +652,20 @@ export default function DocumentTextEditor({
         statusSlot={headerStatusSlot}
         actionsSlot={
           <>
+            {isWebSource && webSourceUrl && (
+              <a
+                href={webSourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Mở trang gốc (${webSourceDomain ?? webSourceUrl})`}
+                className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors shrink-0"
+              >
+                <Globe aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Mở trang gốc</span>
+                <ExternalLink aria-hidden="true" className="h-3 w-3" />
+              </a>
+            )}
+
             {canSearchContent && (
               <button
                 type="button"
@@ -713,6 +751,31 @@ export default function DocumentTextEditor({
         overflowItems={overflowItems}
         overflowMenuOpaque
       />
+
+      {/* Banner nguồn Web nếu tài liệu được trích xuất từ Internet */}
+      {isWebSource && webSourceUrl && !isLoading && !loadError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-1.5 text-[11.5px] text-emerald-800 dark:text-emerald-300">
+          <div className="flex min-w-0 items-center gap-2">
+            <Globe aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span className="[overflow-wrap:anywhere]">
+              Bản trích xuất từ{" "}
+              <strong className="font-semibold">
+                {webSourceDomain ?? webSourceUrl}
+              </strong>{" "}
+              — chỉnh sửa chỉ lưu trong phiên học này và tự đồng bộ lại AI.
+            </span>
+          </div>
+          <a
+            href={webSourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold underline-offset-2 hover:underline"
+          >
+            <span>Mở trang gốc</span>
+            <ExternalLink aria-hidden="true" className="h-3 w-3" />
+          </a>
+        </div>
+      )}
 
       {/* Banner Cảnh báo Read-Only (> 2MB), Xung đột 409 hoặc Lỗi Lưu */}
       {readOnly && readOnlyReason && !isLoading && (

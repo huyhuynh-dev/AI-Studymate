@@ -72,7 +72,8 @@ export const ModelName = {
   AgentActionLog: 'AgentActionLog',
   AgentBackgroundJob: 'AgentBackgroundJob',
   AgentTrace: 'AgentTrace',
-  UserWorkspaceState: 'UserWorkspaceState'
+  UserWorkspaceState: 'UserWorkspaceState',
+  WebSourceCache: 'WebSourceCache'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -273,6 +274,10 @@ export const DocumentScalarFieldEnum = {
   raw_text: 'raw_text',
   page_count: 'page_count',
   doc_metadata: 'doc_metadata',
+  source_type: 'source_type',
+  source_url: 'source_url',
+  canonical_url: 'canonical_url',
+  source_meta: 'source_meta',
   processing_error: 'processing_error',
   uploaded_at: 'uploaded_at',
   ocr_status: 'ocr_status',
@@ -493,6 +498,32 @@ export const UserWorkspaceStateScalarFieldEnum = {
 } as const
 
 export type UserWorkspaceStateScalarFieldEnum = (typeof UserWorkspaceStateScalarFieldEnum)[keyof typeof UserWorkspaceStateScalarFieldEnum]
+
+
+export const WebSourceCacheScalarFieldEnum = {
+  id: 'id',
+  url_hash: 'url_hash',
+  canonical_url: 'canonical_url',
+  source_url: 'source_url',
+  domain: 'domain',
+  title: 'title',
+  mime_type: 'mime_type',
+  content_format: 'content_format',
+  storage_key: 'storage_key',
+  file_hash: 'file_hash',
+  file_size: 'file_size',
+  page_count: 'page_count',
+  doc_metadata: 'doc_metadata',
+  source_meta: 'source_meta',
+  reference_document_id: 'reference_document_id',
+  fetched_at: 'fetched_at',
+  expires_at: 'expires_at',
+  hit_count: 'hit_count',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WebSourceCacheScalarFieldEnum = (typeof WebSourceCacheScalarFieldEnum)[keyof typeof WebSourceCacheScalarFieldEnum]
 
 
 export const SortOrder = {

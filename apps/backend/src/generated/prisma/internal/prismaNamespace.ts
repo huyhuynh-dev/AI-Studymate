@@ -418,7 +418,8 @@ export const ModelName = {
   AgentActionLog: 'AgentActionLog',
   AgentBackgroundJob: 'AgentBackgroundJob',
   AgentTrace: 'AgentTrace',
-  UserWorkspaceState: 'UserWorkspaceState'
+  UserWorkspaceState: 'UserWorkspaceState',
+  WebSourceCache: 'WebSourceCache'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -434,7 +435,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState"
+    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState" | "webSourceCache"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2066,6 +2067,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    WebSourceCache: {
+      payload: Prisma.$WebSourceCachePayload<ExtArgs>
+      fields: Prisma.WebSourceCacheFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WebSourceCacheFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WebSourceCacheFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        findFirst: {
+          args: Prisma.WebSourceCacheFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WebSourceCacheFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        findMany: {
+          args: Prisma.WebSourceCacheFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>[]
+        }
+        create: {
+          args: Prisma.WebSourceCacheCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        createMany: {
+          args: Prisma.WebSourceCacheCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WebSourceCacheCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>[]
+        }
+        delete: {
+          args: Prisma.WebSourceCacheDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        update: {
+          args: Prisma.WebSourceCacheUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        deleteMany: {
+          args: Prisma.WebSourceCacheDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WebSourceCacheUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WebSourceCacheUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>[]
+        }
+        upsert: {
+          args: Prisma.WebSourceCacheUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        aggregate: {
+          args: Prisma.WebSourceCacheAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWebSourceCache>
+        }
+        groupBy: {
+          args: Prisma.WebSourceCacheGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WebSourceCacheGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WebSourceCacheCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WebSourceCacheCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2287,6 +2362,10 @@ export const DocumentScalarFieldEnum = {
   raw_text: 'raw_text',
   page_count: 'page_count',
   doc_metadata: 'doc_metadata',
+  source_type: 'source_type',
+  source_url: 'source_url',
+  canonical_url: 'canonical_url',
+  source_meta: 'source_meta',
   processing_error: 'processing_error',
   uploaded_at: 'uploaded_at',
   ocr_status: 'ocr_status',
@@ -2507,6 +2586,32 @@ export const UserWorkspaceStateScalarFieldEnum = {
 } as const
 
 export type UserWorkspaceStateScalarFieldEnum = (typeof UserWorkspaceStateScalarFieldEnum)[keyof typeof UserWorkspaceStateScalarFieldEnum]
+
+
+export const WebSourceCacheScalarFieldEnum = {
+  id: 'id',
+  url_hash: 'url_hash',
+  canonical_url: 'canonical_url',
+  source_url: 'source_url',
+  domain: 'domain',
+  title: 'title',
+  mime_type: 'mime_type',
+  content_format: 'content_format',
+  storage_key: 'storage_key',
+  file_hash: 'file_hash',
+  file_size: 'file_size',
+  page_count: 'page_count',
+  doc_metadata: 'doc_metadata',
+  source_meta: 'source_meta',
+  reference_document_id: 'reference_document_id',
+  fetched_at: 'fetched_at',
+  expires_at: 'expires_at',
+  hit_count: 'hit_count',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WebSourceCacheScalarFieldEnum = (typeof WebSourceCacheScalarFieldEnum)[keyof typeof WebSourceCacheScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -2966,6 +3071,7 @@ export type GlobalOmitConfig = {
   agentBackgroundJob?: Prisma.AgentBackgroundJobOmit
   agentTrace?: Prisma.AgentTraceOmit
   userWorkspaceState?: Prisma.UserWorkspaceStateOmit
+  webSourceCache?: Prisma.WebSourceCacheOmit
 }
 
 /* Types for Logging */

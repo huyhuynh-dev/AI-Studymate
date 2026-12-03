@@ -226,6 +226,9 @@ export class DocumentsService {
                 embed_status: 'pending',
                 content_version: 1,
                 indexed_version: 0,
+                source_type: 'google_docs',
+                source_url: imported.canonicalUrl,
+                canonical_url: imported.canonicalUrl,
                 doc_metadata: {
                     source_type: 'google_docs',
                     source_url: imported.canonicalUrl,

@@ -79,8 +79,8 @@ export class DocumentsTabContextDto {
   @IsIn(['list', 'viewer'])
   viewMode!: 'list' | 'viewer';
 
-  @IsIn(['all', 'pdf', 'image'])
-  filterType!: 'all' | 'pdf' | 'image';
+  @IsIn(['all', 'pdf', 'image', 'web'])
+  filterType!: 'all' | 'pdf' | 'image' | 'web';
 
   @IsInt()
   @Min(0)
