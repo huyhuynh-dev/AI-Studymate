@@ -40,7 +40,13 @@ import { MessageList } from "./components/MessageList";
 import { WordAgentContextBar } from "./components/WordAgentContextBar";
 import { WorkspaceContextPill } from "./components/WorkspaceContextPill";
 import { WebSourcesPill } from "./components/WebSourcesPill";
-import { ChevronLeft, FileText, Loader2 } from "lucide-react";
+import { ChevronLeft, ExternalLink, FileText, Globe, Loader2 } from "lucide-react";
+import {
+  getWebSourceDomain,
+  getWebSourceUrl,
+  isWebHtmlPageDocument,
+} from "@/lib/web-source-url.helper";
+import { getDisplayDocumentTitle } from "@/components/conversations/DocumentsTab/shared/document-filename.helper";
 import {
   EDITABLE_TEXT_EXTENSIONS_ACCEPT,
   isEditableTextDocument,
@@ -1715,7 +1721,9 @@ export default function RightSidebar({
                 closeSidePanelCitation();
               }}
             />
-          ) : sidePanelDocument && isEditableTextDocument(sidePanelDocument) ? (
+          ) : sidePanelDocument &&
+            !isWebHtmlPageDocument(sidePanelDocument) &&
+            isEditableTextDocument(sidePanelDocument) ? (
             <SidePanelTextEditor
               key={sidePanelDocument.id}
               document={sidePanelDocument}
@@ -1735,38 +1743,77 @@ export default function RightSidebar({
                 closeSidePanelCitation();
               }}
             />
-          ) : (
-            <div className="flex flex-1 flex-col">
-              <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#E5EEFF] dark:border-white/[0.08] px-3">
-                <button
-                  type="button"
-                  onClick={closeSidePanelCitation}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>Đóng nguồn</span>
-                </button>
-                <span className="truncate text-xs font-medium text-neutral-500 dark:text-neutral-400 max-w-[220px]">
-                  {sidePanelTarget?.fileName || "Tài liệu nguồn"}
-                </span>
-              </div>
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF2FF] dark:bg-white/[0.06] text-[#4F46E5] dark:text-[#818CF8]">
-                  <FileText className="h-6 w-6" aria-hidden="true" />
+          ) : (() => {
+            const webSourceUrl = sidePanelDocument
+              ? getWebSourceUrl(sidePanelDocument)
+              : null;
+            const webDomain = sidePanelDocument
+              ? getWebSourceDomain(sidePanelDocument)
+              : null;
+            const isWebHtmlLink = Boolean(
+              sidePanelDocument && isWebHtmlPageDocument(sidePanelDocument),
+            );
+            const fallbackTitle = sidePanelDocument
+              ? getDisplayDocumentTitle(sidePanelDocument.file_name)
+              : sidePanelTarget?.fileName || "Tài liệu nguồn";
+
+            return (
+              <div className="flex flex-1 flex-col">
+                <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#E5EEFF] dark:border-white/[0.08] px-3">
+                  <button
+                    type="button"
+                    onClick={closeSidePanelCitation}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] px-3 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>Đóng nguồn</span>
+                  </button>
+                  <span className="truncate text-xs font-medium text-neutral-500 dark:text-neutral-400 max-w-[220px]">
+                    {fallbackTitle}
+                  </span>
                 </div>
-                <p className="text-sm font-semibold text-[#0B1C30] dark:text-white">
-                  {sidePanelDocument
-                    ? "Định dạng tài liệu này chưa hỗ trợ xem trực tiếp"
-                    : "Không tìm thấy tài liệu nguồn trong phiên học hiện tại"}
-                </p>
-                {sidePanelTarget?.rawContent && (
-                  <div className="max-h-64 w-full overflow-y-auto rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.04] p-3.5 text-left text-xs leading-relaxed text-[#464555] dark:text-neutral-300 select-text">
-                    &ldquo;{sidePanelTarget.rawContent}&rdquo;
+                <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF2FF] dark:bg-white/[0.06] text-[#4F46E5] dark:text-[#818CF8]">
+                    {isWebHtmlLink ? (
+                      <Globe className="h-6 w-6" aria-hidden="true" />
+                    ) : (
+                      <FileText className="h-6 w-6" aria-hidden="true" />
+                    )}
                   </div>
-                )}
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#0B1C30] dark:text-white">
+                      {isWebHtmlLink
+                        ? fallbackTitle
+                        : sidePanelDocument
+                          ? "Định dạng tài liệu này chưa hỗ trợ xem trực tiếp"
+                          : "Không tìm thấy tài liệu nguồn trong phiên học hiện tại"}
+                    </p>
+                    {isWebHtmlLink && webDomain && (
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        {webDomain}
+                      </p>
+                    )}
+                  </div>
+                  {sidePanelTarget?.rawContent && (
+                    <div className="max-h-64 w-full overflow-y-auto rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.04] p-3.5 text-left text-xs leading-relaxed text-[#464555] dark:text-neutral-300 select-text">
+                      &ldquo;{sidePanelTarget.rawContent}&rdquo;
+                    </div>
+                  )}
+                  {isWebHtmlLink && webSourceUrl && (
+                    <a
+                      href={webSourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs font-semibold text-white shadow-xs transition-[background-color,transform] duration-150 active:scale-[0.98]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Mở trang web gốc</span>
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
 

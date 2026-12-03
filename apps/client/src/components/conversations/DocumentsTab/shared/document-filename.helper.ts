@@ -32,6 +32,14 @@ export function splitFileNameParts(fileName: string): FileNameParts {
   };
 }
 
+/**
+ * Trả về tên tài liệu hiển thị đã lược bỏ phần đuôi mở rộng (ví dụ .pdf, .md, .docx).
+ */
+export function getDisplayDocumentTitle(fileName: string): string {
+  const { baseName } = splitFileNameParts(fileName);
+  return baseName || fileName.trim();
+}
+
 export function buildRenamedFileName(
   rawBaseName: string,
   lockedExtension: string

@@ -12,6 +12,7 @@ import {
 export interface RenameDocumentModalProps {
   isOpen: boolean;
   currentFileName: string;
+  hideExtensionBadge?: boolean;
   onClose: () => void;
   onSubmit: (nextFileName: string) => Promise<void>;
 }
@@ -19,6 +20,7 @@ export interface RenameDocumentModalProps {
 export function RenameDocumentModal({
   isOpen,
   currentFileName,
+  hideExtensionBadge = false,
   onClose,
   onSubmit,
 }: RenameDocumentModalProps) {
@@ -100,11 +102,11 @@ export function RenameDocumentModal({
     >
       <ModalHeader
         titleId={titleId}
-        title="Đổi tên tài liệu"
+        title={hideExtensionBadge ? "Đổi tên nguồn" : "Đổi tên tài liệu"}
         subtitle={
-          extension
+          !hideExtensionBadge && extension
             ? `Giữ nguyên định dạng tệp ${extension} để bảo toàn liên kết RAG và trình xem.`
-            : "Cập nhật tên hiển thị của tài liệu trong hội thoại."
+            : "Cập nhật tên hiển thị của nguồn tri thức trong hội thoại."
         }
         onClose={onClose}
         closeDisabled={isSaving}
@@ -142,7 +144,7 @@ export function RenameDocumentModal({
                 autoComplete="off"
                 className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:outline-none disabled:opacity-60"
               />
-              {extension && (
+              {extension && !hideExtensionBadge && (
                 <span
                   aria-label={`Phần mở rộng cố định ${extension}`}
                   className="shrink-0 select-none border-l border-black/[0.06] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] px-3 py-2.5 font-mono text-xs font-semibold text-text-secondary"

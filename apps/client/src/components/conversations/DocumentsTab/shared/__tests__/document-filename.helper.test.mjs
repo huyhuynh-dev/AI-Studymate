@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildRenamedFileName,
+  getDisplayDocumentTitle,
   MAX_DOCUMENT_FILENAME_LENGTH,
   splitFileNameParts,
 } from "../document-filename.helper.ts";
@@ -48,4 +49,11 @@ test("buildRenamedFileName làm sạch ký tự điều khiển, dấu đường
   );
   assert.equal(tooLong.fileName, "");
   assert.ok(tooLong.error);
+});
+
+test("getDisplayDocumentTitle cắt phần đuôi mở rộng cho tên hiển thị", () => {
+  assert.equal(getDisplayDocumentTitle("Bai_giang.pdf"), "Bai_giang");
+  assert.equal(getDisplayDocumentTitle("Prompt Guide.v2.md"), "Prompt Guide.v2");
+  assert.equal(getDisplayDocumentTitle("Tai lieu khong duoi"), "Tai lieu khong duoi");
+  assert.equal(getDisplayDocumentTitle(".env"), ".env");
 });

@@ -15,11 +15,9 @@ import dynamic from "next/dynamic";
 import {
   Plus,
   FileText,
-  Image as ImageIcon,
   Download,
   Trash2,
   Loader2,
-  CheckCircle2,
   AlertCircle,
   X,
   UploadCloud,
@@ -28,43 +26,51 @@ import {
   Globe,
   ExternalLink,
   Link2,
-  MoreVertical,
   Pencil,
+  Copy,
 } from "lucide-react";
 import { DocumentItem, UploadProgressItem } from "@/types";
-import ConversationTabHeader from "@/components/conversations/ConversationTabHeader";
 import {
   DirectionalViewTransition,
   navigateWithViewTransition,
 } from "@/components/ui/NavTransition";
-import { ConfirmDialog, FloatingActionMenu, FloatingActionMenuItem, computeFloatingMenuPosition, type FloatingMenuPosition } from "@/components/ui";
+import {
+  ConfirmDialog,
+  FloatingActionMenu,
+  FloatingActionMenuItem,
+  computeFloatingMenuPosition,
+  type FloatingMenuPosition,
+} from "@/components/ui";
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { DocumentViewerKind } from "@/contexts/workspace-context.types";
 import {
-  computeDocumentFilterCounts,
-  type DocumentTabFilterType,
-  filterWorkspaceDocuments,
-  getWebSourceDomain,
+  computeKnowledgeSourceCounts,
+  type DocumentFormatFilter,
+  type DocumentSortOption,
+  filterAndSortWorkspaceDocuments,
   getWebSourceUrl,
-  isWebSourceDocument,
+  groupKnowledgeDocuments,
+  isWebHtmlPageDocument,
+  type KnowledgeSourceFilter,
 } from "@/lib/web-source-url.helper";
 import { DocumentsSkeleton } from "./DocumentsSkeleton";
+import KnowledgeSourcesHeader from "./KnowledgeSourcesHeader";
+import KnowledgeSourceRow from "./KnowledgeSourceRow";
 import { RenameDocumentModal } from "./RenameDocumentModal";
 import ImportGoogleDocModal from "./word/ImportGoogleDocModal";
 import {
   isDocxDocument,
-  isGoogleDocsImported,
   isLegacyWordOrOdtDocument,
 } from "./word/word-document.helpers";
 import type { EditorCitationTarget } from "./editor/text-anchor-resolver";
 import {
   EDITABLE_TEXT_EXTENSIONS_ACCEPT,
   isEditableTextDocument,
-  resolveDocumentEditorProfile,
 } from "./editor/document-format-profiles";
+import { getDisplayDocumentTitle } from "./shared/document-filename.helper";
 
 function ViewerLoadingFallback({ label }: { label: string }) {
   return (
@@ -138,26 +144,6 @@ export interface DocumentsTabProps {
 const ACCEPTED_FILE_EXTENSIONS =
   `.pdf,.doc,.docx,.odt,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,${EDITABLE_TEXT_EXTENSIONS_ACCEPT}`;
 
-function getDocumentFormatBadge(doc: DocumentItem): string {
-  const mime = doc.mime_type.toLowerCase();
-  if (mime === "application/pdf") return "PDF";
-  if (isDocxDocument(doc)) return "DOCX";
-  if (mime === "application/vnd.oasis.opendocument.text" || doc.file_name.toLowerCase().endsWith(".odt")) return "ODT";
-  if (mime.includes("word") || doc.file_name.toLowerCase().endsWith(".doc")) return "DOC";
-  if (mime.includes("spreadsheet") || mime.includes("excel") || doc.file_name.toLowerCase().endsWith(".xlsx")) return "XLSX";
-  if (doc.file_name.toLowerCase().endsWith(".xls")) return "XLS";
-  if (mime.includes("presentation") || mime.includes("powerpoint") || doc.file_name.toLowerCase().endsWith(".pptx")) return "PPTX";
-  if (doc.file_name.toLowerCase().endsWith(".ppt")) return "PPT";
-
-  const textProfile = resolveDocumentEditorProfile(doc);
-  if (textProfile.mode !== "unsupported") {
-    return textProfile.shortBadge;
-  }
-
-  const ext = doc.file_name.split(".").pop()?.toUpperCase();
-  return ext && ext.length <= 5 ? ext : "DOC";
-}
-
 function formatBytes(bytes: number, decimals = 1): string {
   if (!+bytes) return "0 B";
   const k = 1024;
@@ -167,20 +153,16 @@ function formatBytes(bytes: number, decimals = 1): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-function formatDate(dateString: string): string {
-  try {
-    const d = new Date(dateString);
-    if (Number.isNaN(d.getTime())) return "Vừa tải lên";
-    return d.toLocaleString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "Vừa tải lên";
-  }
+function canOpenDocumentInline(doc: DocumentItem | null | undefined): boolean {
+  if (!doc) return false;
+  if (isWebHtmlPageDocument(doc)) return false;
+  return (
+    doc.mime_type === "application/pdf" ||
+    doc.mime_type.startsWith("image/") ||
+    isEditableTextDocument(doc) ||
+    isDocxDocument(doc) ||
+    isLegacyWordOrOdtDocument(doc)
+  );
 }
 
 export default function DocumentsTab({
@@ -219,7 +201,9 @@ export default function DocumentsTab({
   } | null>(null);
   const [pendingCitationTarget, setPendingCitationTarget] =
     useState<EditorCitationTarget | null>(null);
-  const [filterType, setFilterType] = useState<DocumentTabFilterType>("all");
+  const [sourceFilter, setSourceFilter] = useState<KnowledgeSourceFilter>("all");
+  const [formatFilter, setFormatFilter] = useState<DocumentFormatFilter>("all");
+  const [sortBy, setSortBy] = useState<DocumentSortOption>("newest");
   const [searchQuery, setSearchQuery] = useState("");
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const { setIsViewingDocument, setFocusMode } = useFocusMode();
@@ -235,9 +219,20 @@ export default function DocumentsTab({
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (cancelled) return;
-      setViewingDocId(targetDocId);
-
       const matchedDoc = documents.find((d) => d.id === targetDocId);
+
+      // Nguồn Web dạng trang HTML: mở trực tiếp liên kết trên trình duyệt, không mở Editor Markdown
+      if (matchedDoc && isWebHtmlPageDocument(matchedDoc)) {
+        const sourceUrl = getWebSourceUrl(matchedDoc);
+        if (sourceUrl) {
+          window.open(sourceUrl, "_blank", "noopener,noreferrer");
+        }
+        setPendingCitationTarget(null);
+        consumeActiveTarget();
+        return;
+      }
+
+      setViewingDocId(targetDocId);
       onActiveDocumentChange?.(
         matchedDoc?.mime_type === "application/pdf"
           ? { docId: targetDocId, page: activeTarget.pageNo || 1 }
@@ -281,14 +276,7 @@ export default function DocumentsTab({
     }
 
     const matchedDoc = documents.find((d) => d.id === restoreDocument.docId);
-    const canViewInline = Boolean(
-      matchedDoc &&
-        (matchedDoc.mime_type === "application/pdf" ||
-          matchedDoc.mime_type.startsWith("image/") ||
-          isEditableTextDocument(matchedDoc) ||
-          isDocxDocument(matchedDoc) ||
-          isLegacyWordOrOdtDocument(matchedDoc)),
-    );
+    const canViewInline = canOpenDocumentInline(matchedDoc);
 
     if (matchedDoc && canViewInline) {
       setPendingCitationTarget(null);
@@ -306,7 +294,7 @@ export default function DocumentsTab({
         setRestoredPdfPage(null);
       }
     } else {
-      // Tài liệu đã bị xóa -> bỏ qua im lặng và xóa khỏi state đã lưu
+      // Tài liệu đã bị xóa hoặc là liên kết web -> bỏ qua im lặng và xóa khỏi state đã lưu
       onActiveDocumentChange?.(null);
     }
 
@@ -327,34 +315,64 @@ export default function DocumentsTab({
 
   // Đồng bộ trạng thái xem tài liệu với FocusModeContext để loại bỏ padding thừa (Box-in-box)
   useEffect(() => {
-    const canViewInline = Boolean(
-      viewingDocId &&
-        viewingDoc &&
-        (viewingDoc.mime_type === "application/pdf" ||
-          viewingDoc.mime_type.startsWith("image/") ||
-          isEditableTextDocument(viewingDoc) ||
-          isDocxDocument(viewingDoc) ||
-          isLegacyWordOrOdtDocument(viewingDoc))
-    );
+    const canViewInline = Boolean(viewingDocId && canOpenDocumentInline(viewingDoc));
     setIsViewingDocument(canViewInline);
     return () => {
       setIsViewingDocument(false);
     };
   }, [viewingDocId, viewingDoc, setIsViewingDocument]);
 
-  const { pdfCount, imageCount, webCount } = useMemo(
-    () => computeDocumentFilterCounts(documents),
+  const sourceCounts = useMemo(
+    () => computeKnowledgeSourceCounts(documents),
     [documents],
   );
 
   const filteredDocuments = useMemo(
-    () => filterWorkspaceDocuments(documents, filterType, deferredSearchQuery),
-    [documents, filterType, deferredSearchQuery],
+    () =>
+      filterAndSortWorkspaceDocuments(documents, {
+        sourceFilter,
+        formatFilter,
+        searchQuery: deferredSearchQuery,
+        sortBy,
+      }),
+    [documents, sourceFilter, formatFilter, deferredSearchQuery, sortBy],
   );
 
-  const handleFilterTypeChange = useCallback((nextFilter: DocumentTabFilterType) => {
+  const groupedDocuments = useMemo(
+    () => groupKnowledgeDocuments(filteredDocuments),
+    [filteredDocuments],
+  );
+
+  const handleSourceFilterChange = useCallback(
+    (nextFilter: KnowledgeSourceFilter) => {
+      startTransition(() => {
+        setSourceFilter(nextFilter);
+      });
+    },
+    [],
+  );
+
+  const handleFormatFilterChange = useCallback(
+    (nextFormat: DocumentFormatFilter) => {
+      startTransition(() => {
+        setFormatFilter(nextFormat);
+      });
+    },
+    [],
+  );
+
+  const handleSortByChange = useCallback((nextSort: DocumentSortOption) => {
     startTransition(() => {
-      setFilterType(nextFilter);
+      setSortBy(nextSort);
+    });
+  }, []);
+
+  const handleResetAllFilters = useCallback(() => {
+    startTransition(() => {
+      setSourceFilter("all");
+      setFormatFilter("all");
+      setSortBy("newest");
+      setSearchQuery("");
     });
   }, []);
 
@@ -369,7 +387,7 @@ export default function DocumentsTab({
       totalPages?: number;
     } | null = null;
 
-    if (viewingDocId && viewingDoc) {
+    if (viewingDocId && viewingDoc && canOpenDocumentInline(viewingDoc)) {
       let viewerKind: DocumentViewerKind = "pdf";
       if (viewingDoc.mime_type.startsWith("image/")) {
         viewerKind = "image";
@@ -392,9 +410,18 @@ export default function DocumentsTab({
       };
     }
 
+    const mappedFilterType: "all" | "pdf" | "image" | "web" =
+      sourceFilter === "web"
+        ? "web"
+        : formatFilter === "image"
+          ? "image"
+          : sourceFilter === "documents" || formatFilter !== "all"
+            ? "pdf"
+            : "all";
+
     workspaceStore.setTabSlice("documents", {
       viewMode: viewingDocument ? "viewer" : "list",
-      filterType,
+      filterType: mappedFilterType,
       totalCount: documents.length,
       visibleCount: filteredDocuments.length,
       viewingDocument,
@@ -403,7 +430,8 @@ export default function DocumentsTab({
     workspaceStore,
     viewingDocId,
     viewingDoc,
-    filterType,
+    sourceFilter,
+    formatFilter,
     documents.length,
     filteredDocuments.length,
   ]);
@@ -414,29 +442,34 @@ export default function DocumentsTab({
     };
   }, [workspaceStore]);
 
-  const handleCardClick = (doc: DocumentItem) => {
-    if (
-      doc.mime_type === "application/pdf" ||
-      doc.mime_type.startsWith("image/") ||
-      isEditableTextDocument(doc) ||
-      isDocxDocument(doc) ||
-      isLegacyWordOrOdtDocument(doc)
-    ) {
-      setMenuState(null);
-      navigateWithViewTransition("forward", () => {
-        setPendingCitationTarget(null);
-        setRestoredPdfPage(null);
-        setViewingDocId(doc.id);
-      });
-      onActiveDocumentChange?.(
-        doc.mime_type === "application/pdf"
-          ? { docId: doc.id, page: 1 }
-          : { docId: doc.id },
-      );
-    } else {
-      onDownload?.(doc.id, doc.file_name);
-    }
-  };
+  const handleCardClick = useCallback(
+    (doc: DocumentItem) => {
+      if (isWebHtmlPageDocument(doc)) {
+        const sourceUrl = getWebSourceUrl(doc);
+        if (sourceUrl) {
+          window.open(sourceUrl, "_blank", "noopener,noreferrer");
+        }
+        return;
+      }
+
+      if (canOpenDocumentInline(doc)) {
+        setMenuState(null);
+        navigateWithViewTransition("forward", () => {
+          setPendingCitationTarget(null);
+          setRestoredPdfPage(null);
+          setViewingDocId(doc.id);
+        });
+        onActiveDocumentChange?.(
+          doc.mime_type === "application/pdf"
+            ? { docId: doc.id, page: 1 }
+            : { docId: doc.id },
+        );
+      } else {
+        onDownload?.(doc.id, doc.file_name);
+      }
+    },
+    [onActiveDocumentChange, onDownload],
+  );
 
   const handleCloseViewer = () => {
     setFocusMode(false);
@@ -494,80 +527,37 @@ export default function DocumentsTab({
     }
   };
 
-  const renderStatusBadge = (doc: DocumentItem) => {
-    if (doc.ocr_status === "failed") {
-      return (
-        <span
-          title={doc.processing_error || "Lỗi trong quá trình trích xuất văn bản"}
-          className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-400 ring-1 ring-rose-500/20 ring-inset cursor-help"
-        >
-          <AlertCircle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
-          Lỗi trích xuất
-        </span>
-      );
-    }
-
-    if (doc.ocr_status === "done" && doc.embed_status === "failed") {
-      return (
-        <span
-          title={doc.processing_error || "Lỗi trong quá trình tạo chỉ mục ngữ nghĩa (Embedding)"}
-          className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-2.5 py-1 text-xs font-semibold text-orange-700 dark:text-orange-400 ring-1 ring-orange-500/20 ring-inset cursor-help"
-        >
-          <AlertCircle className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />
-          Lỗi chỉ mục
-        </span>
-      );
-    }
-
-    if (doc.ocr_status === "processing") {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/10 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-400 ring-1 ring-indigo-500/20 ring-inset">
-          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
-          Đang trích xuất…
-        </span>
-      );
-    }
-
-    if (
-      doc.ocr_status === "done" &&
-      (doc.embed_status === "pending" || doc.embed_status === "processing")
-    ) {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/10 px-2.5 py-1 text-xs font-semibold text-purple-700 dark:text-purple-400 ring-1 ring-purple-500/20 ring-inset">
-          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-purple-600 dark:text-purple-400" />
-          Đang lập chỉ mục…
-        </span>
-      );
-    }
-
-    if (doc.ocr_status === "done" && doc.embed_status === "done") {
-      return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/20 ring-inset">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          Sẵn sàng
-        </span>
-      );
-    }
-
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 ring-1 ring-amber-500/20 ring-inset">
-        <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-amber-600 dark:text-amber-400" />
-        Đang chờ
-      </span>
-    );
-  };
-
   const activeMenuDoc = menuState
     ? documents.find((d) => d.id === menuState.docId) ?? null
     : null;
 
-  const activeMenuDocCanPreview = activeMenuDoc
-    ? activeMenuDoc.mime_type.startsWith("image/") ||
-      activeMenuDoc.mime_type === "application/pdf" ||
-      resolveDocumentEditorProfile(activeMenuDoc).mode !== "unsupported" ||
-      isDocxDocument(activeMenuDoc) ||
-      isLegacyWordOrOdtDocument(activeMenuDoc)
+  const activeMenuIsWebHtml = activeMenuDoc
+    ? isWebHtmlPageDocument(activeMenuDoc)
     : false;
+
+  const activeMenuDocCanPreview = activeMenuDoc
+    ? canOpenDocumentInline(activeMenuDoc)
+    : false;
+
+  const activeMenuWebUrl = activeMenuDoc ? getWebSourceUrl(activeMenuDoc) : null;
+
+  const handleOpenRowMenu = useCallback(
+    (docId: string, triggerElement: HTMLButtonElement) => {
+      if (menuState?.docId === docId) {
+        setMenuState(null);
+        return;
+      }
+      const rect = triggerElement.getBoundingClientRect();
+      setMenuState({
+        docId,
+        position: computeFloatingMenuPosition(rect, {
+          menuWidth: 212,
+          menuHeight: 196,
+        }),
+      });
+    },
+    [menuState?.docId],
+  );
 
   const handleActiveImageChange = useCallback(
     (docId: string) => {
@@ -578,6 +568,7 @@ export default function DocumentsTab({
 
   const renderViewerContent = () => {
     if (!viewingDocId || !viewingDoc) return null;
+    if (isWebHtmlPageDocument(viewingDoc)) return null;
 
     if (viewingDoc.mime_type.startsWith("image/")) {
       return (
@@ -747,7 +738,7 @@ export default function DocumentsTab({
         </div>
 
         <h2 className="mt-5 text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-neutral-900 dark:text-neutral-100 text-balance">
-          Chưa có tài liệu
+          Chưa có nguồn tri thức
         </h2>
 
         <p className="mt-2 max-w-[400px] text-center text-[14px] leading-relaxed text-neutral-500 dark:text-neutral-400">
@@ -851,133 +842,30 @@ export default function DocumentsTab({
             </div>
           )}
 
-          {/* Thanh Header của Tab — cuộn tự nhiên cùng nội dung, không ghim / không blur */}
-          <ConversationTabHeader
-            title="Tài liệu đã tải lên"
-            count={filteredDocuments.length}
-            description={
-              filterType !== "all" || deferredSearchQuery.trim().length > 0
-                ? `Hiển thị ${filteredDocuments.length} của ${documents.length} tài liệu`
+          {/* Thanh Header Nguồn tri thức (2 vế: trái tiêu đề + 3 pill, phải tìm kiếm + filter + thêm nguồn) */}
+          <KnowledgeSourcesHeader
+            sourceFilter={sourceFilter}
+            onSourceFilterChange={handleSourceFilterChange}
+            counts={sourceCounts}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            formatFilter={formatFilter}
+            onFormatFilterChange={handleFormatFilterChange}
+            sortBy={sortBy}
+            onSortByChange={handleSortByChange}
+            onResetAllFilters={handleResetAllFilters}
+            onUploadLocal={handleTriggerUpload}
+            onOpenAddWebSource={
+              webSources?.conversationId
+                ? () => webSources.openAddWebSourceModal("discover")
                 : undefined
             }
-            search={{
-              value: searchQuery,
-              onChange: setSearchQuery,
-              placeholder: "Tìm theo tên tài liệu hoặc tên miền…",
-            }}
-            filterSlot={
-              <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] p-1">
-                {/* Nút: Tất cả tài liệu */}
-                <button
-                  type="button"
-                  onClick={() => handleFilterTypeChange("all")}
-                  aria-pressed={filterType === "all"}
-                  title={`Tất cả tài liệu (${documents.length})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                    filterType === "all"
-                      ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                      : "text-text-muted hover:text-text-primary"
-                  }`}
-                >
-                  <Layers aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                  <span>Tất cả</span>
-                </button>
-
-                {/* Nút: Chỉ Tài liệu */}
-                <button
-                  type="button"
-                  onClick={() => handleFilterTypeChange("pdf")}
-                  aria-pressed={filterType === "pdf"}
-                  title={`Tài liệu văn bản (${pdfCount})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                    filterType === "pdf"
-                      ? "bg-white dark:bg-[#232838] text-rose-600 dark:text-rose-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                      : "text-text-muted hover:text-text-primary"
-                  }`}
-                >
-                  <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    Tài liệu (<span className="tabular-nums">{pdfCount}</span>)
-                  </span>
-                </button>
-
-                {/* Nút: Chỉ Hình ảnh */}
-                <button
-                  type="button"
-                  onClick={() => handleFilterTypeChange("image")}
-                  aria-pressed={filterType === "image"}
-                  title={`Hình ảnh (${imageCount})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                    filterType === "image"
-                      ? "bg-white dark:bg-[#232838] text-emerald-600 dark:text-emerald-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                      : "text-text-muted hover:text-text-primary"
-                  }`}
-                >
-                  <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    Ảnh (<span className="tabular-nums">{imageCount}</span>)
-                  </span>
-                </button>
-
-                {/* Nút: Nguồn Web */}
-                <button
-                  type="button"
-                  onClick={() => handleFilterTypeChange("web")}
-                  aria-pressed={filterType === "web"}
-                  title={`Nguồn từ Internet (${webCount})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
-                    filterType === "web"
-                      ? "bg-white dark:bg-[#232838] text-sky-600 dark:text-sky-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
-                      : "text-text-muted hover:text-text-primary"
-                  }`}
-                >
-                  <Link2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    Nguồn Web (<span className="tabular-nums">{webCount}</span>)
-                  </span>
-                </button>
-              </div>
+            onOpenImportGoogleDoc={
+              onImportGoogleDoc
+                ? () => setShowImportGoogleModal(true)
+                : undefined
             }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {webSources?.conversationId && (
-              <button
-                type="button"
-                onClick={() => webSources.openAddWebSourceModal("discover")}
-                aria-label="Thêm nguồn tri thức từ Internet"
-                title="Dán link hoặc nhờ AI tìm nguồn Web"
-                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-3.5 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
-              >
-                <Link2 aria-hidden="true" className="h-4 w-4" />
-                <span className="hidden sm:inline">Nguồn Web</span>
-              </button>
-            )}
-
-            {onImportGoogleDoc && (
-              <button
-                type="button"
-                onClick={() => setShowImportGoogleModal(true)}
-                aria-label="Nhập tài liệu từ Google Docs"
-                title="Nhập từ Google Docs"
-                className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 px-3.5 text-xs sm:text-sm font-semibold text-blue-700 dark:text-blue-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-              >
-                <Globe aria-hidden="true" className="h-4 w-4" />
-                <span className="hidden sm:inline">Google Docs</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleTriggerUpload}
-              className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] px-4 text-xs sm:text-sm font-semibold text-white shadow-xs shadow-indigo-500/20 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2"
-            >
-              <Plus aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
-              <span className="hidden sm:inline">Tải thêm tài liệu</span>
-              <span className="sm:hidden">Tải thêm</span>
-            </button>
-          </div>
-        }
-      />
+          />
 
       {/* Vùng kéo thả phụ trợ nếu đang drag */}
       {isDragging && (
@@ -1047,216 +935,134 @@ export default function DocumentsTab({
         </div>
       )}
 
-      {/* Danh sách các tài liệu đã tải lên */}
-      <div className="flex flex-col gap-3">
+      {/* Danh sách Nguồn tri thức dạng Surface trắng tối giản, phân nhóm dễ quét mắt */}
+      <div className="flex flex-col gap-5">
         {filteredDocuments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-neutral-50/50 dark:bg-white/[0.02] p-8 text-center animate-in fade-in duration-150 motion-reduce:animate-none">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-neutral-800 shadow-2xs border border-black/[0.06] dark:border-white/[0.08] text-neutral-400 mb-3">
-              {deferredSearchQuery.trim().length > 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-white/70 dark:bg-white/[0.02] p-8 text-center animate-in fade-in duration-150 motion-reduce:animate-none">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-100 dark:bg-neutral-800 border border-black/[0.06] dark:border-white/[0.08] text-neutral-400 mb-3">
+              {deferredSearchQuery.trim().length > 0 || formatFilter !== "all" ? (
                 <Layers aria-hidden="true" className="h-6 w-6 text-indigo-500" />
-              ) : filterType === "pdf" ? (
-                <FileText aria-hidden="true" className="h-6 w-6 text-rose-500" />
-              ) : filterType === "web" ? (
+              ) : sourceFilter === "web" ? (
                 <Link2 aria-hidden="true" className="h-6 w-6 text-sky-500" />
               ) : (
-                <ImageIcon aria-hidden="true" className="h-6 w-6 text-emerald-500" />
+                <FileText aria-hidden="true" className="h-6 w-6 text-rose-500" />
               )}
             </div>
             <p className="text-sm font-semibold font-heading text-neutral-900 dark:text-white">
-              {deferredSearchQuery.trim().length > 0
-                ? "Không tìm thấy tài liệu phù hợp"
-                : `Không có ${
-                    filterType === "pdf"
-                      ? "tài liệu văn bản"
-                      : filterType === "web"
-                        ? "nguồn Web"
-                        : "hình ảnh"
-                  } nào`}
+              {deferredSearchQuery.trim().length > 0 || formatFilter !== "all"
+                ? "Không tìm thấy nguồn tri thức phù hợp"
+                : sourceFilter === "web"
+                  ? "Chưa có liên kết web nào"
+                  : "Chưa có tài liệu nào"}
             </p>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
               {deferredSearchQuery.trim().length > 0
-                ? `Không có tài liệu nào khớp với "${deferredSearchQuery.trim()}"${filterType !== "all" ? " trong bộ lọc hiện tại" : ""}.`
-                : filterType === "web"
-                  ? "Chưa có nguồn Web nào được thêm vào phiên học này."
-                  : "Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học."}
+                ? `Không có nguồn nào khớp với “${deferredSearchQuery.trim()}”${sourceFilter !== "all" || formatFilter !== "all" ? " trong bộ lọc hiện tại" : ""}.`
+                : formatFilter !== "all"
+                  ? "Không có tài liệu nào thuộc định dạng đang chọn."
+                  : sourceFilter === "web"
+                    ? "Chưa có liên kết trang web nào được thêm vào phiên học này."
+                    : "Chưa có tệp tài liệu nào trong phiên học này."}
             </p>
             <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-              {filterType === "web" && !deferredSearchQuery.trim() && webSources?.conversationId ? (
-                <button
-                  type="button"
-                  onClick={() => webSources.openAddWebSourceModal("discover")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
-                >
-                  <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Thêm nguồn Web</span>
-                </button>
-              ) : null}
+              {sourceFilter === "web" &&
+                !deferredSearchQuery.trim() &&
+                formatFilter === "all" &&
+                webSources?.conversationId && (
+                  <button
+                    type="button"
+                    onClick={() => webSources.openAddWebSourceModal("discover")}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
+                  >
+                    <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Thêm nguồn Web</span>
+                  </button>
+                )}
 
-              {deferredSearchQuery.trim().length > 0 ? (
+              {(deferredSearchQuery.trim().length > 0 ||
+                sourceFilter !== "all" ||
+                formatFilter !== "all" ||
+                sortBy !== "newest") && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery("")}
+                  onClick={handleResetAllFilters}
                   className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                 >
                   <X aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Xóa tìm kiếm</span>
+                  <span>Xóa bộ lọc ({documents.length})</span>
                 </button>
-              ) : null}
-
-              {filterType !== "all" ? (
-                <button
-                  type="button"
-                  onClick={() => handleFilterTypeChange("all")}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-                >
-                  <Layers aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Xem tất cả tài liệu ({documents.length})</span>
-                </button>
-              ) : null}
+              )}
             </div>
           </div>
         ) : (
-          filteredDocuments.map((doc) => {
-            const isImage = doc.mime_type.startsWith("image/");
-            const isDocx = isDocxDocument(doc);
-            const isLegacyWord = isLegacyWordOrOdtDocument(doc);
-            const isGoogleDoc = isGoogleDocsImported(doc);
-            const isWebDoc = isWebSourceDocument(doc);
-            const webDomain = isWebDoc ? getWebSourceDomain(doc) : null;
-            const textProfile = resolveDocumentEditorProfile(doc);
-            const isEditableText = textProfile.mode !== "unsupported";
-            const formatBadge = getDocumentFormatBadge(doc);
-            const cardBadgeClass = isImage
-              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-500/15"
-              : isDocx || isLegacyWord
-                ? "border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400 group-hover:bg-blue-500/15"
-                : isEditableText
-                  ? textProfile.badgeToneClass
-                  : "border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 group-hover:bg-rose-500/15";
-            return (
-              <div
-                key={doc.id}
-                className="cv-auto group flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-4 shadow-2xs hover:shadow-md hover:border-indigo-500/30 dark:hover:border-indigo-500/40 hover:bg-neutral-50/50 dark:hover:bg-[#1B1F2A] transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none"
-              >
-                {/* Thông tin tệp — nút mở tài liệu tách biệt khỏi nhóm hành động */}
-                <button
-                  type="button"
-                  onClick={() => handleCardClick(doc)}
-                  aria-label={`Mở tài liệu ${doc.file_name}`}
-                  className="flex items-center gap-3.5 min-w-0 w-full flex-1 text-left focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none active:scale-[0.99] transition-transform duration-150 motion-reduce:transition-none cursor-pointer"
-                >
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border transition-colors ${cardBadgeClass}`}
-                  >
-                    {!isImage ? (
-                      <span className="text-[11px] font-black">{formatBadge}</span>
-                    ) : (
-                      <ImageIcon aria-hidden="true" className="h-5 w-5" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h4
-                        title={doc.file_name}
-                        className="truncate text-sm sm:text-base font-semibold leading-snug text-neutral-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
-                      >
-                        {doc.file_name}
-                      </h4>
-                      {isGoogleDoc && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-                          <Globe aria-hidden="true" className="h-2.5 w-2.5" />
-                          Google Docs
-                        </span>
-                      )}
-                      {isWebDoc && (
-                        <span
-                          title={getWebSourceUrl(doc) ?? webDomain ?? "Nguồn Web"}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
-                        >
-                          <Globe aria-hidden="true" className="h-2.5 w-2.5" />
-                          <span>Web{webDomain ? ` · ${webDomain}` : ""}</span>
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 tabular-nums text-xs text-neutral-500 dark:text-neutral-400">
-                      <span>{formatBytes(doc.file_size)}</span>
-                      <span aria-hidden="true">•</span>
-                      <span>{formatDate(doc.uploaded_at || doc.created_at)}</span>
-                      {typeof doc.page_count === "number" && doc.page_count > 1 ? (
-                        <>
-                          <span aria-hidden="true">•</span>
-                          <span>{doc.page_count} trang</span>
-                        </>
-                      ) : null}
-                      {doc.raw_text ? (
-                        <>
-                          <span aria-hidden="true">•</span>
-                          <span className="text-indigo-600 dark:text-indigo-400">
-                            {doc.raw_text.length.toLocaleString("vi-VN")} ký tự
-                          </span>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                </button>
-
-                  {/* Trạng thái & Nút tùy chọn (FloatingActionMenu) */}
-                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
-                    {renderStatusBadge(doc)}
-
-                    <button
-                      type="button"
-                      data-menu-trigger="true"
-                      aria-haspopup="menu"
-                      aria-expanded={menuState?.docId === doc.id}
-                      aria-label={`Tùy chọn cho ${doc.file_name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (menuState?.docId === doc.id) {
-                          setMenuState(null);
-                          return;
-                        }
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setMenuState({
-                          docId: doc.id,
-                          position: computeFloatingMenuPosition(rect, {
-                            menuWidth: 208,
-                            menuHeight: 196,
-                          }),
-                        });
-                      }}
-                      className={`flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-[background-color,transform,color] duration-150 motion-reduce:transition-none active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:outline-none ${
-                        menuState?.docId === doc.id
-                          ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-                          : "border-black/[0.06] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] text-text-secondary hover:bg-black/[0.06] dark:hover:bg-white/[0.09] hover:text-text-primary"
-                      }`}
-                    >
-                      <MoreVertical aria-hidden="true" className="h-4 w-4" />
-                    </button>
-                  </div>
+          <>
+            {groupedDocuments.documents.length > 0 && (
+              <section aria-label="Nhóm Tài liệu" className="flex flex-col gap-2">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-neutral-400 dark:text-neutral-500">
+                    Tài liệu
+                  </h3>
+                  <span className="tabular-nums text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+                    {groupedDocuments.documents.length}
+                  </span>
                 </div>
-              );
-            })
-          )}
-        </div>
+                <div className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs">
+                  {groupedDocuments.documents.map((doc) => (
+                    <KnowledgeSourceRow
+                      key={doc.id}
+                      doc={doc}
+                      isMenuOpen={menuState?.docId === doc.id}
+                      onOpenDocument={handleCardClick}
+                      onOpenMenu={handleOpenRowMenu}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {groupedDocuments.webLinks.length > 0 && (
+              <section aria-label="Nhóm Liên kết web" className="flex flex-col gap-2">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-neutral-400 dark:text-neutral-500">
+                    Liên kết web
+                  </h3>
+                  <span className="tabular-nums text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+                    {groupedDocuments.webLinks.length}
+                  </span>
+                </div>
+                <div className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs">
+                  {groupedDocuments.webLinks.map((doc) => (
+                    <KnowledgeSourceRow
+                      key={doc.id}
+                      doc={doc}
+                      isMenuOpen={menuState?.docId === doc.id}
+                      onOpenDocument={handleCardClick}
+                      onOpenMenu={handleOpenRowMenu}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
         </div>
 
-        {/* Menu thao tác cho thẻ tài liệu */}
+        {/* Menu thao tác cho dòng nguồn tri thức */}
         <FloatingActionMenu
           isOpen={!!activeMenuDoc && !!menuState}
           position={menuState?.position ?? null}
           onClose={() => setMenuState(null)}
-          widthClass="w-52"
+          widthClass="w-56"
           ariaLabel={
             activeMenuDoc
-              ? `Hành động cho ${activeMenuDoc.file_name}`
-              : "Hành động tài liệu"
+              ? `Hành động cho ${getDisplayDocumentTitle(activeMenuDoc.file_name)}`
+              : "Hành động nguồn tri thức"
           }
         >
           {activeMenuDoc && (
             <>
-              {activeMenuDocCanPreview && (
+              {!activeMenuIsWebHtml && activeMenuDocCanPreview && (
                 <FloatingActionMenuItem
                   icon={<Eye className="h-4 w-4" />}
                   onClick={() => {
@@ -1269,18 +1075,36 @@ export default function DocumentsTab({
                 </FloatingActionMenuItem>
               )}
 
-              {getWebSourceUrl(activeMenuDoc) && (
+              {activeMenuWebUrl && (
                 <FloatingActionMenuItem
                   icon={<ExternalLink className="h-4 w-4" />}
                   onClick={() => {
-                    const sourceUrl = getWebSourceUrl(activeMenuDoc);
+                    const sourceUrl = activeMenuWebUrl;
                     setMenuState(null);
-                    if (sourceUrl) {
-                      window.open(sourceUrl, "_blank", "noopener,noreferrer");
-                    }
+                    window.open(sourceUrl, "_blank", "noopener,noreferrer");
                   }}
                 >
-                  Mở trang gốc
+                  {activeMenuIsWebHtml ? "Mở trên trình duyệt" : "Mở trang gốc"}
+                </FloatingActionMenuItem>
+              )}
+
+              {activeMenuIsWebHtml && activeMenuWebUrl && (
+                <FloatingActionMenuItem
+                  icon={<Copy className="h-4 w-4" />}
+                  onClick={() => {
+                    const sourceUrl = activeMenuWebUrl;
+                    setMenuState(null);
+                    void navigator.clipboard
+                      ?.writeText(sourceUrl)
+                      .then(() => {
+                        onNotify?.("success", "Đã sao chép liên kết web.");
+                      })
+                      .catch(() => {
+                        onNotify?.("error", "Không thể sao chép liên kết.");
+                      });
+                  }}
+                >
+                  Sao chép liên kết
                 </FloatingActionMenuItem>
               )}
 
@@ -1293,11 +1117,11 @@ export default function DocumentsTab({
                     setRenamingDoc(doc);
                   }}
                 >
-                  Đổi tên tài liệu
+                  {activeMenuIsWebHtml ? "Đổi tên liên kết" : "Đổi tên tài liệu"}
                 </FloatingActionMenuItem>
               )}
 
-              {onDownload && (
+              {!activeMenuIsWebHtml && onDownload && (
                 <FloatingActionMenuItem
                   icon={<Download className="h-4 w-4" />}
                   onClick={() => {
@@ -1324,7 +1148,7 @@ export default function DocumentsTab({
                   confirmDelete(doc.id);
                 }}
               >
-                Xóa tài liệu
+                {activeMenuIsWebHtml ? "Xóa liên kết" : "Xóa tài liệu"}
               </FloatingActionMenuItem>
             </>
           )}
@@ -1342,15 +1166,19 @@ export default function DocumentsTab({
           />
         )}
 
-        {/* Modal đổi tên tài liệu */}
+        {/* Modal đổi tên nguồn tri thức */}
         {onRename && renamingDoc && (
           <RenameDocumentModal
             isOpen={!!renamingDoc}
             currentFileName={renamingDoc.file_name}
+            hideExtensionBadge={isWebHtmlPageDocument(renamingDoc)}
             onClose={() => setRenamingDoc(null)}
             onSubmit={async (nextFileName) => {
               await onRename(renamingDoc.id, nextFileName);
-              onNotify?.("success", `Đã đổi tên thành "${nextFileName}".`);
+              const display = isWebHtmlPageDocument(renamingDoc)
+                ? getDisplayDocumentTitle(nextFileName)
+                : nextFileName;
+              onNotify?.("success", `Đã đổi tên thành "${display}".`);
             }}
           />
         )}
@@ -1358,8 +1186,8 @@ export default function DocumentsTab({
         {/* Modal xác nhận xóa chuẩn Apple Destructive Alert (ConfirmDialog dùng chung) */}
         <ConfirmDialog
           isOpen={!!deletingId}
-          title="Xác nhận xóa tài liệu"
-          description="Bạn có chắc chắn muốn xóa tài liệu này không? File gốc trên Cloudflare R2 và toàn bộ dữ liệu văn bản đã trích xuất sẽ bị xóa vĩnh viễn."
+          title="Xác nhận xóa nguồn tri thức"
+          description="Bạn có chắc chắn muốn xóa nguồn này không? Dữ liệu gốc và toàn bộ chỉ mục AI liên quan sẽ bị xóa vĩnh viễn."
           confirmLabel="Xác nhận xóa"
           cancelLabel="Hủy bỏ"
           tone="danger"

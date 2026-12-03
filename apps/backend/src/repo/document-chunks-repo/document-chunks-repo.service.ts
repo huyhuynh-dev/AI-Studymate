@@ -21,6 +21,43 @@ export interface InsertedChunkRecord {
     metadata?: Record<string, unknown>;
 }
 
+/**
+ * Số dòng tối đa trong một câu lệnh multi-row INSERT.
+ * Gộp lô loại bỏ chi phí round-trip/compile của Prisma cho từng chunk
+ * (đo thực tế: 60 lệnh INSERT riêng lẻ ~2.640 ms, còn 1 lệnh gộp 60 dòng ~63 ms),
+ * nhờ đó transaction không bị vượt mốc 5.000 ms mặc định của Prisma.
+ */
+const CHUNK_WRITE_BATCH_SIZE = 50;
+
+/**
+ * Prisma mặc định chỉ cho interactive transaction sống 5.000 ms (maxWait 2.000 ms).
+ * Nới ngưỡng để tài liệu rất lớn (hàng trăm chunk) vẫn còn biên an toàn.
+ */
+const CHUNK_WRITE_TRANSACTION_TIMEOUT_MS = 30_000;
+const CHUNK_WRITE_TRANSACTION_MAX_WAIT_MS = 10_000;
+
+const CHUNK_WRITE_TRANSACTION_OPTIONS = {
+    timeout: CHUNK_WRITE_TRANSACTION_TIMEOUT_MS,
+    maxWait: CHUNK_WRITE_TRANSACTION_MAX_WAIT_MS,
+} as const;
+
+/** Một dòng INSERT đã chuẩn hóa của bảng "document_chunks" (dùng cho chèn theo lô). */
+interface ChunkInsertRow {
+    chunkIndex: number;
+    pageNumbers: number[];
+    content: string;
+    contentHash: string;
+    vector: string;
+    rawContent?: string;
+    tokenCount?: number;
+    headings?: string[];
+    bboxes?: unknown[];
+    metadata?: Record<string, unknown>;
+    chunkType?: 'text' | 'table' | 'code' | 'formula' | 'image_desc' | 'mixed';
+    hasImage?: boolean;
+    hasTable?: boolean;
+}
+
 @Injectable()
 export class DocumentChunksRepoService {
     constructor(private readonly prisma: PrismaService) {}
@@ -372,64 +409,134 @@ export class DocumentChunksRepoService {
             }
         }
 
+        const rows: ChunkInsertRow[] = chunks.map((chunk) => ({
+            chunkIndex: chunk.chunkIndex,
+            pageNumbers: chunk.pageNumbers,
+            content: chunk.content,
+            contentHash:
+                chunk.contentHash ??
+                computeChunkContentHash({
+                    content: chunk.content,
+                    headings: chunk.headings,
+                }),
+            vector: `[${chunk.embedding.join(',')}]`,
+            rawContent: chunk.rawContent,
+            tokenCount: chunk.tokenCount,
+            headings: chunk.headings,
+            bboxes: chunk.bboxes,
+            metadata: chunk.metadata,
+            chunkType: chunk.chunkType,
+            hasImage: chunk.hasImage,
+            hasTable: chunk.hasTable,
+        }));
+
         const insertedRecords: InsertedChunkRecord[] = [];
 
-        await this.prisma.$transaction(async (tx) => {
-            await tx.documentChunk.deleteMany({
-                where: { document_id: documentId },
-            });
+        await this.prisma.$transaction(
+            async (tx) => {
+                await tx.documentChunk.deleteMany({
+                    where: { document_id: documentId },
+                });
 
-            for (const chunk of chunks) {
-                const vector = `[${chunk.embedding.join(',')}]`;
-                const contentHash =
-                    chunk.contentHash ??
-                    computeChunkContentHash({
-                        content: chunk.content,
-                        headings: chunk.headings,
-                    });
-                const rows = await tx.$queryRaw<Array<{ id: string }>>(
-                    Prisma.sql`
-                        INSERT INTO "document_chunks" (
-                            "id", "document_id", "chunk_index", "page_numbers", "content",
-                            "raw_content", "content_hash", "token_count", "headings", "bboxes", "chunk_metadata",
-                            "chunk_type", "has_image", "has_table", "embedding", "created_at"
-                        )
-                        VALUES (
-                            gen_random_uuid(),
-                            ${documentId}::uuid,
-                            ${chunk.chunkIndex},
-                            ${chunk.pageNumbers}::integer[],
-                            ${chunk.content},
-                            ${chunk.rawContent ?? null},
-                            ${contentHash},
-                            ${chunk.tokenCount ?? null},
-                            ${chunk.headings ?? []}::text[],
-                            ${chunk.bboxes ? JSON.stringify(chunk.bboxes) : null}::jsonb,
-                            ${chunk.metadata ? JSON.stringify(chunk.metadata) : null}::jsonb,
-                            ${chunk.chunkType ?? 'text'}::"ChunkType",
-                            ${chunk.hasImage ?? false},
-                            ${chunk.hasTable ?? false},
-                            ${vector}::vector,
-                            NOW()
-                        )
-                        RETURNING "id"
-                    `
+                const inserted = await this.insertChunkRows(
+                    tx,
+                    documentId,
+                    rows
+                );
+                if (inserted.length === 0) {
+                    return;
+                }
+
+                const idByChunkIndex = new Map(
+                    inserted.map((record) => [record.chunkIndex, record.id])
                 );
 
-                if (rows[0]?.id) {
+                // Giữ đúng thứ tự chunk như tham số đầu vào (caller dùng phần tử [0] làm mốc liên kết asset)
+                for (const row of rows) {
+                    const id = idByChunkIndex.get(row.chunkIndex);
+                    if (!id) {
+                        continue;
+                    }
+
                     insertedRecords.push({
-                        id: rows[0].id,
-                        chunkIndex: chunk.chunkIndex,
-                        pageNumbers: chunk.pageNumbers,
-                        content: chunk.content,
-                        hasImage: chunk.hasImage ?? false,
-                        metadata: chunk.metadata,
+                        id,
+                        chunkIndex: row.chunkIndex,
+                        pageNumbers: row.pageNumbers,
+                        content: row.content,
+                        hasImage: row.hasImage ?? false,
+                        metadata: row.metadata,
                     });
                 }
-            }
-        });
+            },
+            CHUNK_WRITE_TRANSACTION_OPTIONS
+        );
 
         return insertedRecords;
+    }
+
+    /**
+     * Chèn danh sách chunk vào "document_chunks" bằng multi-row INSERT theo lô.
+     * - Mỗi lô chỉ tốn 1 round-trip + 1 lần compile query thay vì 1 round-trip/chunk.
+     * - Trả về danh sách `{ id, chunkIndex }` để caller dựng lại InsertedChunkRecord.
+     */
+    private async insertChunkRows(
+        tx: Prisma.TransactionClient,
+        documentId: string,
+        rows: ChunkInsertRow[]
+    ): Promise<Array<{ id: string; chunkIndex: number }>> {
+        const inserted: Array<{ id: string; chunkIndex: number }> = [];
+
+        for (
+            let start = 0;
+            start < rows.length;
+            start += CHUNK_WRITE_BATCH_SIZE
+        ) {
+            const batch = rows.slice(start, start + CHUNK_WRITE_BATCH_SIZE);
+
+            const valueRows = batch.map(
+                (row) => Prisma.sql`(
+                    gen_random_uuid(),
+                    ${documentId}::uuid,
+                    ${row.chunkIndex}::integer,
+                    ${row.pageNumbers}::integer[],
+                    ${row.content}::text,
+                    ${row.rawContent ?? null}::text,
+                    ${row.contentHash}::text,
+                    ${row.tokenCount ?? null}::integer,
+                    ${row.headings ?? []}::text[],
+                    ${row.bboxes ? JSON.stringify(row.bboxes) : null}::jsonb,
+                    ${row.metadata ? JSON.stringify(row.metadata) : null}::jsonb,
+                    ${row.chunkType ?? 'text'}::"ChunkType",
+                    ${row.hasImage ?? false}::boolean,
+                    ${row.hasTable ?? false}::boolean,
+                    ${row.vector}::vector,
+                    NOW()
+                )`
+            );
+
+            const insertedRows = await tx.$queryRaw<
+                Array<{ id: string; chunk_index: number }>
+            >(
+                Prisma.sql`
+                    INSERT INTO "document_chunks" (
+                        "id", "document_id", "chunk_index", "page_numbers", "content",
+                        "raw_content", "content_hash", "token_count", "headings", "bboxes", "chunk_metadata",
+                        "chunk_type", "has_image", "has_table", "embedding", "created_at"
+                    )
+                    VALUES ${Prisma.join(valueRows)}
+                    RETURNING "id", "chunk_index"
+                `
+            );
+
+            for (const record of insertedRows) {
+                inserted.push({
+                    id: record.id,
+                    chunkIndex: record.chunk_index,
+                });
+            }
+        }
+
+        return inserted;
     }
 
     async findExistingChunksForDiff(
@@ -496,43 +603,91 @@ export class DocumentChunksRepoService {
             }
 
             // Phase 1: Dời tạm các chunk giữ nguyên bị đổi vị trí sang index âm để tránh xung đột @@unique([document_id, chunk_index])
-            let shiftCounter = 0;
-            for (const kept of plan.keptChunks) {
-                if (kept.previousChunkIndex === kept.chunkIndex) continue;
-                shiftCounter += 1;
-                const tempNegativeIndex = -shiftCounter;
+            const shiftedChunks = plan.keptChunks.filter(
+                (kept) => kept.previousChunkIndex !== kept.chunkIndex
+            );
+            for (
+                let start = 0;
+                start < shiftedChunks.length;
+                start += CHUNK_WRITE_BATCH_SIZE
+            ) {
+                const batch = shiftedChunks.slice(
+                    start,
+                    start + CHUNK_WRITE_BATCH_SIZE
+                );
+                const valueRows = batch.map(
+                    (kept, index) => Prisma.sql`(
+                        ${kept.existingId}::uuid,
+                        ${-(start + index + 1)}::integer
+                    )`
+                );
+
                 await tx.$executeRaw(
                     Prisma.sql`
-                        UPDATE "document_chunks"
-                        SET "chunk_index" = ${tempNegativeIndex}
-                        WHERE "id" = ${kept.existingId}::uuid
-                          AND "document_id" = ${documentId}::uuid
+                        UPDATE "document_chunks" AS c
+                        SET "chunk_index" = v."chunk_index"
+                        FROM (VALUES ${Prisma.join(valueRows)}) AS v("id", "chunk_index")
+                        WHERE c."id" = v."id"
+                          AND c."document_id" = ${documentId}::uuid
                     `
                 );
             }
 
             // Phase 2: Cập nhật vị trí & metadata mới cho keptChunks, bảo toàn 100% UUID và vector embedding cũ
-            for (const kept of plan.keptChunks) {
-                const { chunk } = kept;
+            for (
+                let start = 0;
+                start < plan.keptChunks.length;
+                start += CHUNK_WRITE_BATCH_SIZE
+            ) {
+                const batch = plan.keptChunks.slice(
+                    start,
+                    start + CHUNK_WRITE_BATCH_SIZE
+                );
+                const valueRows = batch.map((kept) => {
+                    const { chunk } = kept;
+                    return Prisma.sql`(
+                        ${kept.existingId}::uuid,
+                        ${kept.chunkIndex}::integer,
+                        ${chunk.pageNumbers}::integer[],
+                        ${chunk.rawContent ?? null}::text,
+                        ${kept.contentHash}::text,
+                        ${chunk.tokenCount ?? null}::integer,
+                        ${chunk.headings ?? []}::text[],
+                        ${chunk.bboxes ? JSON.stringify(chunk.bboxes) : null}::jsonb,
+                        ${chunk.metadata ? JSON.stringify(chunk.metadata) : null}::jsonb,
+                        ${chunk.chunkType ?? 'text'}::"ChunkType",
+                        ${chunk.hasImage ?? false}::boolean,
+                        ${chunk.hasTable ?? false}::boolean
+                    )`;
+                });
+
                 await tx.$executeRaw(
                     Prisma.sql`
-                        UPDATE "document_chunks"
-                        SET "chunk_index" = ${kept.chunkIndex},
-                            "page_numbers" = ${chunk.pageNumbers}::integer[],
-                            "raw_content" = ${chunk.rawContent ?? null},
-                            "content_hash" = ${kept.contentHash},
-                            "token_count" = ${chunk.tokenCount ?? null},
-                            "headings" = ${chunk.headings ?? []}::text[],
-                            "bboxes" = ${chunk.bboxes ? JSON.stringify(chunk.bboxes) : null}::jsonb,
-                            "chunk_metadata" = ${chunk.metadata ? JSON.stringify(chunk.metadata) : null}::jsonb,
-                            "chunk_type" = ${chunk.chunkType ?? 'text'}::"ChunkType",
-                            "has_image" = ${chunk.hasImage ?? false},
-                            "has_table" = ${chunk.hasTable ?? false}
-                        WHERE "id" = ${kept.existingId}::uuid
-                          AND "document_id" = ${documentId}::uuid
+                        UPDATE "document_chunks" AS c
+                        SET "chunk_index" = v."chunk_index",
+                            "page_numbers" = v."page_numbers",
+                            "raw_content" = v."raw_content",
+                            "content_hash" = v."content_hash",
+                            "token_count" = v."token_count",
+                            "headings" = v."headings",
+                            "bboxes" = v."bboxes",
+                            "chunk_metadata" = v."chunk_metadata",
+                            "chunk_type" = v."chunk_type",
+                            "has_image" = v."has_image",
+                            "has_table" = v."has_table"
+                        FROM (VALUES ${Prisma.join(valueRows)}) AS v(
+                            "id", "chunk_index", "page_numbers", "raw_content", "content_hash",
+                            "token_count", "headings", "bboxes", "chunk_metadata",
+                            "chunk_type", "has_image", "has_table"
+                        )
+                        WHERE c."id" = v."id"
+                          AND c."document_id" = ${documentId}::uuid
                     `
                 );
+            }
 
+            for (const kept of plan.keptChunks) {
+                const { chunk } = kept;
                 resultRecords.push({
                     id: kept.existingId,
                     chunkIndex: kept.chunkIndex,
@@ -543,51 +698,50 @@ export class DocumentChunksRepoService {
                 });
             }
 
-            // Phase 3: Chèn các chunk mới / bị sửa đổi kèm vector 768 chiều
-            for (const ins of plan.toInsertWithEmbeddings) {
-                const { chunk } = ins;
-                const vector = `[${ins.embedding.join(',')}]`;
-                const rows = await tx.$queryRaw<Array<{ id: string }>>(
-                    Prisma.sql`
-                        INSERT INTO "document_chunks" (
-                            "id", "document_id", "chunk_index", "page_numbers", "content",
-                            "raw_content", "content_hash", "token_count", "headings", "bboxes", "chunk_metadata",
-                            "chunk_type", "has_image", "has_table", "embedding", "created_at"
-                        )
-                        VALUES (
-                            gen_random_uuid(),
-                            ${documentId}::uuid,
-                            ${ins.chunkIndex},
-                            ${chunk.pageNumbers}::integer[],
-                            ${chunk.content},
-                            ${chunk.rawContent ?? null},
-                            ${ins.contentHash},
-                            ${chunk.tokenCount ?? null},
-                            ${chunk.headings ?? []}::text[],
-                            ${chunk.bboxes ? JSON.stringify(chunk.bboxes) : null}::jsonb,
-                            ${chunk.metadata ? JSON.stringify(chunk.metadata) : null}::jsonb,
-                            ${chunk.chunkType ?? 'text'}::"ChunkType",
-                            ${chunk.hasImage ?? false},
-                            ${chunk.hasTable ?? false},
-                            ${vector}::vector,
-                            NOW()
-                        )
-                        RETURNING "id"
-                    `
-                );
+            // Phase 3: Chèn các chunk mới / bị sửa đổi kèm vector 768 chiều (gộp lô multi-row INSERT)
+            const insertRows: ChunkInsertRow[] = plan.toInsertWithEmbeddings.map(
+                (item) => ({
+                    chunkIndex: item.chunkIndex,
+                    pageNumbers: item.chunk.pageNumbers,
+                    content: item.chunk.content,
+                    contentHash: item.contentHash,
+                    vector: `[${item.embedding.join(',')}]`,
+                    rawContent: item.chunk.rawContent,
+                    tokenCount: item.chunk.tokenCount,
+                    headings: item.chunk.headings,
+                    bboxes: item.chunk.bboxes,
+                    metadata: item.chunk.metadata,
+                    chunkType: item.chunk.chunkType,
+                    hasImage: item.chunk.hasImage,
+                    hasTable: item.chunk.hasTable,
+                })
+            );
 
-                if (rows[0]?.id) {
-                    resultRecords.push({
-                        id: rows[0].id,
-                        chunkIndex: ins.chunkIndex,
-                        pageNumbers: chunk.pageNumbers,
-                        content: chunk.content,
-                        hasImage: chunk.hasImage ?? false,
-                        metadata: chunk.metadata,
-                    });
+            const inserted = await this.insertChunkRows(
+                tx,
+                documentId,
+                insertRows
+            );
+            const idByChunkIndex = new Map(
+                inserted.map((record) => [record.chunkIndex, record.id])
+            );
+
+            for (const row of insertRows) {
+                const id = idByChunkIndex.get(row.chunkIndex);
+                if (!id) {
+                    continue;
                 }
+
+                resultRecords.push({
+                    id,
+                    chunkIndex: row.chunkIndex,
+                    pageNumbers: row.pageNumbers,
+                    content: row.content,
+                    hasImage: row.hasImage ?? false,
+                    metadata: row.metadata,
+                });
             }
-        });
+        }, CHUNK_WRITE_TRANSACTION_OPTIONS);
 
         return resultRecords.sort((a, b) => a.chunkIndex - b.chunkIndex);
     }
