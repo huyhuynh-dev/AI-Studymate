@@ -33,7 +33,10 @@ import { WebIngestionEventsService } from './web-ingestion-events.service.js';
 
 const DEFAULT_CACHE_TTL_DAYS = 7;
 const DEFAULT_INDEX_POLL_INTERVAL_MS = 1000;
-const DEFAULT_INDEX_MAX_WAIT_MS = 180_000;
+const DEFAULT_INDEX_MAX_WAIT_MS = 420_000;
+const DEFAULT_WORKER_LOCK_DURATION_MS = 540_000;
+const DEFAULT_WORKER_STALLED_INTERVAL_MS = 180_000;
+const LOCK_HEARTBEAT_INTERVAL_MS = 60_000;
 
 @Injectable()
 export class WebIngestionProcessor
@@ -42,6 +45,7 @@ export class WebIngestionProcessor
   private readonly logger = new Logger(WebIngestionProcessor.name);
   private worker?: Worker<WebIngestJobPayload>;
   private readonly cacheTtlDays: number;
+  private readonly indexMaxWaitMs: number;
 
   constructor(
     private readonly configService: ConfigService,
@@ -59,6 +63,15 @@ export class WebIngestionProcessor
     );
     this.cacheTtlDays =
       Number.isFinite(rawTtl) && rawTtl > 0 ? rawTtl : DEFAULT_CACHE_TTL_DAYS;
+
+    const rawIndexMaxWait = Number(
+      this.configService.get<string>('WEB_SOURCE_INDEX_MAX_WAIT_MS') ??
+        String(DEFAULT_INDEX_MAX_WAIT_MS),
+    );
+    this.indexMaxWaitMs =
+      Number.isFinite(rawIndexMaxWait) && rawIndexMaxWait > 0
+        ? rawIndexMaxWait
+        : DEFAULT_INDEX_MAX_WAIT_MS;
   }
 
   onModuleInit() {
@@ -70,7 +83,22 @@ export class WebIngestionProcessor
     this.worker = new Worker<WebIngestJobPayload>(
       WEB_SOURCE_INGESTION_QUEUE,
       async (job: Job<WebIngestJobPayload>) => {
-        await this.processIngestJob(job.data);
+        await this.processIngestJob(job.data, {
+          onHeartbeat: () => {
+            if (job.token && typeof job.extendLock === 'function') {
+              return job
+                .extendLock(job.token, DEFAULT_WORKER_LOCK_DURATION_MS)
+                .then(() => undefined)
+                .catch((err: unknown) => {
+                  const msg = err instanceof Error ? err.message : String(err);
+                  this.logger.debug(
+                    `[WebIngestionProcessor] Không thể gia hạn lock cho job [${job.id}]: ${msg}`,
+                  );
+                });
+            }
+            return Promise.resolve();
+          },
+        });
       },
       {
         connection: {
@@ -79,8 +107,8 @@ export class WebIngestionProcessor
           maxRetriesPerRequest: null,
         },
         concurrency: 3,
-        lockDuration: 360_000,
-        stalledInterval: 150_000,
+        lockDuration: DEFAULT_WORKER_LOCK_DURATION_MS,
+        stalledInterval: DEFAULT_WORKER_STALLED_INTERVAL_MS,
       },
     );
 
@@ -149,7 +177,11 @@ export class WebIngestionProcessor
 
   async processIngestJob(
     payload: WebIngestJobPayload,
-    options?: { pollIntervalMs?: number; maxWaitMs?: number },
+    options?: {
+      pollIntervalMs?: number;
+      maxWaitMs?: number;
+      onHeartbeat?: () => Promise<void>;
+    },
   ): Promise<void> {
     const { batchId, itemId, conversationId, userId, canonicalUrl, urlHash } =
       payload;
@@ -287,7 +319,7 @@ export class WebIngestionProcessor
         fileName: createdDoc.file_name,
       });
 
-      const finishedDoc = await this.finalizeIndexedWebDocument({
+      const indexResult = await this.finalizeIndexedWebDocument({
         batchId,
         itemId,
         userId,
@@ -297,11 +329,12 @@ export class WebIngestionProcessor
           'Không thể bóc tách hoặc tạo vector nhúng cho tài liệu web này.',
         options,
       });
-      if (!finishedDoc) {
+      if (!indexResult) {
         return;
       }
+      const { doc: finishedDoc, backgroundIndexing } = indexResult;
 
-      if (extracted.isCacheablePublic) {
+      if (!backgroundIndexing && extracted.isCacheablePublic) {
         const cacheExt =
           extracted.contentFormat === 'pdf'
             ? 'pdf'
@@ -352,6 +385,7 @@ export class WebIngestionProcessor
         mimeType: createdDoc.mime_type,
         cachedFromGlobal: false,
         extractorUsed: extracted.extractorUsed,
+        ...(backgroundIndexing ? { backgroundIndexing: true } : {}),
       });
     } catch (error: unknown) {
       const errorCode =
@@ -376,7 +410,11 @@ export class WebIngestionProcessor
   private async tryProcessFromGlobalCache(
     payload: WebIngestJobPayload,
     cache: WebSourceCacheRecord,
-    options?: { pollIntervalMs?: number; maxWaitMs?: number },
+    options?: {
+      pollIntervalMs?: number;
+      maxWaitMs?: number;
+      onHeartbeat?: () => Promise<void>;
+    },
   ): Promise<boolean> {
     let cachedBuffer: Buffer;
     try {
@@ -526,7 +564,7 @@ export class WebIngestionProcessor
       fileName: createdDoc.file_name,
     });
 
-    const finishedDoc = await this.finalizeIndexedWebDocument({
+    const indexResult = await this.finalizeIndexedWebDocument({
       batchId: payload.batchId,
       itemId: payload.itemId,
       userId: payload.userId,
@@ -535,18 +573,21 @@ export class WebIngestionProcessor
       failureMessage: 'Không thể tạo chỉ mục RAG từ bản lưu cache.',
       options,
     });
-    if (!finishedDoc) {
+    if (!indexResult) {
       return true;
     }
+    const { doc: finishedDoc, backgroundIndexing } = indexResult;
 
-    await this.webSourceCachesRepo
-      .updateReferenceDocumentId(
-        payload.urlHash,
-        createdDoc.id,
-        finishedDoc.doc_metadata as Prisma.InputJsonValue,
-        finishedDoc.page_count,
-      )
-      .catch(() => undefined);
+    if (!backgroundIndexing) {
+      await this.webSourceCachesRepo
+        .updateReferenceDocumentId(
+          payload.urlHash,
+          createdDoc.id,
+          finishedDoc.doc_metadata as Prisma.InputJsonValue,
+          finishedDoc.page_count,
+        )
+        .catch(() => undefined);
+    }
 
     await this.eventsService.updateBatchItem(payload.batchId, payload.itemId, {
       status: 'ready',
@@ -555,6 +596,7 @@ export class WebIngestionProcessor
       mimeType: createdDoc.mime_type,
       cachedFromGlobal: true,
       extractorUsed: 'global_cache',
+      ...(backgroundIndexing ? { backgroundIndexing: true } : {}),
     });
 
     return true;
@@ -567,7 +609,11 @@ export class WebIngestionProcessor
     documentId: string;
     docStorageKey: string;
     failureMessage: string;
-    options?: { pollIntervalMs?: number; maxWaitMs?: number };
+    options?: {
+      pollIntervalMs?: number;
+      maxWaitMs?: number;
+      onHeartbeat?: () => Promise<void>;
+    };
   }) {
     const finishedDoc = await this.waitForDocumentIndexed(
       params.documentId,
@@ -595,26 +641,19 @@ export class WebIngestionProcessor
       return null;
     }
 
+    // Soft Handoff: nếu vượt ngưỡng chờ đồng bộ (420s) nhưng DocumentIngestionProcessor vẫn đang xử lý,
+    // giữ nguyên Document trong DB để hoàn tất lập chỉ mục nền và báo trạng thái ready + backgroundIndexing.
     if (
       finishedDoc.ocr_status !== 'done' ||
       finishedDoc.embed_status !== 'done'
     ) {
-      await this.cleanupFailedDocument(
-        params.userId,
-        params.documentId,
-        params.docStorageKey,
+      this.logger.warn(
+        `[WebIngestionProcessor] Soft handoff tài liệu [${params.documentId}] sang lập chỉ mục nền (ocr=${finishedDoc.ocr_status}, embed=${finishedDoc.embed_status}).`,
       );
-      await this.eventsService.updateBatchItem(params.batchId, params.itemId, {
-        status: 'failed',
-        documentId: undefined,
-        errorCode: 'INDEX_TIMEOUT',
-        errorMessage:
-          'Quá thời gian lập chỉ mục RAG cho tài liệu web này. Vui lòng thử lại.',
-      });
-      return null;
+      return { doc: finishedDoc, backgroundIndexing: true };
     }
 
-    return finishedDoc;
+    return { doc: finishedDoc, backgroundIndexing: false };
   }
 
   private async createWebDocumentSafe(
@@ -649,14 +688,26 @@ export class WebIngestionProcessor
 
   private async waitForDocumentIndexed(
     documentId: string,
-    options?: { pollIntervalMs?: number; maxWaitMs?: number },
+    options?: {
+      pollIntervalMs?: number;
+      maxWaitMs?: number;
+      onHeartbeat?: () => Promise<void>;
+    },
   ) {
     const pollIntervalMs =
       options?.pollIntervalMs ?? DEFAULT_INDEX_POLL_INTERVAL_MS;
-    const maxWaitMs = options?.maxWaitMs ?? DEFAULT_INDEX_MAX_WAIT_MS;
+    const maxWaitMs = options?.maxWaitMs ?? this.indexMaxWaitMs;
     const deadline = Date.now() + maxWaitMs;
+    let lastHeartbeatAt = Date.now();
 
     while (true) {
+      if (
+        options?.onHeartbeat &&
+        Date.now() - lastHeartbeatAt >= LOCK_HEARTBEAT_INTERVAL_MS
+      ) {
+        lastHeartbeatAt = Date.now();
+        await options.onHeartbeat();
+      }
       const doc = await this.documentsRepo.findRawDocumentById(documentId);
       if (!doc) {
         throw new Error(`Document [${documentId}] không còn tồn tại.`);

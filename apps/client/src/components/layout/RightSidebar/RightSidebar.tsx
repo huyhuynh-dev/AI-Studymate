@@ -509,6 +509,9 @@ export default function RightSidebar({
         const currentConfig = modelConfigRef.current;
         const currentWordContext = activeWordContextRef.current;
         const uiContext = workspaceStoreRef.current?.getSnapshot() ?? null;
+        const uiContextDisabled =
+          workspaceStoreRef.current !== null &&
+          workspaceStoreRef.current.isEnabled() === false;
         const targetApi = `/api/proxy/chat-agent/sessions/${id}/chat`;
         console.log(
           "[RightSidebar] prepareSendMessagesRequest -> Target API:",
@@ -522,7 +525,9 @@ export default function RightSidebar({
           "WordContext:",
           currentWordContext,
           "UiContext:",
-          uiContext
+          uiContext,
+          "UiContextDisabled:",
+          uiContextDisabled,
         );
         return {
           api: targetApi,
@@ -531,6 +536,7 @@ export default function RightSidebar({
             ...(attachedDocumentIds.length > 0 ? { attachedDocumentIds } : {}),
             ...(currentWordContext ? { activeWordContext: currentWordContext } : {}),
             ...(uiContext ? { uiContext } : {}),
+            ...(uiContextDisabled ? { uiContextDisabled: true } : {}),
             modelId: currentConfig.modelId,
             effort: currentConfig.effort,
           },

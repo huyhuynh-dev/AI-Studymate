@@ -90,6 +90,7 @@ export interface WebIngestBatchItem {
   mimeType?: string;
   cachedFromGlobal?: boolean;
   extractorUsed?: string;
+  backgroundIndexing?: boolean;
   errorCode?: string;
   errorMessage?: string;
   updatedAt: string;

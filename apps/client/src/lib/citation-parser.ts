@@ -31,6 +31,9 @@ export interface DocumentCitationItem {
   fileName: string;
   pageNumbers: number[];
   headings: string[];
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   rawContent?: string | null;
   content?: string;
   previewSnippet?: string;
@@ -165,10 +168,21 @@ export function extractCitationsMap(
               chunkId: chunk.chunkId || chunk.id,
               chunkIndex:
                 typeof chunk.chunkIndex === 'number' ? chunk.chunkIndex : undefined,
-              documentId: chunk.documentId,
-              fileName: chunk.fileName || 'Tài liệu',
+              documentId: chunk.documentId || part.output?.documentId || '',
+              fileName: chunk.fileName || part.output?.fileName || 'Tài liệu',
               pageNumbers: Array.isArray(chunk.pageNumbers) ? chunk.pageNumbers : [],
               headings: Array.isArray(chunk.headings) ? chunk.headings : [],
+              ...(chunk.isWebHtml || part.output?.isWebHtml
+                ? {
+                    isWebHtml: true,
+                    ...(chunk.sourceUrl || part.output?.sourceUrl
+                      ? { sourceUrl: chunk.sourceUrl || part.output?.sourceUrl }
+                      : {}),
+                    ...(chunk.sourceDomain || part.output?.sourceDomain
+                      ? { sourceDomain: chunk.sourceDomain || part.output?.sourceDomain }
+                      : {}),
+                  }
+                : {}),
               rawContent: chunk.rawContent || chunk.content,
               previewSnippet: chunk.previewSnippet || chunk.content?.slice(0, 300),
               bboxes: chunk.bboxes,

@@ -413,4 +413,116 @@ describe('WebContentExtractorService', () => {
       }),
     ).rejects.toBeInstanceOf(WebExtractionError);
   });
+
+  it('gỡ sạch data:image/...;base64 khỏi output Full-Page Turndown', async () => {
+    const htmlWithBase64Img =
+      '<html><head><title>Embedded Image Post</title></head><body><main><h1>Attention Notes</h1>' +
+      '<p>Scaled dot-product attention stabilizes softmax gradients across deep transformer layers cleanly.</p>'.repeat(
+        4,
+      ) +
+      '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==" alt="Attention Heatmap" />' +
+      '</main></body></html>';
+
+    const mockFetch = vi.fn().mockResolvedValueOnce(
+      new Response(htmlWithBase64Img, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    const extractor = new WebContentExtractorService();
+    const result = await extractor.extractFromUrl(
+      'https://example.edu/attention-notes',
+      {
+        lookupFn: publicDns,
+        fetchFn: mockFetch as unknown as typeof fetch,
+        inlineImages: false,
+      },
+    );
+
+    expect(result.markdownText).not.toContain('data:image/');
+    expect(result.markdownText).not.toContain('iVBORw0KGgo');
+    expect(result.markdownText).toContain('Attention Heatmap');
+  });
+
+  it('từ chối Google Scholar CAPTCHA và ném PAYWALL_OR_BOT_BLOCKED khi Tavily fallback thất bại', async () => {
+    const captchaHtml =
+      '<html><head><title>Google Scholar</title></head><body>' +
+      '<div>Please show you\'re not a robot. Our systems have detected unusual traffic from your computer network. Why did this happen? ' +
+      '<form id="captcha-form"><div class="g-recaptcha"></div></form></div>' +
+      '<p>Additional padding text that is not real academic article content so visible length exceeds threshold without fixing bot block.</p>'.repeat(
+        3,
+      ) +
+      '</body></html>';
+
+    const mockFetch = vi.fn().mockResolvedValueOnce(
+      new Response(captchaHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    const extractor = new WebContentExtractorService();
+    await expect(
+      extractor.extractFromUrl('https://scholar.google.com/scholar?q=rag', {
+        lookupFn: publicDns,
+        fetchFn: mockFetch as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({
+      name: 'WebExtractionError',
+      code: 'PAYWALL_OR_BOT_BLOCKED',
+    });
+  });
+
+  it('chặn pure login wall (< 900 ký tự) nhưng vẫn trích xuất trang cộng đồng giàu nội dung (>= 900 ký tự)', async () => {
+    const pureLoginHtml =
+      '<html><head><title>Sign in</title></head><body><main><h1>Welcome</h1>' +
+      '<p>Please sign in to continue viewing this private page. Don\'t have an account? Create an account to continue or Forgot password? ' +
+      'Please log in to view protected materials in your workspace.</p>'.repeat(
+        2,
+      ) +
+      '</main></body></html>';
+
+    const mockFetchLogin = vi.fn().mockResolvedValueOnce(
+      new Response(pureLoginHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    const extractor = new WebContentExtractorService();
+    await expect(
+      extractor.extractFromUrl('https://private.example.com/gate', {
+        lookupFn: publicDns,
+        fetchFn: mockFetchLogin as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({
+      name: 'WebExtractionError',
+      code: 'PAYWALL_OR_BOT_BLOCKED',
+    });
+
+    const richCommunityHtml =
+      '<html><head><title>Studocu Notes</title></head><body><main><h1>Database Normalization</h1>' +
+      '<p>Sign in to continue downloading PDF. Meanwhile here is the full lecture study guide: First Normal Form requires atomic domains, Second Normal Form removes partial functional dependencies on composite keys, and Third Normal Form removes transitive dependencies across non-prime attributes in relational schemas. </p>'.repeat(
+        4,
+      ) +
+      '</main></body></html>';
+
+    const mockFetchRich = vi.fn().mockResolvedValueOnce(
+      new Response(richCommunityHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    const result = await extractor.extractFromUrl(
+      'https://www.studocu.com/vn/document/db-notes',
+      {
+        lookupFn: publicDns,
+        fetchFn: mockFetchRich as unknown as typeof fetch,
+        inlineImages: false,
+      },
+    );
+    expect(result.markdownText).toContain('Third Normal Form');
+  });
 });

@@ -23,7 +23,10 @@ import {
   AgentTelemetryService,
   type AgentTaskTraceSession,
 } from './telemetry/agent-telemetry.service.js';
-import { renderEphemeralUiContextBlock } from './prompts/templates/workspace-context.formatter.js';
+import {
+  renderEphemeralUiContextBlock,
+  renderUiContextFallbackBlock,
+} from './prompts/templates/workspace-context.formatter.js';
 import type { ResolvedWorkspaceContext } from './prompts/workspace-context.types.js';
 import {
   buildSystemPromptWithSuperDocAgent,
@@ -368,6 +371,7 @@ export class ChatAgentAiService {
       onManageEditableDocument?: ManageEditableDocumentCallback;
       onManageWorkspaceAndJobs?: ManageWorkspaceAndJobsCallback;
       workspaceContext?: ResolvedWorkspaceContext;
+      uiContextDisabled?: boolean;
       chatSessionId?: string;
       userId?: string;
       conversationId?: string;
@@ -470,9 +474,10 @@ export class ChatAgentAiService {
           omitDocumentSelection: Boolean(wordSelectionBlock),
           clarificationCompleted,
         })
-      : clarificationCompleted
-        ? '<current_ui_context trust="application_verified" scope="turn_only">\n[CLARIFICATION_COMPLETED] User already responded to or skipped clarification for this request. Proceed directly using reasonable defaults—do NOT call askUserQuestion again.\n</current_ui_context>'
-        : '';
+      : renderUiContextFallbackBlock({
+          uiContextDisabled: Boolean(options?.uiContextDisabled),
+          clarificationCompleted,
+        });
     const combinedEphemeralBlock = [ephemeralUiBlock, wordSelectionBlock]
       .filter(Boolean)
       .join('\n\n');

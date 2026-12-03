@@ -24,6 +24,8 @@ import {
   SsrfGuardError,
 } from '../helpers/ssrf-guard.helper.js';
 import {
+  isBotChallengeText,
+  isPureLoginWallContent,
   sanitizeExtractedMarkdown,
   sanitizeHtmlDomForReadability,
   type SanitizableDomDocument,
@@ -85,27 +87,39 @@ const MIN_HTML_TEXT_QUALITY_CHARS = 220;
 const MIN_PLAIN_TEXT_CHARS = 80;
 const PICTURE_REF_MARKDOWN_REGEX = /!\[([^\]]*)\]\((#\/pictures\/\d+)\)/g;
 
-const BOT_CHALLENGE_PATTERNS = [
-  /just a moment\.\.\./i,
-  /checking your browser before accessing/i,
-  /enable javascript and cookies to continue/i,
-  /attention required!\s*\|\s*cloudflare/i,
-  /verify you are human/i,
-  /access denied\s*-\s*cloudflare/i,
-];
-
 function createTurndownInstance(): TurndownService {
   const maybeDefault = (
     TurndownService as unknown as { default?: typeof TurndownService }
   ).default;
   const Ctor =
     typeof maybeDefault === 'function' ? maybeDefault : TurndownService;
-  return new Ctor({
+  const instance = new Ctor({
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
     emDelimiter: '_',
   });
+  instance.addRule('stripBase64Images', {
+    filter: (node) => {
+      if (node.nodeName !== 'IMG') return false;
+      const src = (
+        (node as unknown as { getAttribute?: (name: string) => string | null })
+          .getAttribute?.('src') || ''
+      ).trim();
+      return /^data:image\//i.test(src);
+    },
+    replacement: (_content, node) => {
+      const alt = (
+        (node as unknown as { getAttribute?: (name: string) => string | null })
+          .getAttribute?.('alt') || ''
+      ).trim();
+      if (alt && !/^image$/i.test(alt) && !/^figure$/i.test(alt)) {
+        return `\n\n> *[Hình ảnh: ${alt}]*\n\n`;
+      }
+      return '';
+    },
+  });
+  return instance;
 }
 
 function sha256Hex(buffer: Buffer): string {
@@ -120,9 +134,13 @@ function isZipOrDocxBuffer(buf: Buffer): boolean {
   return buf.length >= 4 && buf.subarray(0, 4).toString('hex') === '504b0304';
 }
 
-function isBotChallengeMarkdown(text: string): boolean {
-  const sample = text.slice(0, 1500);
-  return BOT_CHALLENGE_PATTERNS.some((pattern) => pattern.test(sample));
+function isBlockedOrLoginWall(
+  text: string,
+  measuredLength?: number,
+): boolean {
+  return (
+    isBotChallengeText(text) || isPureLoginWallContent(text, measuredLength)
+  );
 }
 
 function isLikelyAuthOrLoginUrl(url: string): boolean {
@@ -142,7 +160,7 @@ function isValidPuppeteerRender(rendered: {
   if (!rendered.html || rendered.html.trim().length === 0) {
     return false;
   }
-  return !isBotChallengeMarkdown(rendered.html.slice(0, 1500));
+  return !isBotChallengeText(rendered.html);
 }
 
 function checkIsCacheablePublic(status: number, headers: Headers): boolean {
@@ -318,17 +336,22 @@ export class WebContentExtractorService {
         }
       }
 
+      const bodyPreview = response.bodyBuffer.toString('utf8', 0, 8192);
+      const isHttpBlocked =
+        response.status === 401 ||
+        response.status === 403 ||
+        isBotChallengeText(bodyPreview);
+
       return await this.tryTavilyFallback({
         url: finalUrl,
         canonicalUrl,
         domain,
         suggestedTitle: options?.suggestedTitle,
         isCacheablePublic: false,
-        fallbackErrorCode:
-          response.status === 401 || response.status === 403
-            ? 'PAYWALL_OR_BOT_BLOCKED'
-            : 'HTTP_ERROR',
-        fallbackReason: `Trang trả về HTTP ${response.status} khi truy cập trực tiếp.`,
+        fallbackErrorCode: isHttpBlocked ? 'PAYWALL_OR_BOT_BLOCKED' : 'HTTP_ERROR',
+        fallbackReason: isHttpBlocked
+          ? `Trang bị chặn bot hoặc yêu cầu quyền truy cập (HTTP ${response.status}).`
+          : `Trang trả về HTTP ${response.status} khi truy cập trực tiếp.`,
       });
     }
 
@@ -510,11 +533,11 @@ export class WebContentExtractorService {
     });
 
     // Chốt chặn bổ sung: nếu SSR fetch ban đầu tưởng đủ nhưng sau khi bóc nav/script mới lộ trang mỏng,
-    // thử render lại bằng Puppeteer trước khi kết luận thiếu nội dung.
+    // hoặc dính bot challenge / tường đăng nhập thuần túy, thử render lại bằng Puppeteer.
     if (
       fetchSource === 'fetch' &&
       (prepared.visibleTextLength < MIN_HTML_TEXT_QUALITY_CHARS ||
-        isBotChallengeMarkdown(prepared.cleanHtml)) &&
+        isBlockedOrLoginWall(prepared.cleanHtml, prepared.visibleTextLength)) &&
       this.puppeteerFetcher
     ) {
       try {
@@ -546,9 +569,13 @@ export class WebContentExtractorService {
       }
     }
 
+    let detectedBotOrLoginBlock =
+      isBotChallengeText(workingHtml) ||
+      isBlockedOrLoginWall(prepared.cleanHtml, prepared.visibleTextLength);
+
     const hasUsableBody =
       prepared.visibleTextLength >= MIN_HTML_TEXT_QUALITY_CHARS &&
-      !isBotChallengeMarkdown(prepared.cleanHtml);
+      !detectedBotOrLoginBlock;
 
     if (hasUsableBody) {
       // 3A. Đường ưu tiên cao nhất: Gửi toàn bộ HTML sạch sang Docling Server convert -> Markdown
@@ -571,11 +598,9 @@ export class WebContentExtractorService {
             conversion.extractedPictures,
           );
           const cleanDoclingMd = sanitizeExtractedMarkdown(reconciled);
-
-          if (
-            cleanDoclingMd.length >= MIN_HTML_TEXT_QUALITY_CHARS &&
-            !isBotChallengeMarkdown(cleanDoclingMd)
-          ) {
+          if (isBlockedOrLoginWall(cleanDoclingMd)) {
+            detectedBotOrLoginBlock = true;
+          } else if (cleanDoclingMd.length >= MIN_HTML_TEXT_QUALITY_CHARS) {
             const withHeading = cleanDoclingMd.startsWith('#')
               ? cleanDoclingMd
               : `# ${prepared.title}\n\n${cleanDoclingMd}`;
@@ -615,10 +640,11 @@ export class WebContentExtractorService {
       const fullPageTurndown = this.extractMarkdownWithFullPageTurndown(
         prepared.cleanHtml,
       );
-      if (
+      if (fullPageTurndown && isBlockedOrLoginWall(fullPageTurndown)) {
+        detectedBotOrLoginBlock = true;
+      } else if (
         fullPageTurndown &&
-        fullPageTurndown.length >= MIN_HTML_TEXT_QUALITY_CHARS &&
-        !isBotChallengeMarkdown(fullPageTurndown)
+        fullPageTurndown.length >= MIN_HTML_TEXT_QUALITY_CHARS
       ) {
         const withHeading = fullPageTurndown.startsWith('#')
           ? fullPageTurndown
@@ -648,7 +674,14 @@ export class WebContentExtractorService {
       }
     }
 
-    // 4. Fallback Tavily Extract (khi anti-bot / Cloudflare chặn cả Puppeteer hoặc trang không có nội dung)
+    // 4. Fallback Tavily Extract (khi anti-bot / Cloudflare / login wall chặn cả Puppeteer hoặc trang không có nội dung)
+    const fallbackErrorCode: WebExtractionErrorCode = detectedBotOrLoginBlock
+      ? 'PAYWALL_OR_BOT_BLOCKED'
+      : 'EMPTY_CONTENT';
+    const fallbackReason = detectedBotOrLoginBlock
+      ? 'Trang web bị chặn bởi xác minh chống bot (CAPTCHA/Cloudflare) hoặc yêu cầu đăng nhập để xem nội dung.'
+      : 'Trang web không đủ nội dung văn bản có nghĩa (có thể yêu cầu JavaScript hoặc đăng nhập).';
+
     try {
       return await this.tryTavilyFallback({
         url: workingUrl,
@@ -658,44 +691,46 @@ export class WebContentExtractorService {
         favicon: prepared.favicon,
         publishedDate: prepared.publishedDate,
         isCacheablePublic: params.isCacheablePublic,
-        fallbackErrorCode: 'EMPTY_CONTENT',
-        fallbackReason:
-          'Trang web không đủ nội dung văn bản có nghĩa (có thể yêu cầu JavaScript hoặc đăng nhập).',
+        fallbackErrorCode,
+        fallbackReason,
       });
     } catch (tavilyError) {
-      // 5. Fallback Readability chỉ dùng cuối cùng khi không cấu hình Tavily hoặc Tavily lỗi
-      const readabilityParsed = this.extractHtmlWithReadability(
-        workingHtml,
-        workingUrl,
-        domain,
-        params.options?.suggestedTitle,
-      );
-      if (
-        readabilityParsed &&
-        readabilityParsed.markdownText.length >= MIN_HTML_TEXT_QUALITY_CHARS &&
-        !isBotChallengeMarkdown(readabilityParsed.markdownText)
-      ) {
-        const withHeading = readabilityParsed.markdownText.startsWith('#')
-          ? readabilityParsed.markdownText
-          : `# ${readabilityParsed.title}\n\n${readabilityParsed.markdownText}`;
-        const buffer = Buffer.from(withHeading, 'utf-8');
-        return {
-          kind: 'markdown',
-          finalUrl: workingUrl,
-          canonicalUrl,
+      // 5. Fallback Readability chỉ dùng cuối cùng khi không phải trang chặn bot/login và Tavily lỗi hoặc không cấu hình
+      if (!detectedBotOrLoginBlock) {
+        const readabilityParsed = this.extractHtmlWithReadability(
+          workingHtml,
+          workingUrl,
           domain,
-          title: readabilityParsed.title,
-          mimeType: 'text/markdown',
-          contentFormat: 'markdown',
-          buffer,
-          markdownText: withHeading,
-          fileHash: sha256Hex(buffer),
-          fileSize: buffer.length,
-          favicon: readabilityParsed.favicon,
-          publishedDate: readabilityParsed.publishedDate,
-          extractorUsed: 'readability_turndown',
-          isCacheablePublic: params.isCacheablePublic,
-        };
+          params.options?.suggestedTitle,
+        );
+        if (
+          readabilityParsed &&
+          readabilityParsed.markdownText.length >=
+            MIN_HTML_TEXT_QUALITY_CHARS &&
+          !isBlockedOrLoginWall(readabilityParsed.markdownText)
+        ) {
+          const withHeading = readabilityParsed.markdownText.startsWith('#')
+            ? readabilityParsed.markdownText
+            : `# ${readabilityParsed.title}\n\n${readabilityParsed.markdownText}`;
+          const buffer = Buffer.from(withHeading, 'utf-8');
+          return {
+            kind: 'markdown',
+            finalUrl: workingUrl,
+            canonicalUrl,
+            domain,
+            title: readabilityParsed.title,
+            mimeType: 'text/markdown',
+            contentFormat: 'markdown',
+            buffer,
+            markdownText: withHeading,
+            fileHash: sha256Hex(buffer),
+            fileSize: buffer.length,
+            favicon: readabilityParsed.favicon,
+            publishedDate: readabilityParsed.publishedDate,
+            extractorUsed: 'readability_turndown',
+            isCacheablePublic: params.isCacheablePublic,
+          };
+        }
       }
       throw tavilyError;
     }
@@ -822,10 +857,13 @@ export class WebContentExtractorService {
     }
 
     const cleanMarkdown = sanitizeExtractedMarkdown(item.extractedContent);
-    if (
-      cleanMarkdown.length < MIN_PLAIN_TEXT_CHARS ||
-      isBotChallengeMarkdown(cleanMarkdown)
-    ) {
+    if (isBlockedOrLoginWall(cleanMarkdown)) {
+      throw new WebExtractionError(
+        'PAYWALL_OR_BOT_BLOCKED',
+        'Trang web bị chặn bởi xác minh chống bot (CAPTCHA/Cloudflare) hoặc yêu cầu đăng nhập để xem nội dung.',
+      );
+    }
+    if (cleanMarkdown.length < MIN_PLAIN_TEXT_CHARS) {
       throw new WebExtractionError(
         params.fallbackErrorCode,
         params.fallbackReason,

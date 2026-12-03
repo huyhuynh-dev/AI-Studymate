@@ -448,6 +448,7 @@ export class ChatAgentService {
         selectedText?: string;
       };
       uiContext?: WorkspaceUiContextDto;
+      uiContextDisabled?: boolean;
     },
   ) {
     const config = resolveChatConfig(chatOptions?.modelId, chatOptions?.effort);
@@ -1168,6 +1169,7 @@ export class ChatAgentService {
             availableDocuments,
             attachedDocumentIds: ragContext.attachedDocumentIds,
             workspaceContext,
+            uiContextDisabled: !workspaceContext && Boolean(chatOptions?.uiContextDisabled),
             chatConfig: config,
             ...webCallbacks,
             ...superdocBindings,
@@ -1914,6 +1916,7 @@ export class ChatAgentService {
         selectedText?: string;
       };
       uiContext?: WorkspaceUiContextDto;
+      uiContextDisabled?: boolean;
     },
   ) {
     console.log(

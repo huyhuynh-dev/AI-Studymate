@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDocuments } from "@/hooks/useDocuments";
 import { useToast } from "@/hooks/useToast";
 import {
+  resolveWebHtmlDocumentMeta,
+  type ResolvedWebHtmlDocMeta,
+} from "@/lib/web-citation-meta.helper";
+import {
   canonicalizeWebUrl,
   getWebSourceUrl,
   isWebSourceDocument,
@@ -87,7 +91,10 @@ export function useWebSources(conversationId?: string | null) {
   >({});
 
   const discoverAbortRef = useRef<AbortController | null>(null);
-  const batchAbortRefs = useRef<Record<string, AbortController>>({});
+  const batchAbortRefs = useRef<
+    Record<string, { convId: string; controller: AbortController }>
+  >({});
+  const activeBatchByConvRef = useRef<Record<string, string>>({});
   const autoDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const prevConversationIdRef = useRef<string | null>(conversationId ?? null);
@@ -103,8 +110,8 @@ export function useWebSources(conversationId?: string | null) {
         clearTimeout(autoDismissTimerRef.current);
         autoDismissTimerRef.current = null;
       }
-      for (const ctrl of Object.values(batchCtrls)) {
-        ctrl.abort();
+      for (const entry of Object.values(batchCtrls)) {
+        entry.controller.abort();
       }
     };
   }, []);
@@ -172,6 +179,20 @@ export function useWebSources(conversationId?: string | null) {
     [documents],
   );
 
+  const webHtmlSourceById = useMemo<ReadonlyMap<string, ResolvedWebHtmlDocMeta>>(
+    () => {
+      const map = new Map<string, ResolvedWebHtmlDocMeta>();
+      for (const doc of documents) {
+        const meta = resolveWebHtmlDocumentMeta(doc);
+        if (meta) {
+          map.set(doc.id, meta);
+        }
+      }
+      return map;
+    },
+    [documents],
+  );
+
   // Tập URL đã chuẩn hóa có sẵn trong phiên học hiện tại (từ documents hoặc mới hoàn tất)
   const savedUrlMap = useMemo(() => {
     const map = new Map<string, { documentId: string; fileName: string }>();
@@ -224,6 +245,10 @@ export function useWebSources(conversationId?: string | null) {
   const updateBatchSnapshot = useCallback(
     (convId: string, snapshot: WebIngestBatchSnapshot) => {
       if (!mountedRef.current) return;
+      const expectedBatchId = activeBatchByConvRef.current[convId];
+      if (expectedBatchId && expectedBatchId !== snapshot.batchId) {
+        return;
+      }
       setBatchesByConversation((prev) => ({
         ...prev,
         [convId]: snapshot,
@@ -234,9 +259,20 @@ export function useWebSources(conversationId?: string | null) {
 
   const attachBatchSseListener = useCallback(
     (convId: string, batchId: string) => {
-      batchAbortRefs.current[batchId]?.abort();
+      activeBatchByConvRef.current[convId] = batchId;
+      activeBatchIdRef.current = batchId;
+
+      for (const [existingBatchId, entry] of Object.entries(
+        batchAbortRefs.current,
+      )) {
+        if (entry.convId === convId || existingBatchId === batchId) {
+          entry.controller.abort();
+          delete batchAbortRefs.current[existingBatchId];
+        }
+      }
+
       const controller = new AbortController();
-      batchAbortRefs.current[batchId] = controller;
+      batchAbortRefs.current[batchId] = { convId, controller };
       setIsBatchStreaming(true);
 
       void (async () => {
@@ -245,6 +281,8 @@ export function useWebSources(conversationId?: string | null) {
             batchId,
             (event) => {
               if (!mountedRef.current) return;
+              if (activeBatchByConvRef.current[convId] !== batchId) return;
+
               if (event.type === "snapshot") {
                 updateBatchSnapshot(convId, event.batch);
               } else if (event.type === "item_updated") {
@@ -280,21 +318,41 @@ export function useWebSources(conversationId?: string | null) {
               } else if (event.type === "batch_completed") {
                 updateBatchSnapshot(convId, event.batch);
                 void mutateDocuments();
-                const readyCount = event.batch.items.filter(
+                const readyItems = event.batch.items.filter(
                   (i) => i.status === "ready",
+                );
+                const readyCount = readyItems.length;
+                const backgroundCount = readyItems.filter(
+                  (i) => i.backgroundIndexing,
                 ).length;
                 const failCount = event.batch.items.filter(
                   (i) => i.status === "failed",
                 ).length;
                 if (readyCount > 0 && failCount === 0) {
-                  toast.show(
-                    "success",
-                    `Đã nạp thành công ${readyCount} nguồn Web vào phiên học.`,
-                  );
+                  if (backgroundCount === readyCount) {
+                    toast.show(
+                      "success",
+                      `Đã lưu ${readyCount} nguồn Web; hệ thống đang tiếp tục lập chỉ mục RAG trong nền.`,
+                    );
+                  } else if (backgroundCount > 0) {
+                    toast.show(
+                      "success",
+                      `Đã nạp ${readyCount} nguồn Web (${backgroundCount} nguồn đang lập chỉ mục nền).`,
+                    );
+                  } else {
+                    toast.show(
+                      "success",
+                      `Đã nạp thành công ${readyCount} nguồn Web vào phiên học.`,
+                    );
+                  }
                 } else if (readyCount > 0 && failCount > 0) {
+                  const bgNote =
+                    backgroundCount > 0
+                      ? `, ${backgroundCount} đang lập chỉ mục nền`
+                      : "";
                   toast.show(
                     "success",
-                    `Đã nạp ${readyCount} nguồn Web (${failCount} liên kết gặp lỗi).`,
+                    `Đã nạp ${readyCount} nguồn Web (${failCount} liên kết gặp lỗi${bgNote}).`,
                   );
                 } else if (failCount > 0) {
                   toast.show(
@@ -308,6 +366,7 @@ export function useWebSources(conversationId?: string | null) {
           );
         } catch (err: unknown) {
           if (controller.signal.aborted || !mountedRef.current) return;
+          if (activeBatchByConvRef.current[convId] !== batchId) return;
           setIngestError(
             extractWebSourcesApiError(
               err,
@@ -315,11 +374,11 @@ export function useWebSources(conversationId?: string | null) {
             ),
           );
         } finally {
-          if (mountedRef.current) {
-            setIsBatchStreaming(false);
-          }
-          if (batchAbortRefs.current[batchId] === controller) {
+          if (batchAbortRefs.current[batchId]?.controller === controller) {
             delete batchAbortRefs.current[batchId];
+          }
+          if (mountedRef.current) {
+            setIsBatchStreaming(Object.keys(batchAbortRefs.current).length > 0);
           }
         }
       })();
@@ -448,6 +507,8 @@ export function useWebSources(conversationId?: string | null) {
 
       try {
         const res = await webSourcesApi.ingest(conversationId, items);
+        activeBatchByConvRef.current[conversationId] = res.snapshot.batchId;
+        activeBatchIdRef.current = res.snapshot.batchId;
         updateBatchSnapshot(conversationId, res.snapshot);
 
         if (opts?.minimizeImmediately) {
@@ -532,6 +593,8 @@ export function useWebSources(conversationId?: string | null) {
 
   const dismissFinishedBatch = useCallback(() => {
     if (!conversationId) return;
+    delete activeBatchByConvRef.current[conversationId];
+    activeBatchIdRef.current = null;
     if (autoDismissTimerRef.current) {
       clearTimeout(autoDismissTimerRef.current);
       autoDismissTimerRef.current = null;
@@ -618,6 +681,8 @@ export function useWebSources(conversationId?: string | null) {
       setQuickSavingCanonicals((prev) => ({ ...prev, [canonical]: true }));
       try {
         const res = await webSourcesApi.ingest(conversationId, [item]);
+        activeBatchByConvRef.current[conversationId] = res.snapshot.batchId;
+        activeBatchIdRef.current = res.snapshot.batchId;
         updateBatchSnapshot(conversationId, res.snapshot);
 
         if (res.duplicatesSkipped > 0 && res.totalAccepted === 0) {
@@ -663,6 +728,7 @@ export function useWebSources(conversationId?: string | null) {
       maxPerConversation: config.maxPerConversation,
       documents,
       webSourceDocuments,
+      webHtmlSourceById,
       isLoadingDocuments,
       deleteDocument,
       mutateDocuments,
@@ -751,6 +817,7 @@ export function useWebSources(conversationId?: string | null) {
       startDiscovery,
       startIngestBatch,
       toast,
+      webHtmlSourceById,
       webSourceDocuments,
     ],
   );

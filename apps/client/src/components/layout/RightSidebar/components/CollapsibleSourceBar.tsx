@@ -10,6 +10,8 @@ import {
   Layers,
 } from "lucide-react";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
+import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
+import { resolveCitationWebHtmlMeta } from "@/lib/web-citation-meta.helper";
 import { formatCitationLocationLabel } from "@/lib/citation-label.helper";
 import {
   formatCitationRankingMeta,
@@ -29,6 +31,7 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
   className = "",
 }: CollapsibleSourceBarProps) {
   const { navigateToCitation, navigateToWebCitation } = useCitationNavigation();
+  const webSources = useOptionalWebSourcesContext();
   const [isExpanded, setIsExpanded] = useState(false);
 
   // Tính toán số liệu thống kê nguồn trích dẫn
@@ -97,6 +100,16 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
       return;
     }
 
+    const docItem = meta.item as DocumentCitationItem | undefined;
+    const resolvedWebHtml = resolveCitationWebHtmlMeta(
+      docItem,
+      webSources?.webHtmlSourceById,
+    );
+    if (resolvedWebHtml.isWebHtml && resolvedWebHtml.sourceUrl) {
+      navigateToWebCitation(resolvedWebHtml.sourceUrl);
+      return;
+    }
+
     if (meta.item) {
       navigateToCitation(meta.item);
     } else {
@@ -147,6 +160,10 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
               const isWeb = meta.sourceType === "web";
               const docItem = !isWeb ? (meta.item as DocumentCitationItem | undefined) : undefined;
               const webItem = isWeb ? (meta.item as WebCitationItem | undefined) : undefined;
+              const resolvedWebHtml = !isWeb
+                ? resolveCitationWebHtmlMeta(docItem, webSources?.webHtmlSourceById)
+                : { isWebHtml: false as const, sourceUrl: undefined, sourceDomain: undefined };
+              const isWebHtmlDoc = Boolean(resolvedWebHtml.isWebHtml);
 
               const legacyPageNo = (docItem as { pageNo?: number } | undefined)
                 ?.pageNo;
@@ -217,6 +234,8 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
                           ) : (
                             <Globe aria-hidden="true" className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           )
+                        ) : isWebHtmlDoc ? (
+                          <Globe aria-hidden="true" className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" />
                         ) : (
                           <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" />
                         )}
@@ -256,9 +275,22 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
                         </span>
                       ) : null}
                       {!isWeb ? (
-                        <span className="rounded bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/30">
-                          {locationLabel}
-                        </span>
+                        isWebHtmlDoc && resolvedWebHtml.sourceDomain ? (
+                          <span
+                            title="Mở trang gốc"
+                            className="inline-flex items-center gap-1 rounded bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/30"
+                          >
+                            <Globe aria-hidden="true" className="h-2.5 w-2.5" />
+                            <span>{resolvedWebHtml.sourceDomain}</span>
+                            {resolvedWebHtml.sourceUrl ? (
+                              <span className="opacity-75">· Mở trang gốc</span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <span className="rounded bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/30">
+                            {locationLabel}
+                          </span>
+                        )
                       ) : (
                         <>
                           {webItem?.domain ? (
@@ -283,7 +315,9 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
                         aria-label={
                           isWeb
                             ? `Mở ${webItem?.title || webItem?.domain || "liên kết web"}`
-                            : `Mở ${docItem?.fileName || "tài liệu"}`
+                            : isWebHtmlDoc && resolvedWebHtml.sourceUrl
+                              ? `Mở trang gốc ${docItem?.fileName || resolvedWebHtml.sourceDomain || "tài liệu"}`
+                              : `Mở ${docItem?.fileName || "tài liệu"}`
                         }
                         className="rounded p-0.5 text-neutral-400 transition-transform duration-150 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                       >

@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -49,4 +50,8 @@ export class ChatStreamDto {
   @ValidateNested()
   @Type(() => WorkspaceUiContextDto)
   uiContext?: WorkspaceUiContextDto;
+
+  @IsOptional()
+  @IsBoolean()
+  uiContextDisabled?: boolean;
 }

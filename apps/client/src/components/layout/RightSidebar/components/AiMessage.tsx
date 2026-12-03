@@ -25,7 +25,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useWordAgent } from "@/contexts/WordAgentContext";
+import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
+import {
+  isMarkdownOrPlainTextFileName,
+  resolveCitationWebHtmlMeta,
+} from "@/lib/web-citation-meta.helper";
 import { ASSISTANT_NAME } from "../constants";
 import type { AgentStatusEvent, ChatMessage } from "../types";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -332,7 +337,8 @@ export const AiMessage = React.memo(function AiMessage({
     );
   }, [normalizedParts]);
 
-  // 1. Bản đồ dữ liệu trích dẫn chi tiết
+  // 1. Bản đồ dữ liệu trích dẫn chi tiết & fallback nguồn Web HTML
+  const webSources = useOptionalWebSourcesContext();
   const citationMap = useMemo(() => extractCitationsMap(message), [message]);
 
   // 2. Xử lý đánh số tuần tự [1], [2]... cho tất cả text parts của message
@@ -408,32 +414,7 @@ export const AiMessage = React.memo(function AiMessage({
     };
   }, [message, normalizedParts, hasDisplayableParts, citationMap]);
 
-  const hasCitation =
-    message.hasCitation ||
-    allCitedList.length > 0 ||
-    (normalizedParts &&
-      normalizedParts.some(
-        (p: any) =>
-          p.type === "source" ||
-          ((p.type === "tool-searchDocumentChunks" ||
-            p.type === "tool-searchDocuments") &&
-            p.state === "output-available" &&
-            (p.output?.totalChunks ?? 0) > 0) ||
-          (p.type === "tool-getDocumentSectionOrPages" &&
-            p.state === "output-available" &&
-            (p.output?.totalChunks ?? 0) > 0) ||
-          (p.type === "tool-getDocumentsFullContent" &&
-            p.state === "output-available" &&
-            (p.output?.totalDocuments ?? 0) > 0) ||
-          (p.type === "tool-searchInternet" &&
-            p.state === "output-available" &&
-            (p.output?.totalResults ?? 0) > 0) ||
-          (p.type === "tool-extractWebPage" &&
-            p.state === "output-available" &&
-            (p.output?.totalSuccess ?? 0) > 0)
-      )) ||
-    (Array.isArray(message.metadata?.citations) &&
-      message.metadata.citations.length > 0);
+  const hasCitation = allCitedList.length > 0;
 
   const hasRunningTool = normalizedParts.some(
     (p: any) =>
@@ -591,6 +572,9 @@ export const AiMessage = React.memo(function AiMessage({
                 fileName: string;
                 pageNumbers: number[];
                 chunkCount: number;
+                isWebHtml?: boolean;
+                sourceUrl?: string;
+                sourceDomain?: string;
               }> = Array.isArray(part.output?.sources)
                 ? part.output.sources
                 : [];
@@ -664,24 +648,46 @@ export const AiMessage = React.memo(function AiMessage({
                           Nguồn tham khảo ({sources.length} tệp):
                         </div>
                         <ul className="space-y-1">
-                          {sources.map((src) => (
-                            <li
-                              key={src.documentId}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-[#12151C] border border-[#E5EEFF] dark:border-white/[0.08] px-2 py-1 text-[#464555] dark:text-neutral-300"
-                            >
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <FileText className="h-3 w-3 shrink-0 text-[#4F46E5]" />
-                                <span className="truncate font-medium">
-                                  {src.fileName}
+                          {sources.map((src) => {
+                            const resolvedWebHtml = resolveCitationWebHtmlMeta(
+                              src,
+                              webSources?.webHtmlSourceById,
+                            );
+                            const isNoPageFormat =
+                              resolvedWebHtml.isWebHtml ||
+                              isMarkdownOrPlainTextFileName(src.fileName);
+
+                            return (
+                              <li
+                                key={src.documentId}
+                                className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-[#12151C] border border-[#E5EEFF] dark:border-white/[0.08] px-2 py-1 text-[#464555] dark:text-neutral-300"
+                              >
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  {resolvedWebHtml.isWebHtml ? (
+                                    <Globe className="h-3 w-3 shrink-0 text-[#4F46E5]" />
+                                  ) : (
+                                    <FileText className="h-3 w-3 shrink-0 text-[#4F46E5]" />
+                                  )}
+                                  <span className="truncate font-medium">
+                                    {src.fileName}
+                                  </span>
+                                  {resolvedWebHtml.isWebHtml &&
+                                  resolvedWebHtml.sourceDomain ? (
+                                    <span className="shrink-0 text-[10px] text-[#777587] dark:text-neutral-400">
+                                      ({resolvedWebHtml.sourceDomain})
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <span className="shrink-0 text-[10px] text-[#777587]">
+                                  {!isNoPageFormat &&
+                                  src.pageNumbers &&
+                                  src.pageNumbers.length > 0
+                                    ? `Trang ${src.pageNumbers.join(", ")}`
+                                    : `${src.chunkCount} đoạn`}
                                 </span>
-                              </div>
-                              <span className="shrink-0 text-[10px] text-[#777587]">
-                                {src.pageNumbers && src.pageNumbers.length > 0
-                                  ? `Trang ${src.pageNumbers.join(", ")}`
-                                  : `${src.chunkCount} đoạn`}
-                              </span>
-                            </li>
-                          ))}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

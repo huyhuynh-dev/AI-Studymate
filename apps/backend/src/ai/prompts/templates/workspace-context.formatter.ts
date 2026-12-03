@@ -47,6 +47,53 @@ function formatTabLabel(tab?: string): string {
   }
 }
 
+function formatDocumentFilterLabel(
+  filterType?: 'all' | 'documents' | 'pdf' | 'image' | 'web',
+): string {
+  switch (filterType) {
+    case 'documents':
+      return 'documents (uploaded & non-web files)';
+    case 'web':
+      return 'web (web sources)';
+    case 'pdf':
+      return 'pdf';
+    case 'image':
+      return 'image';
+    case 'all':
+    default:
+      return 'all';
+  }
+}
+
+export interface RenderUiContextFallbackOptions {
+  uiContextDisabled?: boolean;
+  clarificationCompleted?: boolean;
+}
+
+/**
+ * Render block ngữ cảnh tối thiểu khi người dùng tắt Context Engine (Context OFF)
+ * hoặc vừa hoàn tất/bỏ qua bước làm rõ mà không có uiContext.
+ */
+export function renderUiContextFallbackBlock(
+  options: RenderUiContextFallbackOptions,
+): string {
+  const lines: string[] = [];
+  if (options.uiContextDisabled) {
+    lines.push(
+      '[UI_CONTEXT_DISABLED] Học viên đã tắt chia sẻ ngữ cảnh màn hình (Context Engine OFF) cho lượt này. KHÔNG suy đoán hay tham chiếu tài liệu/ghi chú/bộ thẻ/câu hỏi đang mở trên màn hình từ các lượt trước; chỉ dùng tài liệu được đính kèm rõ ràng, ID do học viên nêu tên, hoặc công cụ tra cứu workspace.',
+    );
+  }
+  if (options.clarificationCompleted) {
+    lines.push(
+      '[CLARIFICATION_COMPLETED] User already responded to or skipped clarification for this request. Proceed directly using reasonable defaults—do NOT call askUserQuestion again.',
+    );
+  }
+  if (lines.length === 0) {
+    return '';
+  }
+  return `${CONTEXT_OPEN_TAG}\n${lines.join('\n')}\n${CONTEXT_CLOSE_TAG}`;
+}
+
 export interface RenderUiContextOptions {
   omitDocumentSelection?: boolean;
   clarificationCompleted?: boolean;
@@ -176,7 +223,7 @@ export function renderEphemeralUiContextBlock(
       }
     } else {
       coreLines.push(
-        `Active View: Documents list (filter: ${dv.filterType ?? 'all'}, showing ${dv.visibleCount ?? ctx.inventory.documentsCount}/${ctx.inventory.documentsCount})`,
+        `Active View: Documents list (filter: ${formatDocumentFilterLabel(dv.filterType)}, showing ${dv.visibleCount ?? ctx.inventory.documentsCount}/${ctx.inventory.documentsCount})`,
       );
     }
   } else if (activeTab === 'summary' && ctx.summaryView) {

@@ -19,9 +19,9 @@ export const searchDocumentChunksInputSchema = z.object({
     ),
   keywords: z
     .array(z.string())
-    .max(5)
+    .max(12)
     .describe(
-      'Up to 5 important keywords, technical terms, or exact phrases for full-text PGRoonga search.',
+      'Important keywords, technical terms, or exact phrases for full-text PGRoonga search (up to 12 accepted; top 5 distinct keywords applied).',
     ),
   documentIds: z
     .array(z.string())
@@ -126,6 +126,9 @@ export function createSearchDocumentChunksTool(
           fileName: string;
           pages: Set<number>;
           chunkCount: number;
+          isWebHtml?: boolean;
+          sourceUrl?: string;
+          sourceDomain?: string;
         }
       >();
 
@@ -137,6 +140,15 @@ export function createSearchDocumentChunksTool(
             fileName: chunk.fileName,
             pages: new Set<number>(),
             chunkCount: 0,
+            ...(chunk.isWebHtml
+              ? {
+                  isWebHtml: true,
+                  ...(chunk.sourceUrl ? { sourceUrl: chunk.sourceUrl } : {}),
+                  ...(chunk.sourceDomain
+                    ? { sourceDomain: chunk.sourceDomain }
+                    : {}),
+                }
+              : {}),
           };
           sourceMap.set(chunk.documentId, entry);
         }
@@ -155,6 +167,13 @@ export function createSearchDocumentChunksTool(
         fileName: s.fileName,
         pageNumbers: Array.from(s.pages).sort((a, b) => a - b),
         chunkCount: s.chunkCount,
+        ...(s.isWebHtml
+          ? {
+              isWebHtml: true,
+              ...(s.sourceUrl ? { sourceUrl: s.sourceUrl } : {}),
+              ...(s.sourceDomain ? { sourceDomain: s.sourceDomain } : {}),
+            }
+          : {}),
       }));
 
       const chunksWithCitations = retrievedChunks.map((c, idx) => {
@@ -163,6 +182,13 @@ export function createSearchDocumentChunksTool(
         const rrfRank = c.rrfRank ?? null;
         const vectorRank = c.vectorRank ?? null;
         const keywordRank = c.keywordRank ?? null;
+        const webHtmlFields = c.isWebHtml
+          ? {
+              isWebHtml: true as const,
+              ...(c.sourceUrl ? { sourceUrl: c.sourceUrl } : {}),
+              ...(c.sourceDomain ? { sourceDomain: c.sourceDomain } : {}),
+            }
+          : {};
 
         let citationId = `c${idx + 1}`;
         if (tracker) {
@@ -173,6 +199,7 @@ export function createSearchDocumentChunksTool(
             fileName: c.fileName,
             pageNumbers: c.pageNumbers,
             headings: c.headings,
+            ...webHtmlFields,
             content: c.content,
             rawContent: c.rawContent,
             bboxes: c.bboxes,
@@ -195,6 +222,7 @@ export function createSearchDocumentChunksTool(
           chunkIndex: c.chunkIndex,
           pageNumbers: c.pageNumbers,
           headings: c.headings,
+          ...webHtmlFields,
           content: c.content,
           previewSnippet: c.content ? c.content.slice(0, 200) : '',
           ...(c.textAnchor ? { textAnchor: c.textAnchor } : {}),
@@ -268,7 +296,12 @@ export function createSearchDocumentChunksTool(
               ? ` | Rerank: ${chunk.rerankScore}`
               : '';
 
-          let textBlock = `[Dẫn chứng [${chunk.citationId}] | Hạng #${chunk.rank} | Tài liệu: "${chunk.fileName}" | ${locationLabel}${headingLabel}${rerankLabel} | RRF Score: ${chunk.rrfScore}]`;
+          const webSourceLabel =
+            chunk.isWebHtml && chunk.sourceDomain
+              ? ` | Nguồn Web: ${chunk.sourceDomain}${chunk.sourceUrl ? ` (${chunk.sourceUrl})` : ''}`
+              : '';
+
+          let textBlock = `[Dẫn chứng [${chunk.citationId}] | Hạng #${chunk.rank} | Tài liệu: "${chunk.fileName}"${webSourceLabel} | ${locationLabel}${headingLabel}${rerankLabel} | RRF Score: ${chunk.rrfScore}]`;
 
           // Xử lý hiển thị includeNeighbors kèm khử trùng lặp
           const prevNeighbor = chunk.neighbors?.prev;

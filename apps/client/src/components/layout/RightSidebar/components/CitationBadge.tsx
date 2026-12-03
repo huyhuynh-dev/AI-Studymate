@@ -11,6 +11,8 @@ import {
   Layers,
 } from "lucide-react";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
+import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
+import { resolveCitationWebHtmlMeta } from "@/lib/web-citation-meta.helper";
 import {
   formatCitationActionLabel,
   formatCitationLocationLabel,
@@ -38,12 +40,17 @@ export const CitationBadge = React.memo(function CitationBadge({
   className = "",
 }: CitationBadgeProps) {
   const { navigateToCitation, navigateToWebCitation } = useCitationNavigation();
+  const webSources = useOptionalWebSourcesContext();
   const [isOpen, setIsOpen] = useState(false);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const isWeb = citationId.startsWith("w") || item?.sourceType === "web";
   const webItem = isWeb ? (item as WebCitationItem | undefined) : undefined;
   const docItem = !isWeb ? (item as DocumentCitationItem | undefined) : undefined;
+  const resolvedWebHtml = !isWeb
+    ? resolveCitationWebHtmlMeta(docItem, webSources?.webHtmlSourceById)
+    : { isWebHtml: false as const, sourceUrl: undefined, sourceDomain: undefined };
+  const isWebHtmlDoc = Boolean(resolvedWebHtml.isWebHtml);
 
   // Xử lý assets nếu có (ảnh / biểu đồ / bảng)
   const assets: RetrievedChunkAsset[] = Array.isArray(docItem?.assets)
@@ -119,6 +126,11 @@ export const CitationBadge = React.memo(function CitationBadge({
       return;
     }
 
+    if (isWebHtmlDoc && resolvedWebHtml.sourceUrl) {
+      navigateToWebCitation(resolvedWebHtml.sourceUrl);
+      return;
+    }
+
     if (docItem) {
       navigateToCitation(docItem);
     } else {
@@ -163,6 +175,8 @@ export const CitationBadge = React.memo(function CitationBadge({
           ) : (
             <Globe aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           )
+        ) : isWebHtmlDoc ? (
+          <Globe aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
         ) : (
           <FileText aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
         )}
@@ -219,6 +233,24 @@ export const CitationBadge = React.memo(function CitationBadge({
                         </>
                       )}
                     </>
+                  ) : isWebHtmlDoc ? (
+                    <>
+                      <Globe aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                      <span className="truncate font-semibold text-indigo-600 dark:text-indigo-400">
+                        {resolvedWebHtml.sourceDomain || "Web"}
+                      </span>
+                      {heading ? (
+                        <>
+                          <span>•</span>
+                          <span className="truncate max-w-[140px]">{heading}</span>
+                        </>
+                      ) : locationLabel && !locationLabel.startsWith("§ ") ? (
+                        <>
+                          <span>•</span>
+                          <span className="truncate max-w-[110px]">{locationLabel}</span>
+                        </>
+                      ) : null}
+                    </>
                   ) : (
                     <>
                       <span className="font-semibold text-indigo-600 dark:text-indigo-400">
@@ -239,7 +271,13 @@ export const CitationBadge = React.memo(function CitationBadge({
             <button
               type="button"
               onClick={handleClick}
-              title={isWeb ? "Mở liên kết web" : actionLabel}
+              title={
+                isWeb
+                  ? "Mở liên kết web"
+                  : isWebHtmlDoc && resolvedWebHtml.sourceUrl
+                    ? "Mở trang gốc"
+                    : actionLabel
+              }
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-black/[0.06] dark:border-white/[0.08] bg-neutral-100/80 dark:bg-white/[0.05] text-neutral-600 dark:text-neutral-400 transition-colors hover:bg-indigo-500 hover:text-white dark:hover:bg-indigo-600 cursor-pointer"
             >
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -306,7 +344,13 @@ export const CitationBadge = React.memo(function CitationBadge({
                   : "text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"
               }`}
             >
-              <span>{isWeb ? "Mở bài viết gốc" : actionLabel}</span>
+              <span>
+                {isWeb
+                  ? "Mở bài viết gốc"
+                  : isWebHtmlDoc && resolvedWebHtml.sourceUrl
+                    ? "Mở trang gốc"
+                    : actionLabel}
+              </span>
               <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
             </button>
           </span>

@@ -69,6 +69,8 @@ import { useDocuments } from "@/hooks/useDocuments";
 import { useDecks } from "@/hooks/useDecks";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useConversationAnalytics } from "@/hooks/useLearningAnalytics";
+import { resolveWebHtmlDocumentMeta } from "@/lib/web-citation-meta.helper";
+import type { DocumentItem } from "@/types/document";
 import { quizApi } from "@/services/quiz.api";
 import { extractApiErrorMessage } from "@/services/subjects.api";
 import { extractUserApiError } from "@/services/users.api";
@@ -129,6 +131,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
     null,
   );
   const activeTabRef = useRef<TabKey>(activeTab);
+  const documentsRef = useRef<DocumentItem[]>([]);
   const workspaceStore = useWorkspaceContextStore();
   const {
     status: restoreStatus,
@@ -226,6 +229,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
   const {
     activeTarget,
     navigateToDocumentCitation,
+    navigateToWebCitation,
     openSidePanelCitation,
     closeSidePanelCitation,
   } = useCitationNavigation();
@@ -532,12 +536,18 @@ export default function ConversationPage({ params }: ConversationPageProps) {
       }>;
       const docId = customEvent.detail?.documentId;
       if (!docId) return;
+      const matchedDoc = documentsRef.current.find((d) => d.id === docId);
+      const webHtmlMeta = resolveWebHtmlDocumentMeta(matchedDoc);
+      if (webHtmlMeta?.sourceUrl) {
+        navigateToWebCitation(webHtmlMeta.sourceUrl);
+        return;
+      }
       clearTabUnseen("documents");
       setFocusMode(false);
       setActiveTab("documents");
       navigateToDocumentCitation({
         documentId: docId,
-        fileName: "Tài liệu",
+        fileName: matchedDoc?.file_name || "Tài liệu",
         pageNo: customEvent.detail?.pageNo ?? 1,
       });
     };
@@ -548,7 +558,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
       window.removeEventListener("studymate:switch-tab", handleSwitchTabEvent);
       window.removeEventListener("studymate:open-document", handleOpenDocumentEvent);
     };
-  }, [setFocusMode, clearTabUnseen, navigateToDocumentCitation]);
+  }, [setFocusMode, clearTabUnseen, navigateToDocumentCitation, navigateToWebCitation]);
 
   // Lấy dữ liệu người dùng, môn học và danh sách cuộc hội thoại thực tế
   const router = useRouter();
@@ -587,6 +597,10 @@ export default function ConversationPage({ params }: ConversationPageProps) {
     downloadDocument,
     updateDocumentInCache,
   } = useDocuments(conversationId);
+
+  useEffect(() => {
+    documentsRef.current = documents;
+  }, [documents]);
 
   // Hook quản lý danh sách bộ thẻ flashcard để liên kết với QuizTab
   const { decks } = useDecks(conversationId);

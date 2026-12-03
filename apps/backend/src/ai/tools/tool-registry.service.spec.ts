@@ -23,7 +23,10 @@ function expectDocumentCitation(
   }
   return citation;
 }
-import { createSearchDocumentChunksTool } from './definitions/documents/search-document-chunks.tool.js';
+import {
+  createSearchDocumentChunksTool,
+  searchDocumentChunksInputSchema,
+} from './definitions/documents/search-document-chunks.tool.js';
 import { createGetDocumentSectionOrPagesTool } from './definitions/documents/get-document-section-or-pages.tool.js';
 import {
   createSearchInternetTool,
@@ -1227,6 +1230,132 @@ describe('ToolRegistryService & ChatSessionToolTracker', () => {
         domains: ['react.dev'],
         citationIds: ['w1'],
         message: undefined,
+      });
+    });
+
+    it('nới keywords schema lên tối đa 12 nhưng vẫn cắt tối đa 5 từ khóa khi execute và lan truyền isWebHtml metadata', async () => {
+      const manyKeywords = [
+        'k1',
+        'k2',
+        'k3',
+        'k4',
+        'k5',
+        'k6',
+        'k7',
+        'k8',
+        'k9',
+        'k10',
+      ];
+      expect(() =>
+        searchDocumentChunksInputSchema.parse({
+          semanticQuery: 'React hooks comparison',
+          keywords: manyKeywords,
+        }),
+      ).not.toThrow();
+
+      expect(() =>
+        searchDocumentChunksInputSchema.parse({
+          semanticQuery: 'Too many',
+          keywords: [...manyKeywords, 'k11', 'k12', 'k13'],
+        }),
+      ).toThrow();
+
+      const tracker = new ChatSessionToolTracker();
+      const mockSearchCb = vi.fn().mockResolvedValue([
+        {
+          id: 'chunk-web-1',
+          documentId: 'doc-web-html',
+          fileName: 'React Hooks Guide.md',
+          isWebHtml: true,
+          sourceUrl: 'https://react.dev/reference/react/hooks',
+          sourceDomain: 'react.dev',
+          chunkIndex: 0,
+          pageNumbers: [1],
+          headings: ['Built-in React Hooks'],
+          content: 'Hooks let you use state and other React features.',
+          rawContent: 'Hooks let you use state and other React features.',
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assets: [],
+          rrfScore: 0.031,
+          vectorRank: 1,
+          keywordRank: 1,
+        },
+      ]);
+
+      const searchTool = createSearchDocumentChunksTool(mockSearchCb, tracker);
+      const searchOutput = (await searchTool.execute!(
+        { semanticQuery: 'React hooks', keywords: manyKeywords },
+        { toolCallId: 'tc-web-1', messages: [] },
+      )) as SearchDocumentChunksToolOutput;
+
+      expect(mockSearchCb).toHaveBeenCalledWith(
+        expect.objectContaining({
+          keywords: ['k1', 'k2', 'k3', 'k4', 'k5'],
+        }),
+      );
+      expect(searchOutput.sources[0]).toMatchObject({
+        documentId: 'doc-web-html',
+        isWebHtml: true,
+        sourceUrl: 'https://react.dev/reference/react/hooks',
+        sourceDomain: 'react.dev',
+      });
+      expect(expectDocumentCitation(tracker.getCitation('c1'))).toMatchObject({
+        isWebHtml: true,
+        sourceUrl: 'https://react.dev/reference/react/hooks',
+        sourceDomain: 'react.dev',
+      });
+
+      const sectionTool = createGetDocumentSectionOrPagesTool(
+        vi.fn().mockResolvedValue({
+          documentId: 'doc-web-html',
+          fileName: 'React Hooks Guide.md',
+          pageCount: 1,
+          isFullDocument: true,
+          isWebHtml: true,
+          sourceUrl: 'https://react.dev/reference/react/hooks',
+          sourceDomain: 'react.dev',
+          totalChunks: 1,
+          chunks: [
+            {
+              id: 'chunk-web-2',
+              documentId: 'doc-web-html',
+              fileName: 'React Hooks Guide.md',
+              isWebHtml: true,
+              sourceUrl: 'https://react.dev/reference/react/hooks',
+              sourceDomain: 'react.dev',
+              chunkIndex: 1,
+              pageNumbers: [1],
+              headings: ['useState'],
+              content: 'useState declares a state variable.',
+              rawContent: 'useState declares a state variable.',
+              chunkType: 'text',
+              hasImage: false,
+              hasTable: false,
+              bboxes: null,
+              assets: [],
+            },
+          ],
+        }),
+        tracker,
+      );
+      const sectionOutput = (await sectionTool.execute!(
+        { documentId: 'doc-web-html' },
+        { toolCallId: 'tc-web-sec-1', messages: [] },
+      )) as GetDocumentSectionOrPagesToolOutput;
+
+      expect(sectionOutput.isWebHtml).toBe(true);
+      expect(sectionOutput.chunks[0]).toMatchObject({
+        citationId: 'c2',
+        isWebHtml: true,
+        sourceDomain: 'react.dev',
+      });
+      expect(expectDocumentCitation(tracker.getCitation('c2'))).toMatchObject({
+        isWebHtml: true,
+        sourceUrl: 'https://react.dev/reference/react/hooks',
+        sourceDomain: 'react.dev',
       });
     });
   });

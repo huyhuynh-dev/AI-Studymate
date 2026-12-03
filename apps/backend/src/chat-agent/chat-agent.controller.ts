@@ -189,6 +189,7 @@ export class ChatAgentController {
           effort: data.effort,
           activeWordContext: data.activeWordContext,
           uiContext: data.uiContext,
+          uiContextDisabled: data.uiContextDisabled,
         },
       );
 

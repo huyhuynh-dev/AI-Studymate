@@ -69,13 +69,129 @@ export function sanitizeHtmlDomForReadability(
   }
 }
 
+const STRONG_BOT_CHALLENGE_PATTERNS = [
+  /just a moment\.\.\./i,
+  /checking your browser before accessing/i,
+  /enable javascript and cookies to continue/i,
+  /attention required!\s*\|\s*cloudflare/i,
+  /access denied\s*-\s*cloudflare/i,
+  /please show you(?:'|’)?re not a robot/i,
+  /our systems have detected unusual traffic/i,
+  /cf-browser-verification/i,
+  /px-captcha/i,
+  /why did this happen\?\s*this page checks to see if/i,
+];
+
+const CONTEXTUAL_BOT_CHALLENGE_PATTERNS = [
+  /verify you are human/i,
+  /checking if the site connection is secure/i,
+  /please stand by,?\s*while we are checking your browser/i,
+  /sorry,\s*you have been blocked/i,
+  /ddos protection by cloudflare/i,
+  /\bdatadome\b/i,
+  /g-recaptcha/i,
+  /h-captcha|hcaptcha/i,
+  /cf-turnstile/i,
+  /vui lòng xác minh bạn không phải robot/i,
+  /xác minh bạn là con người/i,
+];
+
+const LOGIN_OR_PAYWALL_GATE_PATTERNS = [
+  /(?:sign\s*in|log\s*in)\s+to\s+(?:continue|view|read|access|unlock)/i,
+  /please\s+(?:sign\s*in|log\s*in)\b/i,
+  /you\s+must\s+(?:be\s+)?(?:logged|signed)\s+in/i,
+  /(?:create\s+an?\s+account|sign\s+up)\s+to\s+(?:continue|view|read|unlock)/i,
+  /(?:don'?t|do\s+not)\s+have\s+an?\s+account/i,
+  /\bforgot\s+(?:your\s+)?password\b/i,
+  /log\s+in\s+or\s+sign\s+up\s+to\s+view/i,
+  /already\s+a\s+(?:member|subscriber)\??\s*(?:sign|log)\s*in/i,
+  /member[- ]only\s+story/i,
+  /subscribe\s+to\s+(?:continue|read|unlock)/i,
+  /đăng\s*nhập\s+để\s+(?:tiếp\s*tục|xem|đọc|truy\s*cập)/i,
+  /bạn\s+(?:cần|phải)\s+đăng\s*nhập/i,
+  /tạo\s+tài\s+khoản\s+để\s+(?:tiếp\s*tục|xem)/i,
+  /quên\s+mật\s+khẩu/i,
+];
+
+const LOGIN_WALL_MAX_CONTENT_CHARS = 900;
+const BOT_CHALLENGE_CONTEXTUAL_MAX_CHARS = 3000;
+
+function stripMarkupForGateInspection(input: string): string {
+  return input
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
- * Làm sạch Markdown trích xuất: xóa ký tự zero-width / bidi override, comment HTML còn sót
- * và bình thường hóa khoảng trắng dư thừa.
+ * Loại bỏ các ảnh base64 nội tuyến (`data:image/...;base64,...`) khỏi Markdown trích xuất
+ * để tránh nhồi hàng trăm KB chuỗi base64 vào chunk RAG và ngữ cảnh LLM.
+ */
+export function stripInlineBase64ImagesFromMarkdown(markdown: string): string {
+  if (!markdown) return '';
+  return markdown
+    .replace(
+      /!\[[^\]]*\]\(\s*<?data:image\/[^)\n]+(?:\s+"[^"\n]*")?\s*\)/gi,
+      '',
+    )
+    .replace(
+      /^[ \t]*\[[^\]]+\]:[ \t]*<?data:image\/[^\s>]+>?.*$/gim,
+      '',
+    )
+    .replace(/<img\b[^>]*\bsrc=["']\s*data:image\/[^"']+["'][^>]*>/gi, '')
+    .replace(/\bdata:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=_-]{16,}/gi, '');
+}
+
+/**
+ * Phát hiện trang chặn bot / CAPTCHA (Cloudflare, Google Scholar, DataDome, PerimeterX...).
+ */
+export function isBotChallengeText(input: string): boolean {
+  if (!input) return false;
+  const rawSample = input.slice(0, 4000);
+  const plain = stripMarkupForGateInspection(input);
+  const plainSample = plain.slice(0, 4000);
+
+  if (
+    STRONG_BOT_CHALLENGE_PATTERNS.some(
+      (pattern) => pattern.test(rawSample) || pattern.test(plainSample),
+    )
+  ) {
+    return true;
+  }
+
+  if (plain.length < BOT_CHALLENGE_CONTEXTUAL_MAX_CHARS) {
+    return CONTEXTUAL_BOT_CHALLENGE_PATTERNS.some(
+      (pattern) => pattern.test(rawSample) || pattern.test(plainSample),
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Phát hiện tường đăng nhập / paywall thuần túy có nội dung ngắn dưới 900 ký tự,
+ * đồng thời giữ lại bài viết thực tế đủ dài (Studocu, Reddit, Facebook công khai...).
+ */
+export function isPureLoginWallContent(
+  input: string,
+  measuredLength?: number,
+): boolean {
+  if (!input) return false;
+  const plain = stripMarkupForGateInspection(input);
+  const effectiveLength = measuredLength ?? plain.length;
+  if (effectiveLength >= LOGIN_WALL_MAX_CONTENT_CHARS) {
+    return false;
+  }
+  return LOGIN_OR_PAYWALL_GATE_PATTERNS.some((pattern) => pattern.test(plain));
+}
+
+/**
+ * Làm sạch Markdown trích xuất: xóa ảnh base64 inline, ký tự zero-width / bidi override,
+ * comment HTML còn sót và bình thường hóa khoảng trắng dư thừa.
  */
 export function sanitizeExtractedMarkdown(markdown: string): string {
   if (!markdown) return '';
-  return markdown
+  return stripInlineBase64ImagesFromMarkdown(markdown)
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
     .replace(/\r\n/g, '\n')

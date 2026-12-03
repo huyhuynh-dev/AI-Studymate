@@ -17,6 +17,9 @@ export interface DocumentCitationItem {
   fileName: string;
   pageNumbers: number[];
   headings: string[];
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   rawContent?: string | null;
   content?: string;
   previewSnippet?: string;
@@ -59,6 +62,9 @@ export interface SearchDocumentChunksSourceSummary {
   fileName: string;
   pageNumbers: number[];
   chunkCount: number;
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
 }
 
 export interface SearchDocumentChunksToolOutput {
@@ -76,6 +82,9 @@ export interface SearchDocumentChunksToolOutput {
     chunkIndex: number;
     pageNumbers: number[];
     headings: string[];
+    isWebHtml?: boolean;
+    sourceUrl?: string;
+    sourceDomain?: string;
     content: string;
     previewSnippet?: string;
     rawContent?: string | null;
@@ -110,6 +119,9 @@ export interface GetDocumentSectionOrPagesToolOutput {
   fileName: string;
   pageCount: number;
   isFullDocument: boolean;
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   totalChunks: number;
   message?: string;
   chunks: Array<{
@@ -118,6 +130,9 @@ export interface GetDocumentSectionOrPagesToolOutput {
     chunkIndex: number;
     pageNumbers: number[];
     headings: string[];
+    isWebHtml?: boolean;
+    sourceUrl?: string;
+    sourceDomain?: string;
     content: string;
     previewSnippet?: string;
     rawContent?: string | null;

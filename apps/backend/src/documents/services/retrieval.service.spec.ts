@@ -976,5 +976,79 @@ describe('RetrievalService', () => {
       expect(sqlTemplate.values?.[6]).toBe(false); // hasKeywords = false
       expect(results[0].id).toBe('chk-vec-only');
     });
+
+    it('gắn cờ isWebHtml/sourceUrl/sourceDomain cho trang web HTML nhưng không gắn cho direct_markdown (README.md) hay PDF tải từ link', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        {
+          id: 'chk-web-html',
+          documentId: validDocId,
+          fileName: 'Prompt Engineering Guide.md',
+          mimeType: 'text/markdown',
+          sourceType: 'web_url',
+          sourceUrl: 'https://www.promptingguide.ai/techniques/rag',
+          canonicalUrl: 'https://promptingguide.ai/techniques/rag',
+          sourceMeta: {
+            domain: 'promptingguide.ai',
+            extractorUsed: 'fetch_docling_html',
+          },
+          chunkIndex: 0,
+          pageNumbers: [1],
+          content: 'RAG combines retrieval with generation.',
+          headings: ['Overview'],
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assetsJson: [],
+          rrfScore: 0.03,
+          vectorRank: 1,
+          keywordRank: 1,
+        },
+        {
+          id: 'chk-direct-md',
+          documentId: validDocId2,
+          fileName: 'README.md',
+          mimeType: 'text/markdown',
+          sourceType: 'web_url',
+          sourceUrl: 'https://raw.githubusercontent.com/org/repo/main/README.md',
+          canonicalUrl: 'https://raw.githubusercontent.com/org/repo/main/README.md',
+          sourceMeta: {
+            domain: 'raw.githubusercontent.com',
+            extractorUsed: 'direct_markdown',
+          },
+          chunkIndex: 0,
+          pageNumbers: [1],
+          content: 'Install dependencies with pnpm install.',
+          headings: ['Installation'],
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assetsJson: [],
+          rrfScore: 0.02,
+          vectorRank: 2,
+          keywordRank: null,
+        },
+      ]);
+
+      const results = await service.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'RAG architecture',
+        keywords: ['RAG'],
+        topK: 5,
+        enableQueryDecompose: false,
+        enableRerank: false,
+      });
+
+      expect(results[0]).toMatchObject({
+        id: 'chk-web-html',
+        isWebHtml: true,
+        sourceUrl: 'https://promptingguide.ai/techniques/rag',
+        sourceDomain: 'promptingguide.ai',
+      });
+      expect(results[1].isWebHtml).toBeUndefined();
+      expect(results[1].sourceUrl).toBeUndefined();
+    });
   });
 });

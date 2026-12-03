@@ -1,6 +1,7 @@
 import { parseHTML } from 'linkedom';
 import {
   hasHiddenInlineStyle,
+  isBotChallengeText,
   removeCommentNodesRecursively,
   type SanitizableDomNode,
 } from './prompt-injection-sanitizer.helper.js';
@@ -68,16 +69,6 @@ const DEFAULT_IMAGE_FETCH_TIMEOUT_MS = 5_000;
 const DEFAULT_IMAGE_FETCH_CONCURRENCY = 4;
 const MIN_MEANINGFUL_IMAGE_PX = 120;
 
-const BOT_CHALLENGE_PATTERNS = [
-  /just a moment\.\.\./i,
-  /checking your browser before accessing/i,
-  /enable javascript and cookies to continue/i,
-  /attention required!\s*\|\s*cloudflare/i,
-  /verify you are human/i,
-  /access denied\s*-\s*cloudflare/i,
-  /cf-browser-verification/i,
-  /datadome/i,
-];
 
 const NOSCRIPT_JS_PATTERNS = [
   /enable javascript/i,
@@ -291,11 +282,7 @@ export function inspectHtmlCompleteness(html: string): HtmlCompletenessReport {
     const rawBodyText = normalizeVisibleText(
       `${doc.title || ''} ${doc.body?.textContent || ''}`,
     );
-    if (
-      BOT_CHALLENGE_PATTERNS.some((pattern) =>
-        pattern.test(rawBodyText.slice(0, 2000)),
-      )
-    ) {
+    if (isBotChallengeText(rawBodyText)) {
       return {
         shouldUsePuppeteer: true,
         reason: 'bot_challenge_detected',

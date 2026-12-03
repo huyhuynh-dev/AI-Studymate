@@ -61,6 +61,17 @@ export function createGetDocumentSectionOrPagesTool(
       });
 
       const chunksWithCitations = res.chunks.map((chunk, idx) => {
+        const isWebHtml = Boolean(chunk.isWebHtml || res.isWebHtml);
+        const sourceUrl = chunk.sourceUrl ?? res.sourceUrl;
+        const sourceDomain = chunk.sourceDomain ?? res.sourceDomain;
+        const webHtmlFields = isWebHtml
+          ? {
+              isWebHtml: true as const,
+              ...(sourceUrl ? { sourceUrl } : {}),
+              ...(sourceDomain ? { sourceDomain } : {}),
+            }
+          : {};
+
         let citationId = `c${idx + 1}`;
         if (tracker) {
           citationId = tracker.allocateCitation({
@@ -70,6 +81,7 @@ export function createGetDocumentSectionOrPagesTool(
             fileName: chunk.fileName,
             pageNumbers: chunk.pageNumbers,
             headings: chunk.headings,
+            ...webHtmlFields,
             content: chunk.content,
             rawContent: chunk.rawContent,
             bboxes: chunk.bboxes,
@@ -84,6 +96,7 @@ export function createGetDocumentSectionOrPagesTool(
           chunkIndex: chunk.chunkIndex,
           pageNumbers: chunk.pageNumbers,
           headings: chunk.headings,
+          ...webHtmlFields,
           content: chunk.content,
           previewSnippet: chunk.content ? chunk.content.slice(0, 200) : '',
           ...(chunk.textAnchor ? { textAnchor: chunk.textAnchor } : {}),
@@ -95,6 +108,13 @@ export function createGetDocumentSectionOrPagesTool(
         fileName: res.fileName,
         pageCount: res.pageCount,
         isFullDocument: res.isFullDocument,
+        ...(res.isWebHtml
+          ? {
+              isWebHtml: true,
+              ...(res.sourceUrl ? { sourceUrl: res.sourceUrl } : {}),
+              ...(res.sourceDomain ? { sourceDomain: res.sourceDomain } : {}),
+            }
+          : {}),
         totalChunks: chunksWithCitations.length,
         message: res.message,
         chunks: chunksWithCitations,
@@ -136,7 +156,11 @@ export function createGetDocumentSectionOrPagesTool(
             !locationLabel.startsWith('Mục: ')
               ? ` | Mục: "${chunk.headings.join(' > ')}"`
               : '';
-          return `[Dẫn chứng [${chunk.citationId}] | Tài liệu: "${output.fileName}" | ${locationLabel}${headingLabel}]\n${chunk.content}`;
+          const webSourceLabel =
+            output.isWebHtml && output.sourceDomain
+              ? ` | Nguồn Web: ${output.sourceDomain}${output.sourceUrl ? ` (${output.sourceUrl})` : ''}`
+              : '';
+          return `[Dẫn chứng [${chunk.citationId}] | Tài liệu: "${output.fileName}"${webSourceLabel} | ${locationLabel}${headingLabel}]\n${chunk.content}`;
         })
         .join('\n\n---\n\n');
 

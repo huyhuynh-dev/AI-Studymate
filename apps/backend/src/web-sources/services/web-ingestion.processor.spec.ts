@@ -222,7 +222,7 @@ describe('WebIngestionProcessor', () => {
     expect(batch?.items[0].cachedFromGlobal).toBe(true);
   });
 
-  it('không phát ready nếu waitForDocumentIndexed quá hạn mà chỉ mục vẫn đang pending — dọn Document và báo INDEX_TIMEOUT', async () => {
+  it('thực hiện Soft Handoff (giữ Document & phát ready + backgroundIndexing) khi quá hạn chờ index mà RAG vẫn đang xử lý', async () => {
     const ctx = setupProcessor();
     await ctx.eventsService.createBatch({
       batchId: 'batch-1',
@@ -282,13 +282,81 @@ describe('WebIngestionProcessor', () => {
       maxWaitMs: 5,
     });
 
-    expect(ctx.documentsRepo.deleteDocument).toHaveBeenCalledTimes(1);
-    expect(ctx.storageService.deleteObject).toHaveBeenCalledTimes(1);
+    expect(ctx.documentsRepo.deleteDocument).not.toHaveBeenCalled();
+    expect(ctx.storageService.deleteObject).not.toHaveBeenCalled();
     expect(ctx.cachesRepo.upsertCache).not.toHaveBeenCalled();
 
     const batch = await ctx.eventsService.getBatch('batch-1');
+    expect(batch?.items[0].status).toBe('ready');
+    expect(batch?.items[0].backgroundIndexing).toBe(true);
+    expect(batch?.items[0].documentId).toBeDefined();
+  });
+
+  it('vẫn dọn Document và báo INDEXING_FAILED khi DocumentIngestionProcessor kết thúc với trạng thái failed', async () => {
+    const ctx = setupProcessor();
+    await ctx.eventsService.createBatch({
+      batchId: 'batch-1',
+      conversationId: 'conv-1',
+      userId: 'user-1',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      items: [
+        {
+          itemId: 'item-1',
+          sourceUrl: basePayload.sourceUrl,
+          canonicalUrl: basePayload.canonicalUrl,
+          urlHash: basePayload.urlHash,
+          domain: basePayload.domain,
+          title: 'arxiv.org',
+          status: 'queued',
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const mdBuf = Buffer.from('# Broken PDF\nShort');
+    vi.mocked(ctx.extractor.extractFromUrl).mockResolvedValueOnce({
+      kind: 'markdown',
+      finalUrl: basePayload.sourceUrl,
+      canonicalUrl: basePayload.canonicalUrl,
+      domain: 'arxiv.org',
+      title: 'Broken PDF',
+      mimeType: 'text/markdown',
+      contentFormat: 'markdown',
+      buffer: mdBuf,
+      markdownText: mdBuf.toString('utf-8'),
+      fileHash: 'hash-md-err',
+      fileSize: mdBuf.length,
+      extractorUsed: 'fetch_docling_html',
+      isCacheablePublic: false,
+    });
+
+    vi.mocked(ctx.documentsRepo.createDocument).mockImplementationOnce(
+      async (input) =>
+        ({
+          ...input,
+          file_size: Number(input.file_size),
+        }) as unknown as Awaited<ReturnType<DocumentsRepoService['createDocument']>>,
+    );
+
+    vi.mocked(ctx.documentsRepo.findRawDocumentById).mockResolvedValue({
+      id: 'doc-failed',
+      ocr_status: 'failed',
+      embed_status: 'pending',
+      processing_error: 'PDF corrupted',
+      sync_error: null,
+    } as never);
+
+    await ctx.processor.processIngestJob(basePayload, {
+      pollIntervalMs: 1,
+      maxWaitMs: 5,
+    });
+
+    expect(ctx.documentsRepo.deleteDocument).toHaveBeenCalledTimes(1);
+    expect(ctx.storageService.deleteObject).toHaveBeenCalledTimes(1);
+    const batch = await ctx.eventsService.getBatch('batch-1');
     expect(batch?.items[0].status).toBe('failed');
-    expect(batch?.items[0].errorCode).toBe('INDEX_TIMEOUT');
+    expect(batch?.items[0].errorCode).toBe('INDEXING_FAILED');
   });
 
   it('Cache Miss hoàn tất: chỉ upload & lưu WebSourceCache SAU KHI RAG index đạt done', async () => {

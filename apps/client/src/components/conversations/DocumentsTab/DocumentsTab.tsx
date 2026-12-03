@@ -425,14 +425,16 @@ export default function DocumentsTab({
       };
     }
 
-    const mappedFilterType: "all" | "pdf" | "image" | "web" =
+    const mappedFilterType: "all" | "documents" | "pdf" | "image" | "web" =
       sourceFilter === "web"
         ? "web"
         : formatFilter === "image"
           ? "image"
-          : sourceFilter === "documents" || formatFilter !== "all"
+          : formatFilter !== "all"
             ? "pdf"
-            : "all";
+            : sourceFilter === "documents"
+              ? "documents"
+              : "all";
 
     workspaceStore.setTabSlice("documents", {
       viewMode: viewingDocument ? "viewer" : "list",

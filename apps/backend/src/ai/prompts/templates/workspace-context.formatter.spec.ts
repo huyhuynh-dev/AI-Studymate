@@ -3,6 +3,7 @@ import type { ModelMessage } from 'ai';
 import {
   MAX_UI_CONTEXT_CHARS,
   renderEphemeralUiContextBlock,
+  renderUiContextFallbackBlock,
   sanitizeContextText,
 } from './workspace-context.formatter.js';
 import type { ResolvedWorkspaceContext } from '../workspace-context.types.js';
@@ -352,5 +353,35 @@ describe('workspace-context.formatter & ephemeral injection', () => {
     expect(uiBlock).not.toContain('Đoạn bôi đen không nên lặp');
     expect(uiBlock).toContain('[CLARIFICATION_COMPLETED]');
     expect(uiBlock.length).toBeLessThanOrEqual(MAX_UI_CONTEXT_CHARS);
+  });
+
+  it('hiển thị rõ filterType documents trong Documents list và render block [UI_CONTEXT_DISABLED] khi Context Toggle OFF', () => {
+    const docsFilterRendered = renderEphemeralUiContextBlock(
+      createBaseContext({
+        documentsView: {
+          viewMode: 'list',
+          filterType: 'documents',
+          visibleCount: 4,
+        },
+      }),
+    );
+    expect(docsFilterRendered).toContain(
+      'Active View: Documents list (filter: documents (uploaded & non-web files), showing 4/4)',
+    );
+
+    const disabledBlock = renderUiContextFallbackBlock({
+      uiContextDisabled: true,
+      clarificationCompleted: true,
+    });
+    expect(disabledBlock).toContain('[UI_CONTEXT_DISABLED]');
+    expect(disabledBlock).toContain('[CLARIFICATION_COMPLETED]');
+    expect(disabledBlock).toContain('scope="turn_only"');
+
+    expect(
+      renderUiContextFallbackBlock({
+        uiContextDisabled: false,
+        clarificationCompleted: false,
+      }),
+    ).toBe('');
   });
 });
