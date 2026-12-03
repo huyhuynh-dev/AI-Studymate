@@ -30,6 +30,7 @@ import {
   Pencil,
   Copy,
   ChevronDown,
+  RotateCcw,
 } from "lucide-react";
 import { DocumentItem, UploadProgressItem } from "@/types";
 import {
@@ -73,6 +74,7 @@ import {
   isEditableTextDocument,
 } from "./editor/document-format-profiles";
 import { getDisplayDocumentTitle } from "./shared/document-filename.helper";
+import { WebSourceFavicon } from "./shared/WebSourceFavicon";
 
 function ViewerLoadingFallback({ label }: { label: string }) {
   return (
@@ -346,6 +348,14 @@ export default function DocumentsTab({
   const groupedDocuments = useMemo(
     () => groupKnowledgeDocuments(filteredDocuments),
     [filteredDocuments],
+  );
+
+  const pendingWebItems = useMemo(
+    () =>
+      (webSources?.activeBatch?.items ?? []).filter(
+        (item) => item.status !== "ready" && item.status !== "duplicate",
+      ),
+    [webSources?.activeBatch?.items],
   );
 
   const handleSourceFilterChange = useCallback(
@@ -688,7 +698,8 @@ export default function DocumentsTab({
   }
 
   // 1. Skeleton khi đang tải danh sách ban đầu
-  const hasContent = documents.length > 0 || uploadQueue.length > 0;
+  const hasContent =
+    documents.length > 0 || uploadQueue.length > 0 || pendingWebItems.length > 0;
 
   if (isLoading && !hasContent) {
     return <DocumentsSkeleton />;
@@ -938,6 +949,94 @@ export default function DocumentsTab({
             ))}
           </div>
         </div>
+      )}
+
+      {/* Tiến trình nạp nguồn Web trực tiếp trong danh sách (Non-blocking) */}
+      {pendingWebItems.length > 0 && (
+        <section aria-label="Nguồn Web đang thêm" className="flex flex-col gap-2">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-neutral-400 dark:text-neutral-500">
+              Đang thêm từ Web
+            </h3>
+            <span className="tabular-nums text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+              {pendingWebItems.length}
+            </span>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs">
+            {pendingWebItems.map((item) => {
+              const isFailed = item.status === "failed";
+              return (
+                <div
+                  key={item.itemId}
+                  className="flex items-center justify-between gap-3 px-4 py-3 sm:px-4.5"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <WebSourceFavicon
+                      doc={{
+                        id: item.itemId,
+                        source_url: item.sourceUrl,
+                        canonical_url: item.canonicalUrl,
+                        source_meta: { domain: item.domain },
+                        doc_metadata: null,
+                      }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p
+                        title={item.title || item.domain}
+                        className="truncate text-[14px] font-medium text-[#0B1C30] dark:text-[#EFF0F6]"
+                      >
+                        {item.title || item.domain}
+                      </p>
+                      <p
+                        className={`mt-0.5 truncate text-xs ${
+                          isFailed
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-[#5E5C6E] dark:text-[#9DA3AF]"
+                        }`}
+                      >
+                        {isFailed
+                          ? item.errorMessage || "Không thể nạp nguồn này"
+                          : `${item.domain} · Đang xử lý…`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {isFailed ? (
+                      <>
+                        {webSources?.retryBatchItem && (
+                          <button
+                            type="button"
+                            onClick={() => void webSources.retryBatchItem(item.itemId)}
+                            className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] dark:border-white/[0.12] px-2.5 text-[11px] font-semibold text-[#0B1C30] dark:text-[#EFF0F6] hover:text-[#4F46E5] transition-colors cursor-pointer"
+                          >
+                            <RotateCcw aria-hidden="true" className="h-3 w-3" />
+                            <span>Thử lại</span>
+                          </button>
+                        )}
+                        {webSources?.removeBatchItem && (
+                          <button
+                            type="button"
+                            onClick={() => void webSources.removeBatchItem(item.itemId)}
+                            aria-label={`Gỡ ${item.domain}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-400 hover:bg-rose-500/10 hover:text-rose-600 transition-colors cursor-pointer"
+                          >
+                            <X aria-hidden="true" className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <Loader2
+                        aria-hidden="true"
+                        className="h-4 w-4 animate-spin motion-reduce:animate-none text-[#4F46E5] dark:text-[#818CF8]"
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Danh sách Nguồn tri thức dạng Surface trắng tối giản, phân nhóm dễ quét mắt */}

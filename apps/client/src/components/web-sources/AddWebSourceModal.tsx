@@ -1,13 +1,12 @@
 "use client";
 
 import React, { startTransition, useId, ViewTransition } from "react";
-import { Globe, Link2, Loader2, Sparkles } from "lucide-react";
+import { Globe, Link2, Sparkles } from "lucide-react";
 import { ModalHeader, ModalShell } from "@/components/ui/ModalShell";
 import { FadeViewTransition } from "@/components/ui/NavTransition";
 import { useWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { AiDiscoveryPanel } from "./AiDiscoveryPanel";
 import { DirectUrlInputPanel } from "./DirectUrlInputPanel";
-import { IngestProgressPanel } from "./IngestProgressPanel";
 
 function TabPillIndicator() {
   if (typeof ViewTransition !== "function") {
@@ -45,36 +44,20 @@ export function AddWebSourceModal() {
     discoveryLanguage,
     setDiscoveryLanguage,
     isDiscovering,
-    discoveryStage,
-    discoveryStageMessage,
-    discoveryPlanSummary,
     discoveryWarnings,
     discoveryCandidates,
     discoveryError,
     startDiscovery,
     cancelDiscovery,
-    activeBatch,
     isSubmittingIngest,
-    ingestError,
-    backgroundProgressSummary,
     startIngestBatch,
-    retryBatchItem,
-    removeBatchItem,
-    minimizeModalToBackground,
-    openBatchProgressView,
-    dismissFinishedBatch,
   } = useWebSourcesContext();
 
   const directTabId = useId();
   const discoverTabId = useId();
   const panelId = useId();
 
-  const showingProgress = modalTab === "progress" && Boolean(activeBatch);
-  const activeTabKey = showingProgress
-    ? "progress"
-    : modalTab === "discover"
-      ? "discover"
-      : "direct";
+  const activeTabKey = modalTab === "discover" ? "discover" : "direct";
 
   const switchTab = (nextTab: "direct" | "discover") => {
     startTransition(() => {
@@ -87,16 +70,15 @@ export function AddWebSourceModal() {
       isOpen={isModalOpen}
       onClose={closeAddWebSourceModal}
       size="lg"
-      className="sm:max-w-[660px]"
+      className="sm:max-w-[620px]"
     >
       <ModalHeader
         icon={<Globe aria-hidden="true" className="h-5 w-5" />}
-        title="Thêm nguồn tri thức từ Internet"
-        subtitle="Nhập trực tiếp danh sách URL hoặc để AI tìm kiếm & xếp hạng nguồn uy tín"
+        title="Thêm nguồn từ Internet"
         onClose={closeAddWebSourceModal}
       />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-3.5">
         <div
           role="tablist"
           aria-label="Chế độ thêm nguồn Web"
@@ -138,26 +120,6 @@ export function AddWebSourceModal() {
             <span className="relative z-10">AI tìm kiếm nguồn</span>
           </button>
         </div>
-
-        {activeBatch && modalTab !== "progress" ? (
-          <button
-            type="button"
-            onClick={() =>
-              startTransition(() => {
-                openBatchProgressView();
-              })
-            }
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/15 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            {backgroundProgressSummary.active > 0 ? (
-              <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
-            ) : null}
-            <span className="tabular-nums">
-              Tiến trình nạp ({backgroundProgressSummary.done}/
-              {backgroundProgressSummary.total})
-            </span>
-          </button>
-        ) : null}
       </div>
 
       <div className="mt-4">
@@ -166,31 +128,10 @@ export function AddWebSourceModal() {
             id={panelId}
             role="tabpanel"
             aria-labelledby={
-              activeTabKey === "discover"
-                ? discoverTabId
-                : activeTabKey === "direct"
-                  ? directTabId
-                  : undefined
+              activeTabKey === "discover" ? discoverTabId : directTabId
             }
           >
-            {showingProgress && activeBatch ? (
-              <IngestProgressPanel
-                batch={activeBatch}
-                ingestError={ingestError}
-                onRetryItem={retryBatchItem}
-                onRemoveItem={removeBatchItem}
-                onMinimizeBackground={minimizeModalToBackground}
-                onAddMore={() => switchTab("direct")}
-                onDone={() => {
-                  if (backgroundProgressSummary.active > 0) {
-                    minimizeModalToBackground();
-                  } else {
-                    dismissFinishedBatch();
-                    closeAddWebSourceModal();
-                  }
-                }}
-              />
-            ) : modalTab === "discover" ? (
+            {activeTabKey === "discover" ? (
               <AiDiscoveryPanel
                 query={discoveryQuery}
                 onQueryChange={setDiscoveryQuery}
@@ -199,9 +140,6 @@ export function AddWebSourceModal() {
                 language={discoveryLanguage}
                 onLanguageChange={setDiscoveryLanguage}
                 isDiscovering={isDiscovering}
-                stage={discoveryStage}
-                stageMessage={discoveryStageMessage}
-                planSummary={discoveryPlanSummary}
                 warnings={discoveryWarnings}
                 candidates={discoveryCandidates}
                 error={discoveryError}
@@ -211,7 +149,7 @@ export function AddWebSourceModal() {
                 onSearch={startDiscovery}
                 onCancelSearch={cancelDiscovery}
                 onIngestSelected={async (items) => {
-                  await startIngestBatch(items);
+                  await startIngestBatch(items, { minimizeImmediately: true });
                 }}
               />
             ) : (
@@ -222,9 +160,8 @@ export function AddWebSourceModal() {
                 maxPerConversation={maxPerConversation}
                 isSubmitting={isSubmittingIngest}
                 onSubmit={async (items) => {
-                  await startIngestBatch(items);
+                  await startIngestBatch(items, { minimizeImmediately: true });
                 }}
-                onSwitchToDiscover={() => switchTab("discover")}
               />
             )}
           </div>
