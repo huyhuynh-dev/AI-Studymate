@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -28,6 +29,7 @@ import {
   Link2,
   Pencil,
   Copy,
+  ChevronDown,
 } from "lucide-react";
 import { DocumentItem, UploadProgressItem } from "@/types";
 import {
@@ -186,6 +188,7 @@ export default function DocumentsTab({
   maxSizeMB = 50,
 }: DocumentsTabProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const knowledgeSourceSectionId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [renamingDoc, setRenamingDoc] = useState<DocumentItem | null>(null);
@@ -202,6 +205,8 @@ export default function DocumentsTab({
   const [pendingCitationTarget, setPendingCitationTarget] =
     useState<EditorCitationTarget | null>(null);
   const [sourceFilter, setSourceFilter] = useState<KnowledgeSourceFilter>("all");
+  const [isDocumentsExpanded, setIsDocumentsExpanded] = useState(true);
+  const [isWebLinksExpanded, setIsWebLinksExpanded] = useState(true);
   const [formatFilter, setFormatFilter] = useState<DocumentFormatFilter>("all");
   const [sortBy, setSortBy] = useState<DocumentSortOption>("newest");
   const [searchQuery, setSearchQuery] = useState("");
@@ -936,7 +941,7 @@ export default function DocumentsTab({
       )}
 
       {/* Danh sách Nguồn tri thức dạng Surface trắng tối giản, phân nhóm dễ quét mắt */}
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
         {filteredDocuments.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-white/70 dark:bg-white/[0.02] p-8 text-center animate-in fade-in duration-150 motion-reduce:animate-none">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-neutral-100 dark:bg-neutral-800 border border-black/[0.06] dark:border-white/[0.08] text-neutral-400 mb-3">
@@ -998,15 +1003,44 @@ export default function DocumentsTab({
           <>
             {groupedDocuments.documents.length > 0 && (
               <section aria-label="Nhóm Tài liệu" className="flex flex-col gap-2">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-neutral-400 dark:text-neutral-500">
-                    Tài liệu
-                  </h3>
-                  <span className="tabular-nums text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-                    {groupedDocuments.documents.length}
-                  </span>
-                </div>
-                <div className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs">
+                <h3>
+                  <button
+                    type="button"
+                    aria-expanded={isDocumentsExpanded}
+                    aria-controls={`${knowledgeSourceSectionId}-documents`}
+                    onClick={() => {
+                      setMenuState(null);
+                      setIsDocumentsExpanded((expanded) => !expanded);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-black/[0.06] bg-neutral-50/80 px-2.5 text-left shadow-2xs transition-colors duration-150 hover:bg-neutral-100 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:bg-white/[0.06] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-black/[0.05] bg-white text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.06] dark:text-neutral-300">
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${
+                            isDocumentsExpanded ? "" : "-rotate-90"
+                          }`}
+                        />
+                      </span>
+                      <FileText
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-300"
+                      />
+                      <span className="text-[13px] leading-5 font-semibold tracking-[-0.01em] text-neutral-800 dark:text-neutral-100">
+                        Tài liệu
+                      </span>
+                    </span>
+                    <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-black/[0.05] bg-white px-2 text-xs font-semibold tabular-nums text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.06] dark:text-neutral-300">
+                      {groupedDocuments.documents.length}
+                    </span>
+                  </button>
+                </h3>
+                <div
+                  id={`${knowledgeSourceSectionId}-documents`}
+                  hidden={!isDocumentsExpanded}
+                  className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs"
+                >
                   {groupedDocuments.documents.map((doc) => (
                     <KnowledgeSourceRow
                       key={doc.id}
@@ -1021,16 +1055,45 @@ export default function DocumentsTab({
             )}
 
             {groupedDocuments.webLinks.length > 0 && (
-              <section aria-label="Nhóm Liên kết web" className="flex flex-col gap-2">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.07em] text-neutral-400 dark:text-neutral-500">
-                    Liên kết web
-                  </h3>
-                  <span className="tabular-nums text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-                    {groupedDocuments.webLinks.length}
-                  </span>
-                </div>
-                <div className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs">
+              <section aria-label="Nhóm Nguồn Web" className="flex flex-col gap-2">
+                <h3>
+                  <button
+                    type="button"
+                    aria-expanded={isWebLinksExpanded}
+                    aria-controls={`${knowledgeSourceSectionId}-web-links`}
+                    onClick={() => {
+                      setMenuState(null);
+                      setIsWebLinksExpanded((expanded) => !expanded);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-black/[0.06] bg-neutral-50/80 px-2.5 text-left shadow-2xs transition-colors duration-150 hover:bg-neutral-100 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:bg-white/[0.06] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-black/[0.05] bg-white text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.06] dark:text-neutral-300">
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${
+                            isWebLinksExpanded ? "" : "-rotate-90"
+                          }`}
+                        />
+                      </span>
+                      <Globe
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-300"
+                      />
+                      <span className="text-[13px] leading-5 font-semibold tracking-[-0.01em] text-neutral-800 dark:text-neutral-100">
+                        Nguồn Web
+                      </span>
+                    </span>
+                    <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-black/[0.05] bg-white px-2 text-xs font-semibold tabular-nums text-neutral-600 dark:border-white/[0.08] dark:bg-white/[0.06] dark:text-neutral-300">
+                      {groupedDocuments.webLinks.length}
+                    </span>
+                  </button>
+                </h3>
+                <div
+                  id={`${knowledgeSourceSectionId}-web-links`}
+                  hidden={!isWebLinksExpanded}
+                  className="overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] divide-y divide-black/[0.06] dark:divide-white/[0.06] shadow-2xs"
+                >
                   {groupedDocuments.webLinks.map((doc) => (
                     <KnowledgeSourceRow
                       key={doc.id}
