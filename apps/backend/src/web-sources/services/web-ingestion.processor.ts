@@ -33,7 +33,7 @@ import { WebIngestionEventsService } from './web-ingestion-events.service.js';
 
 const DEFAULT_CACHE_TTL_DAYS = 7;
 const DEFAULT_INDEX_POLL_INTERVAL_MS = 1000;
-const DEFAULT_INDEX_MAX_WAIT_MS = 120_000;
+const DEFAULT_INDEX_MAX_WAIT_MS = 180_000;
 
 @Injectable()
 export class WebIngestionProcessor
@@ -79,7 +79,8 @@ export class WebIngestionProcessor
           maxRetriesPerRequest: null,
         },
         concurrency: 3,
-        lockDuration: 180_000,
+        lockDuration: 360_000,
+        stalledInterval: 150_000,
       },
     );
 
@@ -228,39 +229,6 @@ export class WebIngestionProcessor
         totalPictures: extracted.docMetadata?.total_pictures,
       });
 
-      let cacheStorageKey: string | null = null;
-      if (extracted.isCacheablePublic) {
-        const cacheExt =
-          extracted.contentFormat === 'pdf'
-            ? 'pdf'
-            : extracted.contentFormat === 'docx'
-              ? 'docx'
-              : 'md';
-        cacheStorageKey = `web-cache/${urlHash}.${cacheExt}`;
-        await this.storageService.uploadObjectBuffer(
-          cacheStorageKey,
-          extracted.buffer,
-          extracted.mimeType,
-        );
-        const expiresAt = new Date(
-          Date.now() + this.cacheTtlDays * 24 * 60 * 60 * 1000,
-        );
-        await this.webSourceCachesRepo.upsertCache({
-          urlHash,
-          canonicalUrl: extracted.canonicalUrl,
-          sourceUrl: payload.sourceUrl,
-          domain: extracted.domain,
-          title: extracted.title,
-          mimeType: extracted.mimeType,
-          contentFormat: extracted.contentFormat,
-          storageKey: cacheStorageKey,
-          fileHash: extracted.fileHash,
-          fileSize: extracted.fileSize,
-          sourceMeta: sourceMeta as Prisma.InputJsonValue,
-          expiresAt,
-        });
-      }
-
       const createdDoc = await this.createWebDocumentSafe(
         {
           id: documentId,
@@ -319,38 +287,62 @@ export class WebIngestionProcessor
         fileName: createdDoc.file_name,
       });
 
-      const finishedDoc = await this.waitForDocumentIndexed(
-        createdDoc.id,
+      const finishedDoc = await this.finalizeIndexedWebDocument({
+        batchId,
+        itemId,
+        userId,
+        documentId: createdDoc.id,
+        docStorageKey,
+        failureMessage:
+          'Không thể bóc tách hoặc tạo vector nhúng cho tài liệu web này.',
         options,
-      );
-
-      if (
-        finishedDoc.ocr_status === 'failed' ||
-        finishedDoc.embed_status === 'failed'
-      ) {
-        // Không giữ tài liệu rác nếu bước bóc tách/nhúng RAG thất bại
-        await this.cleanupFailedDocument(userId, createdDoc.id, docStorageKey);
-        await this.eventsService.updateBatchItem(batchId, itemId, {
-          status: 'failed',
-          documentId: undefined,
-          errorCode: 'INDEXING_FAILED',
-          errorMessage:
-            finishedDoc.processing_error ||
-            finishedDoc.sync_error ||
-            'Không thể bóc tách hoặc tạo vector nhúng cho tài liệu web này.',
-        });
+      });
+      if (!finishedDoc) {
         return;
       }
 
-      if (extracted.isCacheablePublic && finishedDoc.embed_status === 'done') {
-        await this.webSourceCachesRepo
-          .updateReferenceDocumentId(
+      if (extracted.isCacheablePublic) {
+        const cacheExt =
+          extracted.contentFormat === 'pdf'
+            ? 'pdf'
+            : extracted.contentFormat === 'docx'
+              ? 'docx'
+              : 'md';
+        const cacheStorageKey = `web-cache/${urlHash}.${cacheExt}`;
+        const expiresAt = new Date(
+          Date.now() + this.cacheTtlDays * 24 * 60 * 60 * 1000,
+        );
+
+        try {
+          await this.storageService.uploadObjectBuffer(
+            cacheStorageKey,
+            extracted.buffer,
+            extracted.mimeType,
+          );
+          await this.webSourceCachesRepo.upsertCache({
             urlHash,
-            createdDoc.id,
-            finishedDoc.doc_metadata as Prisma.InputJsonValue,
-            finishedDoc.page_count,
-          )
-          .catch(() => undefined);
+            canonicalUrl: extracted.canonicalUrl,
+            sourceUrl: payload.sourceUrl,
+            domain: extracted.domain,
+            title: extracted.title,
+            mimeType: extracted.mimeType,
+            contentFormat: extracted.contentFormat,
+            storageKey: cacheStorageKey,
+            fileHash: extracted.fileHash,
+            fileSize: extracted.fileSize,
+            pageCount: finishedDoc.page_count,
+            docMetadata: finishedDoc.doc_metadata as Prisma.InputJsonValue,
+            sourceMeta: sourceMeta as Prisma.InputJsonValue,
+            referenceDocumentId: createdDoc.id,
+            expiresAt,
+          });
+        } catch (cacheErr: unknown) {
+          const reason =
+            cacheErr instanceof Error ? cacheErr.message : String(cacheErr);
+          this.logger.warn(
+            `[WebIngestionProcessor] Không thể lưu Global Cache cho [${urlHash}]: ${reason}`,
+          );
+        }
       }
 
       await this.eventsService.updateBatchItem(batchId, itemId, {
@@ -534,40 +526,27 @@ export class WebIngestionProcessor
       fileName: createdDoc.file_name,
     });
 
-    const finishedDoc = await this.waitForDocumentIndexed(
-      createdDoc.id,
+    const finishedDoc = await this.finalizeIndexedWebDocument({
+      batchId: payload.batchId,
+      itemId: payload.itemId,
+      userId: payload.userId,
+      documentId: createdDoc.id,
+      docStorageKey,
+      failureMessage: 'Không thể tạo chỉ mục RAG từ bản lưu cache.',
       options,
-    );
-
-    if (
-      finishedDoc.ocr_status === 'failed' ||
-      finishedDoc.embed_status === 'failed'
-    ) {
-      await this.cleanupFailedDocument(
-        payload.userId,
-        createdDoc.id,
-        docStorageKey,
-      );
-      await this.eventsService.updateBatchItem(payload.batchId, payload.itemId, {
-        status: 'failed',
-        errorCode: 'INDEXING_FAILED',
-        errorMessage:
-          finishedDoc.processing_error ||
-          'Không thể tạo chỉ mục RAG từ bản lưu cache.',
-      });
+    });
+    if (!finishedDoc) {
       return true;
     }
 
-    if (finishedDoc.embed_status === 'done') {
-      await this.webSourceCachesRepo
-        .updateReferenceDocumentId(
-          payload.urlHash,
-          createdDoc.id,
-          finishedDoc.doc_metadata as Prisma.InputJsonValue,
-          finishedDoc.page_count,
-        )
-        .catch(() => undefined);
-    }
+    await this.webSourceCachesRepo
+      .updateReferenceDocumentId(
+        payload.urlHash,
+        createdDoc.id,
+        finishedDoc.doc_metadata as Prisma.InputJsonValue,
+        finishedDoc.page_count,
+      )
+      .catch(() => undefined);
 
     await this.eventsService.updateBatchItem(payload.batchId, payload.itemId, {
       status: 'ready',
@@ -579,6 +558,63 @@ export class WebIngestionProcessor
     });
 
     return true;
+  }
+
+  private async finalizeIndexedWebDocument(params: {
+    batchId: string;
+    itemId: string;
+    userId: string;
+    documentId: string;
+    docStorageKey: string;
+    failureMessage: string;
+    options?: { pollIntervalMs?: number; maxWaitMs?: number };
+  }) {
+    const finishedDoc = await this.waitForDocumentIndexed(
+      params.documentId,
+      params.options,
+    );
+
+    if (
+      finishedDoc.ocr_status === 'failed' ||
+      finishedDoc.embed_status === 'failed'
+    ) {
+      await this.cleanupFailedDocument(
+        params.userId,
+        params.documentId,
+        params.docStorageKey,
+      );
+      await this.eventsService.updateBatchItem(params.batchId, params.itemId, {
+        status: 'failed',
+        documentId: undefined,
+        errorCode: 'INDEXING_FAILED',
+        errorMessage:
+          finishedDoc.processing_error ||
+          finishedDoc.sync_error ||
+          params.failureMessage,
+      });
+      return null;
+    }
+
+    if (
+      finishedDoc.ocr_status !== 'done' ||
+      finishedDoc.embed_status !== 'done'
+    ) {
+      await this.cleanupFailedDocument(
+        params.userId,
+        params.documentId,
+        params.docStorageKey,
+      );
+      await this.eventsService.updateBatchItem(params.batchId, params.itemId, {
+        status: 'failed',
+        documentId: undefined,
+        errorCode: 'INDEX_TIMEOUT',
+        errorMessage:
+          'Quá thời gian lập chỉ mục RAG cho tài liệu web này. Vui lòng thử lại.',
+      });
+      return null;
+    }
+
+    return finishedDoc;
   }
 
   private async createWebDocumentSafe(

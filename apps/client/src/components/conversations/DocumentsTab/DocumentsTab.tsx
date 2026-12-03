@@ -1,6 +1,16 @@
 "use client";
 
-import React, { useRef, useState, useMemo, useEffect, useCallback, DragEvent, ChangeEvent } from "react";
+import React, {
+  ChangeEvent,
+  DragEvent,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import dynamic from "next/dynamic";
 import {
   Plus,
@@ -34,6 +44,9 @@ import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { DocumentViewerKind } from "@/contexts/workspace-context.types";
 import {
+  computeDocumentFilterCounts,
+  type DocumentTabFilterType,
+  filterWorkspaceDocuments,
   getWebSourceDomain,
   getWebSourceUrl,
   isWebSourceDocument,
@@ -206,8 +219,9 @@ export default function DocumentsTab({
   } | null>(null);
   const [pendingCitationTarget, setPendingCitationTarget] =
     useState<EditorCitationTarget | null>(null);
-  const [filterType, setFilterType] = useState<"all" | "pdf" | "image" | "web">("all");
+  const [filterType, setFilterType] = useState<DocumentTabFilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const { setIsViewingDocument, setFocusMode } = useFocusMode();
   const { activeTarget, consumeActiveTarget } = useCitationNavigation();
   const workspaceStore = useWorkspaceContextStore();
@@ -328,42 +342,21 @@ export default function DocumentsTab({
     };
   }, [viewingDocId, viewingDoc, setIsViewingDocument]);
 
-  const pdfCount = useMemo(
-    () => documents.filter((doc) => !doc.mime_type.startsWith("image/")).length,
-    [documents]
+  const { pdfCount, imageCount, webCount } = useMemo(
+    () => computeDocumentFilterCounts(documents),
+    [documents],
   );
 
-  const imageCount = useMemo(
-    () => documents.filter((doc) => doc.mime_type.startsWith("image/")).length,
-    [documents]
+  const filteredDocuments = useMemo(
+    () => filterWorkspaceDocuments(documents, filterType, deferredSearchQuery),
+    [documents, filterType, deferredSearchQuery],
   );
 
-  const webCount = useMemo(
-    () => documents.filter((doc) => isWebSourceDocument(doc)).length,
-    [documents]
-  );
-
-  const filteredDocuments = useMemo(() => {
-    let result = documents;
-    if (filterType === "pdf") {
-      result = result.filter((doc) => !doc.mime_type.startsWith("image/"));
-    } else if (filterType === "image") {
-      result = result.filter((doc) => doc.mime_type.startsWith("image/"));
-    } else if (filterType === "web") {
-      result = result.filter((doc) => isWebSourceDocument(doc));
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      result = result.filter((doc) => {
-        const domain = getWebSourceDomain(doc)?.toLowerCase() ?? "";
-        return (
-          doc.file_name.toLowerCase().includes(q) ||
-          domain.includes(q)
-        );
-      });
-    }
-    return result;
-  }, [documents, filterType, searchQuery]);
+  const handleFilterTypeChange = useCallback((nextFilter: DocumentTabFilterType) => {
+    startTransition(() => {
+      setFilterType(nextFilter);
+    });
+  }, []);
 
   // Đồng bộ trạng thái Tab Tài liệu vào Context Engine Store
   useEffect(() => {
@@ -863,24 +856,24 @@ export default function DocumentsTab({
             title="Tài liệu đã tải lên"
             count={filteredDocuments.length}
             description={
-              filterType !== "all"
+              filterType !== "all" || deferredSearchQuery.trim().length > 0
                 ? `Hiển thị ${filteredDocuments.length} của ${documents.length} tài liệu`
                 : undefined
             }
             search={{
               value: searchQuery,
               onChange: setSearchQuery,
-              placeholder: "Tìm theo tên tài liệu…",
+              placeholder: "Tìm theo tên tài liệu hoặc tên miền…",
             }}
             filterSlot={
               <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-black/[0.035] dark:bg-white/[0.05] p-1">
                 {/* Nút: Tất cả tài liệu */}
                 <button
                   type="button"
-                  onClick={() => setFilterType("all")}
+                  onClick={() => handleFilterTypeChange("all")}
                   aria-pressed={filterType === "all"}
                   title={`Tất cả tài liệu (${documents.length})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "all"
                       ? "bg-white dark:bg-[#232838] text-indigo-600 dark:text-indigo-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
@@ -893,10 +886,10 @@ export default function DocumentsTab({
                 {/* Nút: Chỉ Tài liệu */}
                 <button
                   type="button"
-                  onClick={() => setFilterType("pdf")}
+                  onClick={() => handleFilterTypeChange("pdf")}
                   aria-pressed={filterType === "pdf"}
                   title={`Tài liệu văn bản (${pdfCount})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "pdf"
                       ? "bg-white dark:bg-[#232838] text-rose-600 dark:text-rose-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
@@ -911,10 +904,10 @@ export default function DocumentsTab({
                 {/* Nút: Chỉ Hình ảnh */}
                 <button
                   type="button"
-                  onClick={() => setFilterType("image")}
+                  onClick={() => handleFilterTypeChange("image")}
                   aria-pressed={filterType === "image"}
                   title={`Hình ảnh (${imageCount})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "image"
                       ? "bg-white dark:bg-[#232838] text-emerald-600 dark:text-emerald-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
@@ -929,10 +922,10 @@ export default function DocumentsTab({
                 {/* Nút: Nguồn Web */}
                 <button
                   type="button"
-                  onClick={() => setFilterType("web")}
+                  onClick={() => handleFilterTypeChange("web")}
                   aria-pressed={filterType === "web"}
                   title={`Nguồn từ Internet (${webCount})`}
-                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                     filterType === "web"
                       ? "bg-white dark:bg-[#232838] text-sky-600 dark:text-sky-400 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
                       : "text-text-muted hover:text-text-primary"
@@ -1059,36 +1052,68 @@ export default function DocumentsTab({
         {filteredDocuments.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-[22px] border border-dashed border-black/[0.08] dark:border-white/[0.1] bg-neutral-50/50 dark:bg-white/[0.02] p-8 text-center animate-in fade-in duration-150 motion-reduce:animate-none">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-neutral-800 shadow-2xs border border-black/[0.06] dark:border-white/[0.08] text-neutral-400 mb-3">
-              {filterType === "pdf" ? (
-                <FileText className="h-6 w-6 text-rose-500" />
+              {deferredSearchQuery.trim().length > 0 ? (
+                <Layers aria-hidden="true" className="h-6 w-6 text-indigo-500" />
+              ) : filterType === "pdf" ? (
+                <FileText aria-hidden="true" className="h-6 w-6 text-rose-500" />
               ) : filterType === "web" ? (
-                <Link2 className="h-6 w-6 text-sky-500" />
+                <Link2 aria-hidden="true" className="h-6 w-6 text-sky-500" />
               ) : (
-                <ImageIcon className="h-6 w-6 text-emerald-500" />
+                <ImageIcon aria-hidden="true" className="h-6 w-6 text-emerald-500" />
               )}
             </div>
             <p className="text-sm font-semibold font-heading text-neutral-900 dark:text-white">
-              Không có{" "}
-              {filterType === "pdf"
-                ? "tài liệu văn bản"
-                : filterType === "web"
-                  ? "nguồn Web"
-                  : "hình ảnh"}{" "}
-              nào
+              {deferredSearchQuery.trim().length > 0
+                ? "Không tìm thấy tài liệu phù hợp"
+                : `Không có ${
+                    filterType === "pdf"
+                      ? "tài liệu văn bản"
+                      : filterType === "web"
+                        ? "nguồn Web"
+                        : "hình ảnh"
+                  } nào`}
             </p>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              {filterType === "web"
-                ? "Chưa có nguồn Web nào được thêm vào phiên học này."
-                : "Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học."}
+              {deferredSearchQuery.trim().length > 0
+                ? `Không có tài liệu nào khớp với "${deferredSearchQuery.trim()}"${filterType !== "all" ? " trong bộ lọc hiện tại" : ""}.`
+                : filterType === "web"
+                  ? "Chưa có nguồn Web nào được thêm vào phiên học này."
+                  : "Chưa có tài liệu định dạng này trong danh sách tải lên của phiên học."}
             </p>
-            <button
-              type="button"
-              onClick={() => setFilterType("all")}
-              className="mt-3.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>Xem tất cả tài liệu ({documents.length})</span>
-            </button>
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+              {filterType === "web" && !deferredSearchQuery.trim() && webSources?.conversationId ? (
+                <button
+                  type="button"
+                  onClick={() => webSources.openAddWebSourceModal("discover")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 cursor-pointer"
+                >
+                  <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Thêm nguồn Web</span>
+                </button>
+              ) : null}
+
+              {deferredSearchQuery.trim().length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                >
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Xóa tìm kiếm</span>
+                </button>
+              ) : null}
+
+              {filterType !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => handleFilterTypeChange("all")}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                >
+                  <Layers aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Xem tất cả tài liệu ({documents.length})</span>
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : (
           filteredDocuments.map((doc) => {

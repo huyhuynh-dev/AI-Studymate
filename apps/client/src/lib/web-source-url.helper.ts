@@ -1,5 +1,14 @@
 import type { DocumentItem } from "@/types/document";
 
+export type DocumentTabFilterType = "all" | "pdf" | "image" | "web";
+
+export interface DocumentFilterCounts {
+  totalCount: number;
+  pdfCount: number;
+  imageCount: number;
+  webCount: number;
+}
+
 const TRACKING_QUERY_PARAMS = new Set([
   "fbclid",
   "gclid",
@@ -231,4 +240,79 @@ export async function consumeSseJsonStream<TEvent>(
   } finally {
     reader.releaseLock();
   }
+}
+
+export function computeDocumentFilterCounts(
+  documents: ReadonlyArray<Pick<DocumentItem, "mime_type" | "source_type" | "doc_metadata">>,
+): DocumentFilterCounts {
+  let pdfCount = 0;
+  let imageCount = 0;
+  let webCount = 0;
+
+  for (const doc of documents) {
+    if (isWebSourceDocument(doc)) {
+      webCount += 1;
+    } else if (doc.mime_type.startsWith("image/")) {
+      imageCount += 1;
+    } else {
+      pdfCount += 1;
+    }
+  }
+
+  return {
+    totalCount: documents.length,
+    pdfCount,
+    imageCount,
+    webCount,
+  };
+}
+
+export function filterWorkspaceDocuments<
+  TDoc extends Pick<
+    DocumentItem,
+    "file_name" | "mime_type" | "source_type" | "source_url" | "canonical_url" | "source_meta" | "doc_metadata"
+  >,
+>(
+  documents: ReadonlyArray<TDoc>,
+  filterType: DocumentTabFilterType,
+  searchQuery: string,
+): TDoc[] {
+  let result: TDoc[] = [];
+
+  if (filterType === "all") {
+    result = [...documents];
+  } else if (filterType === "web") {
+    result = documents.filter((doc) => isWebSourceDocument(doc));
+  } else if (filterType === "image") {
+    result = documents.filter(
+      (doc) => !isWebSourceDocument(doc) && doc.mime_type.startsWith("image/"),
+    );
+  } else {
+    result = documents.filter(
+      (doc) => !isWebSourceDocument(doc) && !doc.mime_type.startsWith("image/"),
+    );
+  }
+
+  const trimmed = searchQuery.toLowerCase().trim();
+  if (trimmed) {
+    result = result.filter((doc) => {
+      const domain = getWebSourceDomain(doc)?.toLowerCase() ?? "";
+      return doc.file_name.toLowerCase().includes(trimmed) || domain.includes(trimmed);
+    });
+  }
+
+  return result;
+}
+
+export function pruneSelectedIdsToSet(
+  selectedIds: ReadonlySet<string>,
+  allowedIds: ReadonlySet<string>,
+): Set<string> {
+  const next = new Set<string>();
+  for (const id of selectedIds) {
+    if (allowedIds.has(id)) {
+      next.add(id);
+    }
+  }
+  return next;
 }

@@ -7,6 +7,7 @@ import type {
   WebDiscoverySseEvent,
   WebIngestBatchSnapshot,
   WebIngestSseEvent,
+  WebSourcesConfig,
   WebUrlMatchEntry,
 } from "@/types/web-source";
 
@@ -64,38 +65,63 @@ export function extractWebSourcesApiError(
   return fallback;
 }
 
+async function consumeProxySseEndpoint<TEvent>(params: {
+  url: string;
+  init: RequestInit;
+  errorPrefix: string;
+  unavailableBodyMessage: string;
+  onEvent: (event: TEvent) => void;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const response = await fetch(params.url, {
+    ...params.init,
+    signal: params.signal,
+  });
+
+  if (!response.ok) {
+    const msg = await extractFetchErrorMessage(
+      response,
+      `${params.errorPrefix} (${response.status})`,
+    );
+    throw new Error(msg);
+  }
+
+  if (!response.body) {
+    throw new Error(params.unavailableBodyMessage);
+  }
+
+  await consumeSseJsonStream<TEvent>(
+    response.body,
+    params.onEvent,
+    params.signal,
+  );
+}
+
 export const webSourcesApi = {
+  async getConfig(): Promise<WebSourcesConfig> {
+    const res = await axiosClient.get<WebSourcesConfig>("/web-sources/config");
+    return res.data;
+  },
+
   async streamDiscover(
     params: DiscoverWebSourcesParams,
     onEvent: (event: WebDiscoverySseEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const response = await fetch("/api/proxy/web-sources/discover/stream", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    await consumeProxySseEndpoint<WebDiscoverySseEvent>({
+      url: "/api/proxy/web-sources/discover/stream",
+      init: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(params),
       },
-      body: JSON.stringify(params),
-      signal,
-    });
-
-    if (!response.ok) {
-      const msg = await extractFetchErrorMessage(
-        response,
-        `Lỗi tìm kiếm nguồn Internet (${response.status})`,
-      );
-      throw new Error(msg);
-    }
-
-    if (!response.body) {
-      throw new Error("Luồng phản hồi SSE không khả dụng.");
-    }
-
-    await consumeSseJsonStream<WebDiscoverySseEvent>(
-      response.body,
+      errorPrefix: "Lỗi tìm kiếm nguồn Internet",
+      unavailableBodyMessage: "Luồng phản hồi SSE không khả dụng.",
       onEvent,
       signal,
-    );
+    });
   },
 
   async ingest(
@@ -124,34 +150,19 @@ export const webSourcesApi = {
     onEvent: (event: WebIngestSseEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const response = await fetch(
-      `/api/proxy/web-sources/batches/${encodeURIComponent(batchId)}/stream`,
-      {
+    await consumeProxySseEndpoint<WebIngestSseEvent>({
+      url: `/api/proxy/web-sources/batches/${encodeURIComponent(batchId)}/stream`,
+      init: {
         method: "GET",
         headers: {
           Accept: "text/event-stream",
         },
-        signal,
       },
-    );
-
-    if (!response.ok) {
-      const msg = await extractFetchErrorMessage(
-        response,
-        `Không thể theo dõi tiến trình nạp (${response.status})`,
-      );
-      throw new Error(msg);
-    }
-
-    if (!response.body) {
-      throw new Error("Luồng SSE tiến trình nạp không khả dụng.");
-    }
-
-    await consumeSseJsonStream<WebIngestSseEvent>(
-      response.body,
+      errorPrefix: "Không thể theo dõi tiến trình nạp",
+      unavailableBodyMessage: "Luồng SSE tiến trình nạp không khả dụng.",
       onEvent,
       signal,
-    );
+    });
   },
 
   async retryBatchItem(

@@ -148,3 +148,8 @@ export interface WebUrlMatchEntry {
   documentId?: string;
   fileName?: string;
 }
+
+export interface WebSourcesConfig {
+  maxBatchUrls: number;
+  maxPerConversation: number;
+}

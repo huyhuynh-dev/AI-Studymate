@@ -1131,6 +1131,17 @@ html {
     var(--vt-duration-move) var(--ease-in-out) both vt-slide-x reverse;
 }
 
+::view-transition-group(.vt-tab-pill) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(.vt-tab-pill),
+::view-transition-new(.vt-tab-pill) {
+  animation: none;
+  height: 100%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),

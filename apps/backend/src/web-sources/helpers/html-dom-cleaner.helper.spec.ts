@@ -123,5 +123,43 @@ describe('html-dom-cleaner.helper', () => {
       expect(prepared.cleanHtml).toContain('data:image/png;base64,');
       expect(prepared.cleanHtml).not.toContain('/assets/logo.png');
     });
+
+    it('giữ chú thích [Hình ảnh: alt] khi ảnh bị chặn tải (HTTP 403) và xử lý song song theo ngân sách maxInlinedImages', async () => {
+      const tinyPng = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
+      const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('blocked-chart')) {
+          return new Response('Forbidden', { status: 403 });
+        }
+        return new Response(tinyPng, {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        });
+      });
+
+      const html = `
+        <html><body><main>
+          <h1>Transformer Metrics</h1>
+          <img src="/figures/blocked-chart.png" data-sm-img-w="600" data-sm-img-h="400" alt="Attention Heatmap" />
+          <img src="/figures/ok-chart-1.png" data-sm-img-w="600" data-sm-img-h="400" alt="Layer Norm Flow" />
+          <img src="/figures/ok-chart-2.png" data-sm-img-w="600" data-sm-img-h="400" alt="Overflow Diagram" />
+          <p>Sufficient technical article narrative discussing metrics and visualizations.</p>
+        </main></body></html>
+      `;
+
+      const prepared = await prepareSingleFileStyleHtml({
+        html,
+        pageUrl: 'https://example.edu/metrics',
+        inlineImages: true,
+        maxInlinedImages: 1,
+        lookupFn: publicDns,
+        fetchFn: mockFetch as unknown as typeof fetch,
+      });
+
+      expect(prepared.inlinedImageCount).toBe(1);
+      expect(prepared.cleanHtml).toContain('[Hình ảnh: Attention Heatmap]');
+      expect(prepared.cleanHtml).toContain('[Hình ảnh: Overflow Diagram]');
+      expect(prepared.cleanHtml).toContain('data:image/png;base64,');
+    });
   });
 });

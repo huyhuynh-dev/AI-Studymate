@@ -53,6 +53,27 @@ export class WebSourcesController {
     res.flushHeaders?.();
   }
 
+  private writeSsePayload(res: ExpressResponse, payload: unknown): boolean {
+    const resState = res as ExpressResponse & { closed?: boolean };
+    if (res.writableEnded || res.destroyed || resState.closed) {
+      return false;
+    }
+    try {
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  @Get('config')
+  getWebSourcesConfig() {
+    return {
+      maxBatchUrls: this.webIngestionQueueService.maxBatchUrls,
+      maxPerConversation: this.webIngestionQueueService.maxPerConversation,
+    };
+  }
+
   @Post('discover/stream')
   async discoverSourcesStream(
     @Req() req: Request,
@@ -60,19 +81,31 @@ export class WebSourcesController {
     @Body() dto: DiscoverWebSourcesDto,
   ): Promise<void> {
     const userId = this.getUserId(req);
+    const conversation = await this.conversationsRepo.getConversationById(
+      dto.conversationId,
+      userId,
+    );
+    if (!conversation) {
+      throw new NotFoundException(
+        'Không tìm thấy cuộc trò chuyện hoặc bạn không có quyền truy cập.',
+      );
+    }
+
     const abortController = new AbortController();
 
-    req.on('close', () => {
+    const handleDisconnect = () => {
       if (!res.writableEnded) {
         abortController.abort();
       }
-    });
+    };
+    req.on('close', handleDisconnect);
+    res.on?.('close', handleDisconnect);
 
     this.setupSseHeaders(res);
 
     const writeSse = (payload: unknown) => {
-      if (abortController.signal.aborted || res.writableEnded) return;
-      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      if (abortController.signal.aborted) return;
+      this.writeSsePayload(res, payload);
     };
 
     try {
@@ -138,15 +171,9 @@ export class WebSourcesController {
 
     this.setupSseHeaders(res);
 
-    const sendEvent = (event: WebIngestSseEvent) => {
-      if (res.writableEnded) return;
-      res.write(`data: ${JSON.stringify(event)}\n\n`);
-    };
-
-    sendEvent({ type: 'snapshot', batch: initialBatch });
-
     if (initialBatch.completedAt) {
-      sendEvent({ type: 'batch_completed', batch: initialBatch });
+      this.writeSsePayload(res, { type: 'snapshot', batch: initialBatch });
+      this.writeSsePayload(res, { type: 'batch_completed', batch: initialBatch });
       if (!res.writableEnded) {
         res.end();
       }
@@ -154,6 +181,8 @@ export class WebSourcesController {
     }
 
     let closed = false;
+    let readyToEmit = false;
+    const bufferedEvents: WebIngestSseEvent[] = [];
     let unsubscribe = () => {};
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -167,23 +196,29 @@ export class WebSourcesController {
       }
     };
 
-    req.on('close', () => {
+    const handleDisconnect = () => {
       if (!res.writableEnded) {
         // Chỉ đóng listener SSE phía Client, KHÔNG hủy job BullMQ chạy nền
         cleanup();
       }
-    });
+    };
+    req.on('close', handleDisconnect);
+    res.on?.('close', handleDisconnect);
 
-    heartbeatTimer = setInterval(() => {
-      if (closed || res.writableEnded) return;
-      res.write(': ping\n\n');
-    }, 20_000);
-
+    // Đăng ký lắng nghe TRƯỚC khi đọc lại snapshot để không bỏ lỡ batch_completed trong khe await
     unsubscribe = this.webIngestionEventsService.subscribe(
       batchId,
       (event) => {
-        if (closed || res.writableEnded) return;
-        sendEvent(event);
+        if (closed) return;
+        if (!readyToEmit) {
+          bufferedEvents.push(event);
+          return;
+        }
+        const ok = this.writeSsePayload(res, event);
+        if (!ok) {
+          cleanup();
+          return;
+        }
         if (event.type === 'batch_completed') {
           cleanup();
           if (!res.writableEnded) {
@@ -192,6 +227,56 @@ export class WebSourcesController {
         }
       },
     );
+
+    const latestBatch =
+      (await this.webIngestionQueueService.getBatchForUser(userId, batchId)) ??
+      initialBatch;
+
+    if (closed) {
+      return;
+    }
+
+    if (!this.writeSsePayload(res, { type: 'snapshot', batch: latestBatch })) {
+      cleanup();
+      return;
+    }
+
+    if (latestBatch.completedAt) {
+      this.writeSsePayload(res, { type: 'batch_completed', batch: latestBatch });
+      cleanup();
+      if (!res.writableEnded) {
+        res.end();
+      }
+      return;
+    }
+
+    readyToEmit = true;
+    for (const bufferedEvent of bufferedEvents) {
+      if (!this.writeSsePayload(res, bufferedEvent)) {
+        cleanup();
+        return;
+      }
+      if (bufferedEvent.type === 'batch_completed') {
+        cleanup();
+        if (!res.writableEnded) {
+          res.end();
+        }
+        return;
+      }
+    }
+
+    heartbeatTimer = setInterval(() => {
+      const resState = res as ExpressResponse & { closed?: boolean };
+      if (closed || res.writableEnded || res.destroyed || resState.closed) {
+        cleanup();
+        return;
+      }
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        cleanup();
+      }
+    }, 20_000);
   }
 
   @Post('batches/:batchId/items/:itemId/retry')

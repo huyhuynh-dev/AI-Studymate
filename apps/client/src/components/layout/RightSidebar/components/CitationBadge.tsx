@@ -22,6 +22,7 @@ import {
   type WebCitationItem,
   type RetrievedChunkAsset,
 } from "@/lib/citation-parser";
+import { SaveWebSourceButton } from "./SaveWebSourceButton";
 
 interface CitationBadgeProps {
   displayNumber: string | number;
@@ -142,7 +143,7 @@ export const CitationBadge = React.memo(function CitationBadge({
         type="button"
         onClick={handleClick}
         aria-label={`Trích dẫn ${displayNumber}: ${isWeb ? webItem?.title || webItem?.domain : docItem?.fileName || citationId}`}
-        className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums transition-all active:scale-95 cursor-pointer shadow-2xs border ${
+        className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shadow-2xs border ${
           isWeb
             ? "border-emerald-200/70 dark:border-emerald-800/40 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 hover:border-emerald-300 dark:hover:bg-emerald-900/50"
             : "border-indigo-200/70 dark:border-indigo-800/40 bg-indigo-50/90 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 hover:border-indigo-300 dark:hover:bg-indigo-900/50"
@@ -160,10 +161,10 @@ export const CitationBadge = React.memo(function CitationBadge({
               }}
             />
           ) : (
-            <Globe className="h-2.5 w-2.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <Globe aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           )
         ) : (
-          <FileText className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+          <FileText aria-hidden="true" className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
         )}
         <span>{displayNumber}</span>
       </button>
@@ -173,7 +174,7 @@ export const CitationBadge = React.memo(function CitationBadge({
         <span
           role="tooltip"
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 block w-72 sm:w-80 rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-3 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150 text-left pointer-events-auto"
+          className="origin-bottom absolute bottom-full left-1/2 -translate-x-1/2 mb-2 block w-72 sm:w-80 rounded-2xl border border-black/[0.08] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-3 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none text-left pointer-events-auto"
         >
           {/* Header Popover */}
           <span className="flex items-start justify-between gap-2 border-b border-black/[0.05] dark:border-white/[0.08] pb-2">
@@ -284,18 +285,29 @@ export const CitationBadge = React.memo(function CitationBadge({
           )}
 
           {/* Action Button ở chân Popover */}
-          <span className="mt-2.5 pt-2 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-end">
+          <span className="mt-2.5 pt-2 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between gap-2">
+            <span>
+              {isWeb && webItem?.url ? (
+                <SaveWebSourceButton
+                  url={webItem.url}
+                  title={webItem.title}
+                  favicon={webItem.favicon}
+                  publishedDate={webItem.publishedDate}
+                  compact
+                />
+              ) : null}
+            </span>
             <button
               type="button"
               onClick={handleClick}
-              className={`inline-flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 text-[11px] font-semibold transition-[color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] rounded cursor-pointer ${
                 isWeb
                   ? "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700"
                   : "text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"
               }`}
             >
               <span>{isWeb ? "Mở bài viết gốc" : actionLabel}</span>
-              <ArrowUpRight className="h-3 w-3" />
+              <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
             </button>
           </span>
         </span>

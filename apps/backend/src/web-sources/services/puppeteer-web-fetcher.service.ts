@@ -27,6 +27,8 @@ export class PuppeteerUnavailableError extends Error {
 
 const DEFAULT_MAX_CONCURRENT_PAGES = 2;
 const DEFAULT_GOTO_TIMEOUT_MS = 22_000;
+const DEFAULT_NETWORK_IDLE_SETTLE_MS = 4_500;
+const DEFAULT_BROWSER_IDLE_TTL_MS = 180_000;
 const DEFAULT_SCROLL_MAX_STEPS = 6;
 const DEFAULT_SCROLL_STEP_DELAY_MS = 220;
 
@@ -128,12 +130,51 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
   private readonly logger = new Logger(PuppeteerWebFetcherService.name);
   private browser: Browser | null = null;
   private launchPromise: Promise<Browser> | null = null;
+  private resolvedExecutablePath: string | null = null;
+  private idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly idleBrowserTtlMs: number;
   private activePages = 0;
   private readonly waitQueue: Array<() => void> = [];
 
-  constructor(private readonly configService?: ConfigService) {}
+  constructor(private readonly configService?: ConfigService) {
+    const rawIdleTtl = Number(
+      this.configService?.get<string>('WEB_SOURCE_PUPPETEER_IDLE_TTL_MS') ??
+        String(DEFAULT_BROWSER_IDLE_TTL_MS),
+    );
+    this.idleBrowserTtlMs =
+      Number.isFinite(rawIdleTtl) && rawIdleTtl > 0
+        ? rawIdleTtl
+        : DEFAULT_BROWSER_IDLE_TTL_MS;
+  }
+
+  private clearIdleCloseTimer(): void {
+    if (this.idleCloseTimer) {
+      clearTimeout(this.idleCloseTimer);
+      this.idleCloseTimer = null;
+    }
+  }
+
+  private scheduleIdleBrowserClose(): void {
+    this.clearIdleCloseTimer();
+    if (this.activePages > 0 || !this.browser) {
+      return;
+    }
+    this.idleCloseTimer = setTimeout(() => {
+      this.idleCloseTimer = null;
+      if (this.activePages === 0 && !this.launchPromise && this.browser) {
+        const targetBrowser = this.browser;
+        this.browser = null;
+        this.logger.log(
+          '[PuppeteerWebFetcher] Đóng Chromium headless do không có tác vụ mới trong thời gian chờ.',
+        );
+        void targetBrowser.close().catch(() => undefined);
+      }
+    }, this.idleBrowserTtlMs);
+    this.idleCloseTimer.unref?.();
+  }
 
   async onModuleDestroy(): Promise<void> {
+    this.clearIdleCloseTimer();
     if (this.browser) {
       await this.browser.close().catch(() => undefined);
       this.browser = null;
@@ -141,13 +182,19 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
   }
 
   private async resolveExecutablePath(): Promise<string> {
+    if (this.resolvedExecutablePath && existsSync(this.resolvedExecutablePath)) {
+      return this.resolvedExecutablePath;
+    }
+
     const envPath = this.configService?.get<string>('PUPPETEER_EXECUTABLE_PATH');
     if (envPath && existsSync(envPath)) {
+      this.resolvedExecutablePath = envPath;
       return envPath;
     }
 
     for (const candidate of CHROMIUM_CANDIDATE_PATHS) {
       if (existsSync(candidate)) {
+        this.resolvedExecutablePath = candidate;
         return candidate;
       }
     }
@@ -160,6 +207,7 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
         ? await Promise.resolve(rawBundledPath)
         : undefined;
       if (bundledPath && existsSync(bundledPath)) {
+        this.resolvedExecutablePath = bundledPath;
         return bundledPath;
       }
     } catch {
@@ -172,6 +220,7 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
   }
 
   private async getOrLaunchBrowser(): Promise<Browser> {
+    this.clearIdleCloseTimer();
     if (this.browser && this.browser.connected) {
       return this.browser;
     }
@@ -185,28 +234,34 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
       this.logger.log(
         `[PuppeteerWebFetcher] Khởi chạy Chromium headless (${executablePath})...`,
       );
-      const browser = await puppeteer.launch({
-        executablePath,
-        headless: true,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-          '--disable-dev-shm-usage',
-          '--disable-gpu',
-          '--disable-extensions',
-          '--disable-background-networking',
-          '--mute-audio',
-        ],
-      });
+      try {
+        const browser = await puppeteer.launch({
+          executablePath,
+          headless: true,
+          args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--disable-extensions',
+            '--disable-background-networking',
+            '--mute-audio',
+          ],
+        });
 
-      browser.on('disconnected', () => {
-        if (this.browser === browser) {
-          this.browser = null;
-        }
-      });
+        browser.on('disconnected', () => {
+          this.clearIdleCloseTimer();
+          if (this.browser === browser) {
+            this.browser = null;
+          }
+        });
 
-      this.browser = browser;
-      return browser;
+        this.browser = browser;
+        return browser;
+      } catch (err) {
+        this.resolvedExecutablePath = null;
+        throw err;
+      }
     })();
 
     try {
@@ -217,6 +272,7 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
   }
 
   private async acquirePageSlot(): Promise<void> {
+    this.clearIdleCloseTimer();
     if (this.activePages < DEFAULT_MAX_CONCURRENT_PAGES) {
       this.activePages += 1;
       return;
@@ -234,6 +290,8 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
     const next = this.waitQueue.shift();
     if (next) {
       next();
+    } else if (this.activePages === 0) {
+      this.scheduleIdleBrowserClose();
     }
   }
 
@@ -329,36 +387,55 @@ export class PuppeteerWebFetcherService implements OnModuleDestroy {
       await page.setRequestInterception(true);
       page.on('request', (request: HTTPRequest) => {
         void (async () => {
-          if (request.isInterceptResolutionHandled()) return;
-          const decision = await evaluateBrowserRequestPolicy({
-            url: request.url(),
-            resourceType: request.resourceType(),
-            validatedPublicHosts,
-            lookupFn: options?.lookupFn,
-          });
+          try {
+            if (request.isInterceptResolutionHandled()) return;
+            const decision = await evaluateBrowserRequestPolicy({
+              url: request.url(),
+              resourceType: request.resourceType(),
+              validatedPublicHosts,
+              lookupFn: options?.lookupFn,
+            });
 
-          if (request.isInterceptResolutionHandled()) return;
-          if (decision === 'allow') {
-            await request.continue().catch(() => undefined);
-          } else if (decision === 'abort_ssrf') {
-            await request.abort('accessdenied').catch(() => undefined);
-          } else {
-            await request.abort('blockedbyclient').catch(() => undefined);
+            if (request.isInterceptResolutionHandled()) return;
+            if (decision === 'allow') {
+              await request.continue().catch(() => undefined);
+            } else if (decision === 'abort_ssrf') {
+              await request.abort('accessdenied').catch(() => undefined);
+            } else {
+              await request.abort('blockedbyclient').catch(() => undefined);
+            }
+          } catch {
+            if (!request.isInterceptResolutionHandled()) {
+              await request.abort('failed').catch(() => undefined);
+            }
           }
         })();
       });
 
       const timeoutMs = options?.timeoutMs ?? DEFAULT_GOTO_TIMEOUT_MS;
+      const settleTimeoutMs = Math.min(
+        DEFAULT_NETWORK_IDLE_SETTLE_MS,
+        Math.max(1200, Math.floor(timeoutMs * 0.25)),
+      );
       let statusCode: number | null = null;
 
       try {
         const res = await page.goto(targetUrl, {
-          waitUntil: 'networkidle2',
+          waitUntil: 'domcontentloaded',
           timeout: timeoutMs,
         });
         statusCode = res ? res.status() : null;
+        await Promise.race([
+          page
+            .waitForNetworkIdle({
+              idleTime: 500,
+              timeout: settleTimeoutMs,
+            })
+            .catch(() => undefined),
+          new Promise<void>((r) => setTimeout(r, settleTimeoutMs)),
+        ]);
       } catch (err: unknown) {
-        // Nhiều trang web giữ analytics/websocket mở làm networkidle2 timeout dù nội dung đã render xong
+        // Giữ nội dung nếu DOM đã vào trạng thái interactive/complete trước khi timeout
         const readyState = await page
           .evaluate(() => document.readyState)
           .catch(() => 'loading');

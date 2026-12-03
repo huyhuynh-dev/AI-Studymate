@@ -436,10 +436,10 @@ describe('ToolRegistryService & ChatSessionToolTracker', () => {
       });
       expect(w2).toBe('w2');
 
-      // Tái sử dụng cùng URL w1 (với trailing slash khác nhau vẫn khử trùng lặp)
+      // Tái sử dụng cùng URL w1 (kể cả khi khác www., trailing slash hoặc có tracking params utm_*)
       const w1Duplicate = tracker.allocateWebCitation({
         title: 'GraphRAG: From Local to Global',
-        url: 'https://arxiv.org/abs/2404.16130',
+        url: 'https://www.arxiv.org/abs/2404.16130?utm_source=tavily#top',
         domain: 'arxiv.org',
         previewSnippet: 'Đoạn trích cập nhật từ extract...',
       });

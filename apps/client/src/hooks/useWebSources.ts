@@ -21,9 +21,17 @@ import type {
   WebIngestBatchSnapshot,
   WebSearchLanguagePreference,
   WebSearchScope,
+  WebSourcesConfig,
 } from "@/types/web-source";
 
 export type AddWebSourceModalTab = "direct" | "discover" | "progress";
+
+const DEFAULT_WEB_SOURCES_CONFIG: WebSourcesConfig = {
+  maxBatchUrls: 20,
+  maxPerConversation: 30,
+};
+
+const AUTO_DISMISS_BATCH_DELAY_MS = 4_000;
 
 const IN_PROGRESS_STATUSES = new Set([
   "queued",
@@ -41,6 +49,7 @@ export function useWebSources(conversationId?: string | null) {
   } = useDocuments(conversationId);
   const toast = useToast();
 
+  const [config, setConfig] = useState<WebSourcesConfig>(DEFAULT_WEB_SOURCES_CONFIG);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTab, setModalTab] = useState<AddWebSourceModalTab>("direct");
   const [isMinimizedInBackground, setIsMinimizedInBackground] = useState(false);
@@ -79,25 +88,84 @@ export function useWebSources(conversationId?: string | null) {
 
   const discoverAbortRef = useRef<AbortController | null>(null);
   const batchAbortRefs = useRef<Record<string, AbortController>>({});
+  const autoDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const prevConversationIdRef = useRef<string | null>(conversationId ?? null);
 
   useEffect(() => {
     mountedRef.current = true;
-    const discoverCtrl = discoverAbortRef.current;
     const batchCtrls = batchAbortRefs.current;
     return () => {
       mountedRef.current = false;
-      discoverCtrl?.abort();
+      discoverAbortRef.current?.abort();
+      discoverAbortRef.current = null;
+      if (autoDismissTimerRef.current) {
+        clearTimeout(autoDismissTimerRef.current);
+        autoDismissTimerRef.current = null;
+      }
       for (const ctrl of Object.values(batchCtrls)) {
         ctrl.abort();
       }
     };
   }, []);
 
+  // Tải cấu hình giới hạn batch / phiên học đồng bộ từ Backend
+  useEffect(() => {
+    let active = true;
+    void webSourcesApi
+      .getConfig()
+      .then((serverCfg) => {
+        if (!active || !mountedRef.current) return;
+        if (
+          typeof serverCfg?.maxBatchUrls === "number" &&
+          serverCfg.maxBatchUrls > 0 &&
+          typeof serverCfg?.maxPerConversation === "number" &&
+          serverCfg.maxPerConversation > 0
+        ) {
+          setConfig(serverCfg);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Hủy stream tìm kiếm & dọn state modal khi chuyển sang cuộc trò chuyện khác
+  useEffect(() => {
+    const normalizedId = conversationId ?? null;
+    if (prevConversationIdRef.current === normalizedId) {
+      return;
+    }
+    prevConversationIdRef.current = normalizedId;
+    discoverAbortRef.current?.abort();
+    discoverAbortRef.current = null;
+    if (autoDismissTimerRef.current) {
+      clearTimeout(autoDismissTimerRef.current);
+      autoDismissTimerRef.current = null;
+    }
+    setIsModalOpen(false);
+    setIsMinimizedInBackground(false);
+    setIsDiscovering(false);
+    setDiscoveryStage("idle");
+    setDiscoveryStageMessage(null);
+    setDiscoveryPlanSummary(null);
+    setDiscoveryWarnings([]);
+    setDiscoveryCandidates([]);
+    setDiscoveryError(null);
+    setDiscoveryQuery("");
+    setIngestError(null);
+  }, [conversationId]);
+
   const activeBatch = useMemo(() => {
     if (!conversationId) return null;
     return batchesByConversation[conversationId] ?? null;
   }, [batchesByConversation, conversationId]);
+
+  const activeBatchIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeBatchIdRef.current = activeBatch?.batchId ?? null;
+  }, [activeBatch?.batchId]);
 
   const webSourceDocuments = useMemo<DocumentItem[]>(
     () => documents.filter((doc) => isWebSourceDocument(doc)),
@@ -420,15 +488,16 @@ export function useWebSources(conversationId?: string | null) {
 
   const retryBatchItem = useCallback(
     async (itemId: string) => {
-      if (!conversationId || !activeBatch) return;
+      const targetBatchId = activeBatchIdRef.current;
+      if (!conversationId || !targetBatchId) return;
       setIngestError(null);
       try {
         const updated = await webSourcesApi.retryBatchItem(
-          activeBatch.batchId,
+          targetBatchId,
           itemId,
         );
         updateBatchSnapshot(conversationId, updated);
-        attachBatchSseListener(conversationId, activeBatch.batchId);
+        attachBatchSseListener(conversationId, targetBatchId);
       } catch (err: unknown) {
         const msg = extractWebSourcesApiError(
           err,
@@ -438,15 +507,16 @@ export function useWebSources(conversationId?: string | null) {
         toast.show("error", msg);
       }
     },
-    [activeBatch, attachBatchSseListener, conversationId, toast, updateBatchSnapshot],
+    [attachBatchSseListener, conversationId, toast, updateBatchSnapshot],
   );
 
   const removeBatchItem = useCallback(
     async (itemId: string) => {
-      if (!conversationId || !activeBatch) return;
+      const targetBatchId = activeBatchIdRef.current;
+      if (!conversationId || !targetBatchId) return;
       try {
         const updated = await webSourcesApi.removeBatchItem(
-          activeBatch.batchId,
+          targetBatchId,
           itemId,
         );
         updateBatchSnapshot(conversationId, updated);
@@ -457,19 +527,63 @@ export function useWebSources(conversationId?: string | null) {
         );
       }
     },
-    [activeBatch, conversationId, toast, updateBatchSnapshot],
+    [conversationId, toast, updateBatchSnapshot],
   );
 
   const dismissFinishedBatch = useCallback(() => {
     if (!conversationId) return;
+    if (autoDismissTimerRef.current) {
+      clearTimeout(autoDismissTimerRef.current);
+      autoDismissTimerRef.current = null;
+    }
     setBatchesByConversation((prev) => {
       const next = { ...prev };
       delete next[conversationId];
       return next;
     });
     setIsMinimizedInBackground(false);
-    setModalTab("direct");
+    setModalTab((prev) => (prev === "progress" ? "direct" : prev));
   }, [conversationId]);
+
+  // Tự động dọn banner batch đã hoàn tất 100% thành công sau 4 giây khi không còn ở màn hình tiến trình
+  useEffect(() => {
+    if (autoDismissTimerRef.current) {
+      clearTimeout(autoDismissTimerRef.current);
+      autoDismissTimerRef.current = null;
+    }
+    if (!conversationId || !activeBatch) return;
+
+    const shouldAutoDismiss =
+      backgroundProgressSummary.total > 0 &&
+      backgroundProgressSummary.active === 0 &&
+      backgroundProgressSummary.failed === 0 &&
+      (!isModalOpen || modalTab !== "progress");
+
+    if (!shouldAutoDismiss) return;
+
+    autoDismissTimerRef.current = setTimeout(() => {
+      autoDismissTimerRef.current = null;
+      if (mountedRef.current) {
+        dismissFinishedBatch();
+      }
+    }, AUTO_DISMISS_BATCH_DELAY_MS);
+
+    return () => {
+      if (autoDismissTimerRef.current) {
+        clearTimeout(autoDismissTimerRef.current);
+        autoDismissTimerRef.current = null;
+      }
+    };
+  }, [
+    activeBatch,
+    backgroundProgressSummary.active,
+    backgroundProgressSummary.failed,
+    backgroundProgressSummary.total,
+    conversationId,
+    dismissFinishedBatch,
+    isModalOpen,
+    modalTab,
+  ]);
 
   const getUrlSaveState = useCallback(
     (rawUrl: string): "saved" | "saving" | "idle" => {
@@ -542,56 +656,102 @@ export function useWebSources(conversationId?: string | null) {
     ],
   );
 
-  return {
-    conversationId: conversationId ?? null,
-    documents,
-    webSourceDocuments,
-    isLoadingDocuments,
-    deleteDocument,
-    mutateDocuments,
-    savedUrlMap,
-    toast,
+  return useMemo(
+    () => ({
+      conversationId: conversationId ?? null,
+      maxBatchUrls: config.maxBatchUrls,
+      maxPerConversation: config.maxPerConversation,
+      documents,
+      webSourceDocuments,
+      isLoadingDocuments,
+      deleteDocument,
+      mutateDocuments,
+      savedUrlMap,
+      toast,
 
-    // Modal state
-    isModalOpen,
-    modalTab,
-    setModalTab,
-    openAddWebSourceModal,
-    closeAddWebSourceModal,
-    openBatchProgressView,
-    minimizeModalToBackground,
-    isMinimizedInBackground,
+      // Modal state
+      isModalOpen,
+      modalTab,
+      setModalTab,
+      openAddWebSourceModal,
+      closeAddWebSourceModal,
+      openBatchProgressView,
+      minimizeModalToBackground,
+      isMinimizedInBackground,
 
-    // Discovery
-    discoveryQuery,
-    setDiscoveryQuery,
-    discoveryScope,
-    setDiscoveryScope,
-    discoveryLanguage,
-    setDiscoveryLanguage,
-    isDiscovering,
-    discoveryStage,
-    discoveryStageMessage,
-    discoveryPlanSummary,
-    discoveryWarnings,
-    discoveryCandidates,
-    discoveryError,
-    startDiscovery,
-    cancelDiscovery,
+      // Discovery
+      discoveryQuery,
+      setDiscoveryQuery,
+      discoveryScope,
+      setDiscoveryScope,
+      discoveryLanguage,
+      setDiscoveryLanguage,
+      isDiscovering,
+      discoveryStage,
+      discoveryStageMessage,
+      discoveryPlanSummary,
+      discoveryWarnings,
+      discoveryCandidates,
+      discoveryError,
+      startDiscovery,
+      cancelDiscovery,
 
-    // Batch ingest
-    activeBatch,
-    isSubmittingIngest,
-    isBatchStreaming,
-    ingestError,
-    backgroundProgressSummary,
-    startIngestBatch,
-    retryBatchItem,
-    removeBatchItem,
-    dismissFinishedBatch,
+      // Batch ingest
+      activeBatch,
+      isSubmittingIngest,
+      isBatchStreaming,
+      ingestError,
+      backgroundProgressSummary,
+      startIngestBatch,
+      retryBatchItem,
+      removeBatchItem,
+      dismissFinishedBatch,
 
-    // Quick-save [wX]
-    getUrlSaveState,
-    quickSaveWebUrl,
-  };
+      // Quick-save [wX]
+      getUrlSaveState,
+      quickSaveWebUrl,
+    }),
+    [
+      activeBatch,
+      backgroundProgressSummary,
+      cancelDiscovery,
+      closeAddWebSourceModal,
+      config.maxBatchUrls,
+      config.maxPerConversation,
+      conversationId,
+      deleteDocument,
+      discoveryCandidates,
+      discoveryError,
+      discoveryLanguage,
+      discoveryPlanSummary,
+      discoveryQuery,
+      discoveryScope,
+      discoveryStage,
+      discoveryStageMessage,
+      discoveryWarnings,
+      dismissFinishedBatch,
+      documents,
+      getUrlSaveState,
+      ingestError,
+      isBatchStreaming,
+      isDiscovering,
+      isLoadingDocuments,
+      isMinimizedInBackground,
+      isModalOpen,
+      isSubmittingIngest,
+      minimizeModalToBackground,
+      modalTab,
+      mutateDocuments,
+      openAddWebSourceModal,
+      openBatchProgressView,
+      quickSaveWebUrl,
+      removeBatchItem,
+      retryBatchItem,
+      savedUrlMap,
+      startDiscovery,
+      startIngestBatch,
+      toast,
+      webSourceDocuments,
+    ],
+  );
 }

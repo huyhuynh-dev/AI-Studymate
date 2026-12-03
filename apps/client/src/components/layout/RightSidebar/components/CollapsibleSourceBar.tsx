@@ -110,17 +110,18 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
 
   return (
     <div
-      className={`my-2 overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F8FAFF] dark:bg-white/[0.02] shadow-2xs transition-all ${className}`}
+      className={`my-2 overflow-hidden rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-[#F8FAFF] dark:bg-white/[0.02] shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none ${className}`}
     >
       {/* Header thanh tóm tắt bấm để thu gọn / mở rộng */}
       <button
         type="button"
+        aria-expanded={isExpanded}
         onClick={toggleExpand}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-neutral-100/60 dark:hover:bg-white/[0.04]"
+        className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F46E5] hover:bg-neutral-100/60 dark:hover:bg-white/[0.04]"
       >
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-            <BookOpen className="h-3.5 w-3.5" />
+            <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
           </span>
           <span className="truncate font-semibold text-neutral-800 dark:text-neutral-200">
             {stats.summaryText}
@@ -131,7 +132,8 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
         </div>
 
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200 ${
+          aria-hidden="true"
+          className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-150 motion-reduce:transition-none ${
             isExpanded ? "rotate-180 text-indigo-600 dark:text-indigo-400" : ""
           }`}
         />
@@ -139,7 +141,7 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
 
       {/* Danh sách thẻ nguồn mở rộng */}
       {isExpanded && (
-        <div className="space-y-2 border-t border-black/[0.05] dark:border-white/[0.06] p-3 animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="space-y-2 border-t border-black/[0.05] dark:border-white/[0.06] p-3 animate-in fade-in slide-in-from-top-1 duration-150 motion-reduce:animate-none">
           <div className="grid grid-cols-1 gap-2">
             {citedList.map((meta) => {
               const isWeb = meta.sourceType === "web";
@@ -182,55 +184,65 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
               return (
                 <div
                   key={meta.citationId}
-                  onClick={(e) => handleCardClick(e, meta)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      handleCardClick(e, meta);
-                    }
-                  }}
-                  className="group relative flex cursor-pointer flex-col gap-1.5 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#12151C] p-2.5 transition-all hover:border-indigo-500/40 hover:shadow-xs active:scale-[0.99]"
+                  className="group relative flex flex-col gap-1.5 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#12151C] p-2.5 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none hover:border-indigo-500/40 hover:shadow-xs focus-within:ring-2 focus-within:ring-[#4F46E5]/40"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        className={`flex h-5 min-w-[20px] items-center justify-center rounded px-1 text-[10px] font-bold tabular-nums border ${
-                          isWeb
-                            ? "border-emerald-200/60 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
-                            : "border-indigo-200/60 dark:border-indigo-800/40 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300"
-                        }`}
-                      >
-                        {meta.displayNumber}
-                      </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => handleCardClick(e, meta)}
+                      className="flex min-w-0 flex-1 flex-col gap-1.5 text-left active:scale-[0.99] transition-transform duration-150 motion-reduce:transition-none focus-visible:outline-none cursor-pointer"
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className={`flex h-5 min-w-[20px] items-center justify-center rounded px-1 text-[10px] font-bold tabular-nums border ${
+                            isWeb
+                              ? "border-emerald-200/60 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
+                              : "border-indigo-200/60 dark:border-indigo-800/40 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300"
+                          }`}
+                        >
+                          {meta.displayNumber}
+                        </span>
 
-                      {isWeb ? (
-                        webItem?.favicon ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={webItem.favicon}
-                            alt=""
-                            className="h-3 w-3 shrink-0 rounded-xs object-contain"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLElement).style.display = "none";
-                            }}
-                          />
+                        {isWeb ? (
+                          webItem?.favicon ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={webItem.favicon}
+                              alt=""
+                              className="h-3 w-3 shrink-0 rounded-xs object-contain"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLElement).style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <Globe aria-hidden="true" className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          )
                         ) : (
-                          <Globe className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        )
-                      ) : (
-                        <FileText className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                      )}
+                          <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                        )}
 
-                      <span className="truncate text-xs font-bold text-neutral-800 dark:text-neutral-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                        {isWeb
-                          ? webItem?.title || webItem?.domain || "Nguồn Web"
-                          : docItem?.fileName || "Tài liệu học tập"}
+                        <span className="truncate text-xs font-bold text-neutral-800 dark:text-neutral-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                          {isWeb
+                            ? webItem?.title || webItem?.domain || "Nguồn Web"
+                            : docItem?.fileName || "Tài liệu học tập"}
+                        </span>
                       </span>
-                    </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      {rankingMeta && (
+                      {heading ? (
+                        <span className="block text-[10.5px] font-medium text-neutral-500 dark:text-neutral-400 truncate">
+                          {heading}
+                        </span>
+                      ) : null}
+
+                      {snippet ? (
+                        <span className="block line-clamp-2 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400 italic">
+                          &ldquo;{snippet}&hellip;&rdquo;
+                        </span>
+                      ) : null}
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                      {rankingMeta ? (
                         <span
                           title={rankingMeta.detail}
                           className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums border ${
@@ -239,43 +251,46 @@ export const CollapsibleSourceBar = React.memo(function CollapsibleSourceBar({
                               : "border-slate-200/60 dark:border-slate-700/40 bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-300"
                           }`}
                         >
-                          <Layers className="h-2.5 w-2.5" />
+                          <Layers aria-hidden="true" className="h-2.5 w-2.5" />
                           <span>{rankingMeta.label}</span>
                         </span>
-                      )}
+                      ) : null}
                       {!isWeb ? (
                         <span className="rounded bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/30">
                           {locationLabel}
                         </span>
-                      ) : webItem?.domain ? (
+                      ) : (
                         <>
-                          <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30">
-                            {webItem.domain}
-                          </span>
-                          <SaveWebSourceButton
-                            url={webItem.url}
-                            title={webItem.title}
-                            favicon={webItem.favicon}
-                            publishedDate={webItem.publishedDate}
-                            compact
-                          />
+                          {webItem?.domain ? (
+                            <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/30">
+                              {webItem.domain}
+                            </span>
+                          ) : null}
+                          {webItem?.url ? (
+                            <SaveWebSourceButton
+                              url={webItem.url}
+                              title={webItem.title}
+                              favicon={webItem.favicon}
+                              publishedDate={webItem.publishedDate}
+                              compact
+                            />
+                          ) : null}
                         </>
-                      ) : null}
-                      <ArrowUpRight className="h-3.5 w-3.5 text-neutral-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => handleCardClick(e, meta)}
+                        aria-label={
+                          isWeb
+                            ? `Mở ${webItem?.title || webItem?.domain || "liên kết web"}`
+                            : `Mở ${docItem?.fileName || "tài liệu"}`
+                        }
+                        className="rounded p-0.5 text-neutral-400 transition-transform duration-150 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+                      >
+                        <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  {heading && (
-                    <div className="text-[10.5px] font-medium text-neutral-500 dark:text-neutral-400 truncate">
-                      {heading}
-                    </div>
-                  )}
-
-                  {snippet && (
-                    <p className="line-clamp-2 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400 italic">
-                      &ldquo;{snippet}&hellip;&rdquo;
-                    </p>
-                  )}
                 </div>
               );
             })}

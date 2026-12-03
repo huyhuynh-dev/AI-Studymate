@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Globe, Plus, Upload } from "lucide-react";
 import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { useClickOutside } from "../hooks/useClickOutside";
@@ -27,6 +27,17 @@ export function AttachMenu({
   const close = useCallback(() => setIsOpen(false), []);
   useClickOutside(containerRef, close, isOpen);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
+
   const attachedDocIds = useMemo(() => {
     return new Set(
       attachedFiles
@@ -44,11 +55,11 @@ export function AttachMenu({
         aria-expanded={isOpen}
         onClick={() => setIsOpen((v) => !v)}
       >
-        <Plus className="h-4 w-4 stroke-[2]" />
+        <Plus aria-hidden="true" className="h-4 w-4 stroke-[2]" />
       </IconButton>
 
       {isOpen && (
-        <div className="absolute bottom-full left-0 z-50 mb-2 w-72 max-w-[calc(100vw-32px)] rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-100 select-none">
+        <div className="origin-bottom-left absolute bottom-full left-0 z-50 mb-2 w-72 max-w-[calc(100vw-32px)] rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-150 motion-reduce:animate-none select-none">
           {/* Tùy chọn 1: Tải tệp từ thiết bị */}
           <button
             type="button"
@@ -56,14 +67,14 @@ export function AttachMenu({
               close();
               onSelectLocal();
             }}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06]"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06]"
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EEF2FF] dark:bg-[#4F46E5]/20 text-[#4F46E5] dark:text-[#818CF8]">
-              <Upload className="h-4 w-4" />
+              <Upload aria-hidden="true" className="h-4 w-4" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold text-[#0B1C30] dark:text-[#EFF0F6]">
-                Tải tệp từ thiết bị...
+                Tải tệp từ thiết bị…
               </span>
               <span className="block text-[10px] text-[#777587] dark:text-neutral-400">
                 PDF, ảnh, Word, TXT
@@ -79,10 +90,10 @@ export function AttachMenu({
                 close();
                 webSources.openAddWebSourceModal("direct");
               }}
-              className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06]"
+              className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06]"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                <Globe className="h-4 w-4" />
+                <Globe aria-hidden="true" className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold text-[#0B1C30] dark:text-[#EFF0F6]">
@@ -109,7 +120,7 @@ export function AttachMenu({
               Chưa có tài liệu nào trong phiên học
             </div>
           ) : (
-            <div className="max-h-48 space-y-0.5 overflow-y-auto pr-0.5">
+            <div className="max-h-48 space-y-0.5 overflow-y-auto pr-0.5 overscroll-contain">
               {availableDocs.map((doc) => {
                 const isAttached = attachedDocIds.has(doc.id);
                 return (
@@ -123,13 +134,14 @@ export function AttachMenu({
                         close();
                       }
                     }}
-                    className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors ${
+                    className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
                       isAttached
                         ? "cursor-default bg-gray-50/70 dark:bg-white/[0.02] text-[#777587]/60"
-                        : "cursor-pointer text-[#464555] dark:text-[#EFF0F6] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06] hover:text-[#4F46E5]"
+                        : "cursor-pointer text-[#464555] dark:text-[#EFF0F6] hover:bg-[#EEF2FF] dark:hover:bg-white/[0.06] hover:text-[#4F46E5] active:scale-[0.98]"
                     }`}
                   >
                     <FileText
+                      aria-hidden="true"
                       className={`h-3.5 w-3.5 shrink-0 ${
                         isAttached ? "text-gray-300 dark:text-neutral-600" : "text-[#4F46E5] dark:text-[#818CF8]"
                       }`}

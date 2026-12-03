@@ -125,6 +125,26 @@ function isBotChallengeMarkdown(text: string): boolean {
   return BOT_CHALLENGE_PATTERNS.some((pattern) => pattern.test(sample));
 }
 
+function isLikelyAuthOrLoginUrl(url: string): boolean {
+  return /(?:^|\/)(?:login|signin|sign-in|auth|oauth|sso|session-expired)(?:\/|\?|$)/i.test(
+    url,
+  );
+}
+
+function isValidPuppeteerRender(rendered: {
+  finalUrl: string;
+  html: string;
+  statusCode: number | null;
+}): boolean {
+  if (rendered.statusCode !== null && rendered.statusCode >= 400) {
+    return false;
+  }
+  if (!rendered.html || rendered.html.trim().length === 0) {
+    return false;
+  }
+  return !isBotChallengeMarkdown(rendered.html.slice(0, 1500));
+}
+
 function checkIsCacheablePublic(status: number, headers: Headers): boolean {
   if (status !== 200) return false;
   const cacheControl = (headers.get('cache-control') || '').toLowerCase();
@@ -278,11 +298,7 @@ export class WebContentExtractorService {
             finalUrl,
             { lookupFn: options?.lookupFn },
           );
-          if (
-            (rendered.statusCode === null || rendered.statusCode < 400) &&
-            rendered.html.trim().length > 0 &&
-            !isBotChallengeMarkdown(rendered.html.slice(0, 1500))
-          ) {
+          if (isValidPuppeteerRender(rendered)) {
             return await this.extractRenderedHtmlPipeline({
               html: rendered.html,
               finalUrl: rendered.finalUrl,
@@ -446,6 +462,8 @@ export class WebContentExtractorService {
     let workingHtml = params.html;
     let workingUrl = params.finalUrl;
     let fetchSource: 'fetch' | 'puppeteer' = params.fetchSource;
+    let isCacheablePublic =
+      params.isCacheablePublic && !isLikelyAuthOrLoginUrl(workingUrl);
 
     if (fetchSource === 'fetch') {
       const completeness = inspectHtmlCompleteness(workingHtml);
@@ -458,13 +476,13 @@ export class WebContentExtractorService {
             workingUrl,
             { lookupFn: params.options?.lookupFn },
           );
-          if (
-            rendered.html.trim().length > 0 &&
-            !isBotChallengeMarkdown(rendered.html.slice(0, 1500))
-          ) {
+          if (isValidPuppeteerRender(rendered)) {
             workingHtml = rendered.html;
             workingUrl = rendered.finalUrl;
             fetchSource = 'puppeteer';
+            if (isLikelyAuthOrLoginUrl(workingUrl)) {
+              isCacheablePublic = false;
+            }
           }
         } catch (err: unknown) {
           if (err instanceof SsrfGuardError) {
@@ -503,15 +521,15 @@ export class WebContentExtractorService {
         const rendered = await this.puppeteerFetcher.renderHtmlPage(workingUrl, {
           lookupFn: params.options?.lookupFn,
         });
-        if (
-          rendered.html.trim().length > 0 &&
-          !isBotChallengeMarkdown(rendered.html.slice(0, 1500))
-        ) {
+        if (isValidPuppeteerRender(rendered)) {
           workingHtml = rendered.html;
           workingUrl = rendered.finalUrl;
           canonicalUrl = canonicalizeUrl(workingUrl) ?? workingUrl;
           domain = extractDomainFromUrl(workingUrl);
           fetchSource = 'puppeteer';
+          if (isLikelyAuthOrLoginUrl(workingUrl)) {
+            isCacheablePublic = false;
+          }
           prepared = await prepareSingleFileStyleHtml({
             html: workingHtml,
             pageUrl: workingUrl,
@@ -580,7 +598,7 @@ export class WebContentExtractorService {
                 fetchSource === 'puppeteer'
                   ? 'puppeteer_docling_html'
                   : 'fetch_docling_html',
-              isCacheablePublic: params.isCacheablePublic,
+              isCacheablePublic,
               meaningfulImageCount: prepared.inlinedImageCount,
               docMetadata: conversion.docMetadata,
             };
@@ -624,7 +642,7 @@ export class WebContentExtractorService {
             fetchSource === 'puppeteer'
               ? 'puppeteer_turndown'
               : 'fetch_turndown',
-          isCacheablePublic: params.isCacheablePublic,
+          isCacheablePublic,
           meaningfulImageCount: prepared.inlinedImageCount,
         };
       }

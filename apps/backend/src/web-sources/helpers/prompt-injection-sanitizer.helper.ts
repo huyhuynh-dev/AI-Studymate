@@ -25,12 +25,12 @@ const HIDDEN_STYLE_PATTERNS = [
   /font-size\s*:\s*0(?:px|em|rem|pt|%|\s*;|\s*$)/i,
 ];
 
-function hasHiddenInlineStyle(styleAttr: string | null): boolean {
+export function hasHiddenInlineStyle(styleAttr: string | null): boolean {
   if (!styleAttr) return false;
   return HIDDEN_STYLE_PATTERNS.some((pattern) => pattern.test(styleAttr));
 }
 
-function removeCommentNodesRecursively(node: SanitizableDomNode): void {
+export function removeCommentNodesRecursively(node: SanitizableDomNode): void {
   const children = Array.from(node.childNodes ?? []);
   for (const child of children) {
     if (child.nodeType === 8) {

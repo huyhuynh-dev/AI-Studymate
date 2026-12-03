@@ -221,4 +221,147 @@ describe('WebIngestionProcessor', () => {
     expect(batch?.items[0].status).toBe('ready');
     expect(batch?.items[0].cachedFromGlobal).toBe(true);
   });
+
+  it('không phát ready nếu waitForDocumentIndexed quá hạn mà chỉ mục vẫn đang pending — dọn Document và báo INDEX_TIMEOUT', async () => {
+    const ctx = setupProcessor();
+    await ctx.eventsService.createBatch({
+      batchId: 'batch-1',
+      conversationId: 'conv-1',
+      userId: 'user-1',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      items: [
+        {
+          itemId: 'item-1',
+          sourceUrl: basePayload.sourceUrl,
+          canonicalUrl: basePayload.canonicalUrl,
+          urlHash: basePayload.urlHash,
+          domain: basePayload.domain,
+          title: 'arxiv.org',
+          status: 'queued',
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const mdBuf = Buffer.from('# Attention Paper\nLong extracted markdown body.');
+    vi.mocked(ctx.extractor.extractFromUrl).mockResolvedValueOnce({
+      kind: 'markdown',
+      finalUrl: basePayload.sourceUrl,
+      canonicalUrl: basePayload.canonicalUrl,
+      domain: 'arxiv.org',
+      title: 'Attention Paper',
+      mimeType: 'text/markdown',
+      contentFormat: 'markdown',
+      buffer: mdBuf,
+      markdownText: mdBuf.toString('utf-8'),
+      fileHash: 'hash-md-1',
+      fileSize: mdBuf.length,
+      extractorUsed: 'fetch_docling_html',
+      isCacheablePublic: true,
+    });
+
+    vi.mocked(ctx.documentsRepo.createDocument).mockImplementationOnce(
+      async (input) =>
+        ({
+          ...input,
+          file_size: Number(input.file_size),
+        }) as unknown as Awaited<ReturnType<DocumentsRepoService['createDocument']>>,
+    );
+
+    vi.mocked(ctx.documentsRepo.findRawDocumentById).mockResolvedValue({
+      id: 'doc-timeout',
+      ocr_status: 'processing',
+      embed_status: 'pending',
+      processing_error: null,
+      sync_error: null,
+    } as never);
+
+    await ctx.processor.processIngestJob(basePayload, {
+      pollIntervalMs: 1,
+      maxWaitMs: 5,
+    });
+
+    expect(ctx.documentsRepo.deleteDocument).toHaveBeenCalledTimes(1);
+    expect(ctx.storageService.deleteObject).toHaveBeenCalledTimes(1);
+    expect(ctx.cachesRepo.upsertCache).not.toHaveBeenCalled();
+
+    const batch = await ctx.eventsService.getBatch('batch-1');
+    expect(batch?.items[0].status).toBe('failed');
+    expect(batch?.items[0].errorCode).toBe('INDEX_TIMEOUT');
+  });
+
+  it('Cache Miss hoàn tất: chỉ upload & lưu WebSourceCache SAU KHI RAG index đạt done', async () => {
+    const ctx = setupProcessor();
+    await ctx.eventsService.createBatch({
+      batchId: 'batch-1',
+      conversationId: 'conv-1',
+      userId: 'user-1',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      items: [
+        {
+          itemId: 'item-1',
+          sourceUrl: basePayload.sourceUrl,
+          canonicalUrl: basePayload.canonicalUrl,
+          urlHash: basePayload.urlHash,
+          domain: basePayload.domain,
+          title: 'arxiv.org',
+          status: 'queued',
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    const mdBuf = Buffer.from('# Attention Paper\nLong extracted markdown body.');
+    vi.mocked(ctx.extractor.extractFromUrl).mockResolvedValueOnce({
+      kind: 'markdown',
+      finalUrl: basePayload.sourceUrl,
+      canonicalUrl: basePayload.canonicalUrl,
+      domain: 'arxiv.org',
+      title: 'Attention Paper',
+      mimeType: 'text/markdown',
+      contentFormat: 'markdown',
+      buffer: mdBuf,
+      markdownText: mdBuf.toString('utf-8'),
+      fileHash: 'hash-md-1',
+      fileSize: mdBuf.length,
+      extractorUsed: 'fetch_docling_html',
+      isCacheablePublic: true,
+    });
+
+    vi.mocked(ctx.documentsRepo.createDocument).mockImplementationOnce(
+      async (input) =>
+        ({
+          ...input,
+          file_size: Number(input.file_size),
+        }) as unknown as Awaited<ReturnType<DocumentsRepoService['createDocument']>>,
+    );
+
+    vi.mocked(ctx.documentsRepo.findRawDocumentById).mockResolvedValueOnce({
+      id: 'doc-ready',
+      ocr_status: 'done',
+      embed_status: 'done',
+      page_count: 2,
+      doc_metadata: { toc: [] },
+      processing_error: null,
+      sync_error: null,
+    } as never);
+
+    await ctx.processor.processIngestJob(basePayload, {
+      pollIntervalMs: 1,
+      maxWaitMs: 50,
+    });
+
+    expect(ctx.cachesRepo.upsertCache).toHaveBeenCalledWith(
+      expect.objectContaining({
+        urlHash: basePayload.urlHash,
+        referenceDocumentId: expect.any(String),
+        pageCount: 2,
+      }),
+    );
+
+    const batch = await ctx.eventsService.getBatch('batch-1');
+    expect(batch?.items[0].status).toBe('ready');
+  });
 });

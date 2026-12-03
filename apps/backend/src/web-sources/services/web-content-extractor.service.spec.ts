@@ -345,4 +345,72 @@ describe('WebContentExtractorService', () => {
       reconciled.split('Sơ đồ này trình bày cấu trúc').length - 1,
     ).toBe(1);
   });
+
+  it('tắt cờ isCacheablePublic nếu Puppeteer bị chuyển hướng tới trang /login và từ chối render status >= 400', async () => {
+    const spaShell =
+      '<html><body><div id="root"></div><script src="/app.js"></script></body></html>';
+    const renderedRichHtml =
+      '<html><head><title>Portal Article</title></head><body><main><h1>Course Overview</h1>' +
+      '<p>This article content was captured after redirect to login path and must not populate public global cache across users.</p>'.repeat(
+        4,
+      ) +
+      '</main></body></html>';
+
+    const mockFetch = vi.fn().mockResolvedValueOnce(
+      new Response(spaShell, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    const mockPuppeteer = {
+      renderHtmlPage: vi.fn().mockResolvedValueOnce({
+        finalUrl: 'https://portal.example.edu/login?next=/course',
+        html: renderedRichHtml,
+        statusCode: 200,
+      }),
+    } as unknown as PuppeteerWebFetcherService;
+
+    const extractor = new WebContentExtractorService(
+      undefined,
+      undefined,
+      mockPuppeteer,
+    );
+    const result = await extractor.extractFromUrl(
+      'https://portal.example.edu/course',
+      {
+        lookupFn: publicDns,
+        fetchFn: mockFetch as unknown as typeof fetch,
+      },
+    );
+
+    expect(result.isCacheablePublic).toBe(false);
+
+    // Trường hợp Puppeteer trả HTTP 500 thì không được phép chấp nhận làm kết quả hợp lệ
+    const mockFetch500 = vi.fn().mockResolvedValueOnce(
+      new Response(spaShell, {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+    const mockPuppeteer500 = {
+      renderHtmlPage: vi.fn().mockResolvedValueOnce({
+        finalUrl: 'https://portal.example.edu/course',
+        html: renderedRichHtml,
+        statusCode: 500,
+      }),
+    } as unknown as PuppeteerWebFetcherService;
+
+    const extractor500 = new WebContentExtractorService(
+      undefined,
+      undefined,
+      mockPuppeteer500,
+    );
+    await expect(
+      extractor500.extractFromUrl('https://portal.example.edu/course', {
+        lookupFn: publicDns,
+        fetchFn: mockFetch500 as unknown as typeof fetch,
+      }),
+    ).rejects.toBeInstanceOf(WebExtractionError);
+  });
 });

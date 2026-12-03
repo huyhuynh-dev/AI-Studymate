@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { tool } from 'ai';
 import { toolDefinitionsToToolSet } from '@blocknote/xl-ai/server';
+import { canonicalizeUrl } from '../../web-sources/helpers/canonical-url.helper.js';
 import type {
   ChatAgentToolName,
   ChatSessionToolCallbacks,
@@ -143,8 +144,9 @@ export class ChatSessionToolTracker implements ToolCallTracker {
     webSource: Omit<WebCitationItem, 'citationId' | 'sourceType'>,
   ): string {
     const rawUrl = (webSource.url || '').trim();
-    // Chuẩn hóa URL để so sánh khử trùng lặp (bỏ trailing slash, chuyển chữ thường)
-    const normalizedUrl = rawUrl.replace(/\/+$/, '').toLowerCase();
+    // Dùng chuẩn hóa canonicalUrl thống nhất (bỏ www., trailing slash, utm_*, fbclid, gclid...) để gộp citation [wX]
+    const normalizedUrl =
+      canonicalizeUrl(rawUrl) ?? rawUrl.replace(/\/+$/, '').toLowerCase();
     const existing = this.webCitationsByUrl.get(normalizedUrl);
     if (existing) {
       // Cập nhật tiêu đề chi tiết hơn nếu có (ví dụ từ bước extract)

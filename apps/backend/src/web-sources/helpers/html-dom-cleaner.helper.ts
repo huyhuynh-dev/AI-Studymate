@@ -1,7 +1,13 @@
 import { parseHTML } from 'linkedom';
 import {
+  hasHiddenInlineStyle,
+  removeCommentNodesRecursively,
+  type SanitizableDomNode,
+} from './prompt-injection-sanitizer.helper.js';
+import {
   type DnsLookupFn,
   safeFetchWithRedirectGuard,
+  type SafeFetchResponse,
 } from './ssrf-guard.helper.js';
 
 export interface HtmlCompletenessReport {
@@ -59,6 +65,7 @@ const DEFAULT_MAX_INLINED_IMAGES = 12;
 const DEFAULT_MAX_IMAGE_BYTES = 1_500_000;
 const DEFAULT_MAX_TOTAL_IMAGE_BYTES = 6_000_000;
 const DEFAULT_IMAGE_FETCH_TIMEOUT_MS = 5_000;
+const DEFAULT_IMAGE_FETCH_CONCURRENCY = 4;
 const MIN_MEANINGFUL_IMAGE_PX = 120;
 
 const BOT_CHALLENGE_PATTERNS = [
@@ -82,13 +89,6 @@ const NOSCRIPT_JS_PATTERNS = [
 
 const ALWAYS_STRIP_SELECTOR =
   'script, style, noscript, template, iframe, object, embed, canvas, audio, video, source, track, dialog, [aria-modal="true"]';
-
-const HIDDEN_INLINE_PATTERNS = [
-  /display\s*:\s*none/i,
-  /visibility\s*:\s*hidden/i,
-  /opacity\s*:\s*0(?:\.0+)?(?:\s*;|\s*$)/i,
-  /font-size\s*:\s*0(?:px|em|rem|pt|%|\s*;|\s*$)/i,
-];
 
 const DECORATIVE_IMAGE_HINT_REGEX =
   /\b(favicon|icon|sprite|badge|avatar|emoji|logo|pixel|spacer|tracking|tracker|spinner|loader|button|btn|arrow)\b/i;
@@ -133,17 +133,6 @@ function isProtectedMathNode(el: DomElementLike): boolean {
     // ignore selector edge cases
   }
   return false;
-}
-
-function removeCommentNodes(node: DomElementLike): void {
-  const children = Array.from(node.childNodes ?? []);
-  for (const child of children) {
-    if (child.nodeType === 8) {
-      child.parentNode?.removeChild(child);
-    } else if (child.childNodes && child.childNodes.length > 0) {
-      removeCommentNodes(child);
-    }
-  }
 }
 
 function removeNodeSafely(el: DomElementLike): boolean {
@@ -392,6 +381,28 @@ export function inspectHtmlCompleteness(html: string): HtmlCompletenessReport {
   }
 }
 
+function replaceImageWithAltCaptionOrRemove(
+  doc: { createElement?(tagName: string): DomElementLike },
+  img: DomElementLike,
+  alt: string,
+): void {
+  const parentWithReplace = img.parentNode as
+    | (DomElementLike & {
+        replaceChild?: (
+          newChild: DomElementLike,
+          oldChild: DomElementLike,
+        ) => void;
+      })
+    | null;
+  if (alt && doc.createElement && parentWithReplace?.replaceChild) {
+    const captionNode = doc.createElement('p');
+    captionNode.textContent = `[Hình ảnh: ${alt}]`;
+    parentWithReplace.replaceChild(captionNode, img);
+  } else {
+    removeNodeSafely(img);
+  }
+}
+
 /**
  * Chuẩn hóa DOM HTML toàn trang theo phong cách SingleFile chọn lọc:
  * - Gỡ bỏ script/style/ẩn (chống prompt injection), thanh điều hướng, cookie banner, footer, quảng cáo.
@@ -487,9 +498,7 @@ export async function prepareSingleFileStyleHtml(
       el.getAttribute('aria-hidden') === 'true' ||
       el.getAttribute('data-sm-hidden') === 'true';
     const styleVal = el.getAttribute('style');
-    const hasHiddenStyle =
-      Boolean(styleVal) &&
-      HIDDEN_INLINE_PATTERNS.some((pattern) => pattern.test(styleVal!));
+    const hasHiddenStyle = hasHiddenInlineStyle(styleVal);
 
     if (isExplicitHidden || hasHiddenStyle) {
       if (removeNodeSafely(el)) strippedBoilerplateCount += 1;
@@ -542,7 +551,7 @@ export async function prepareSingleFileStyleHtml(
   }
 
   if (doc.documentElement) {
-    removeCommentNodes(doc.documentElement);
+    removeCommentNodesRecursively(doc.documentElement as unknown as SanitizableDomNode);
   }
 
   // 5. Chọn root nội dung an toàn: chỉ thu hẹp vào <main> nếu <main> đã chiếm >= 85% lượng chữ toàn body
@@ -585,10 +594,18 @@ export async function prepareSingleFileStyleHtml(
     }
   }
 
-  // 6. Đánh giá và inline chọn lọc các ảnh học thuật/nội dung ý nghĩa (SingleFile-style)
+  // 6. Đánh giá và inline chọn lọc các ảnh học thuật/nội dung ý nghĩa (SingleFile-style, tải song song giới hạn wave)
   let meaningfulImageCount = 0;
   let inlinedImageCount = 0;
   let totalInlinedBytes = 0;
+
+  interface ExternalImageCandidate {
+    img: DomElementLike;
+    bestSrc: string;
+    alt: string;
+  }
+
+  const externalCandidates: ExternalImageCandidate[] = [];
 
   for (const img of Array.from(contentRoot.querySelectorAll('img'))) {
     const bestSrc = pickBestImageSrc(img, pageUrl);
@@ -614,44 +631,70 @@ export async function prepareSingleFileStyleHtml(
         meaningfulImageCount += 1;
         inlinedImageCount += 1;
       } else {
-        removeNodeSafely(img);
+        replaceImageWithAltCaptionOrRemove(doc, img, alt);
       }
       continue;
     }
 
+    externalCandidates.push({ img, bestSrc, alt });
+  }
+
+  let cursor = 0;
+  while (cursor < externalCandidates.length) {
+    const remainingSlots = Math.max(0, maxInlinedImages - meaningfulImageCount);
     if (
       !inlineImages ||
-      meaningfulImageCount >= maxInlinedImages ||
+      remainingSlots === 0 ||
       totalInlinedBytes >= maxTotalImageBytes
     ) {
-      // Giữ mô tả alt nếu vượt ngân sách ảnh để tránh mất ngữ cảnh
-      const parentWithReplace = img.parentNode as
-        | (DomElementLike & {
-            replaceChild?: (newChild: DomElementLike, oldChild: DomElementLike) => void;
-          })
-        | null;
-      if (alt && doc.createElement && parentWithReplace?.replaceChild) {
-        const captionNode = doc.createElement('p');
-        captionNode.textContent = `[Hình ảnh: ${alt}]`;
-        parentWithReplace.replaceChild(captionNode, img);
-      } else {
-        removeNodeSafely(img);
+      for (; cursor < externalCandidates.length; cursor += 1) {
+        const candidate = externalCandidates[cursor];
+        replaceImageWithAltCaptionOrRemove(doc, candidate.img, candidate.alt);
       }
-      continue;
+      break;
     }
 
-    try {
-      const imgRes = await safeFetchWithRedirectGuard(bestSrc, {
-        maxRedirects: 3,
-        timeoutMs: imageFetchTimeoutMs,
-        maxBinaryBytes: maxImageBytes,
-        headers: {
-          Accept: 'image/png,image/jpeg,image/webp,image/gif,*/*;q=0.8',
-        },
-        lookupFn,
-        fetchFn,
-      });
+    const waveSize = Math.min(
+      DEFAULT_IMAGE_FETCH_CONCURRENCY,
+      remainingSlots,
+      externalCandidates.length - cursor,
+    );
+    const wave = externalCandidates.slice(cursor, cursor + waveSize);
+    cursor += waveSize;
 
+    const settled = await Promise.allSettled(
+      wave.map(
+        (candidate): Promise<SafeFetchResponse> =>
+          safeFetchWithRedirectGuard(candidate.bestSrc, {
+            maxRedirects: 3,
+            timeoutMs: imageFetchTimeoutMs,
+            maxBinaryBytes: maxImageBytes,
+            headers: {
+              Accept: 'image/png,image/jpeg,image/webp,image/gif,*/*;q=0.8',
+            },
+            lookupFn,
+            fetchFn,
+          }),
+      ),
+    );
+
+    for (let idx = 0; idx < wave.length; idx += 1) {
+      const { img, alt } = wave[idx];
+      if (
+        meaningfulImageCount >= maxInlinedImages ||
+        totalInlinedBytes >= maxTotalImageBytes
+      ) {
+        replaceImageWithAltCaptionOrRemove(doc, img, alt);
+        continue;
+      }
+
+      const outcome = settled[idx];
+      if (outcome.status !== 'fulfilled') {
+        replaceImageWithAltCaptionOrRemove(doc, img, alt);
+        continue;
+      }
+
+      const imgRes = outcome.value;
       const mime = imgRes.contentType.split(';')[0].trim().toLowerCase();
       if (
         imgRes.status >= 200 &&
@@ -667,10 +710,8 @@ export async function prepareSingleFileStyleHtml(
         meaningfulImageCount += 1;
         inlinedImageCount += 1;
       } else {
-        removeNodeSafely(img);
+        replaceImageWithAltCaptionOrRemove(doc, img, alt);
       }
-    } catch {
-      removeNodeSafely(img);
     }
   }
 

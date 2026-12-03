@@ -2,12 +2,15 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   canonicalizeWebUrl,
+  computeDocumentFilterCounts,
   consumeSseJsonStream,
   extractWebDomain,
+  filterWorkspaceDocuments,
   getWebSourceDomain,
   getWebSourceUrl,
   isWebSourceDocument,
   parseMultiUrlInput,
+  pruneSelectedIdsToSet,
 } from "./web-source-url.helper.ts";
 
 describe("web-source-url.helper", () => {
@@ -61,5 +64,59 @@ describe("web-source-url.helper", () => {
       { type: "stage", value: 1 },
       { type: "done" },
     ]);
+  });
+
+  it("computeDocumentFilterCounts và filterWorkspaceDocuments tách rạch ròi tệp tải lên, ảnh và nguồn Web", () => {
+    const docs = [
+      {
+        file_name: "Lecture.pdf",
+        mime_type: "application/pdf",
+        source_type: "upload",
+        source_url: null,
+        canonical_url: null,
+        source_meta: null,
+        doc_metadata: null,
+      },
+      {
+        file_name: "Diagram.png",
+        mime_type: "image/png",
+        source_type: "upload",
+        source_url: null,
+        canonical_url: null,
+        source_meta: null,
+        doc_metadata: null,
+      },
+      {
+        file_name: "React Hooks Guide.md",
+        mime_type: "text/markdown",
+        source_type: "web_url",
+        source_url: "https://react.dev/reference",
+        canonical_url: "https://react.dev/reference",
+        source_meta: { domain: "react.dev" },
+        doc_metadata: null,
+      },
+    ];
+
+    const counts = computeDocumentFilterCounts(docs);
+    assert.deepEqual(counts, {
+      totalCount: 3,
+      pdfCount: 1,
+      imageCount: 1,
+      webCount: 1,
+    });
+    assert.equal(counts.pdfCount + counts.imageCount + counts.webCount, counts.totalCount);
+
+    assert.equal(filterWorkspaceDocuments(docs, "pdf", "").length, 1);
+    assert.equal(filterWorkspaceDocuments(docs, "image", "").length, 1);
+    assert.equal(filterWorkspaceDocuments(docs, "web", "react.dev").length, 1);
+    assert.equal(filterWorkspaceDocuments(docs, "all", "diagram").length, 1);
+  });
+
+  it("pruneSelectedIdsToSet loại bỏ ID không còn nằm trong tập cho phép", () => {
+    const pruned = pruneSelectedIdsToSet(
+      new Set(["a", "b", "stale"]),
+      new Set(["a", "b", "c"]),
+    );
+    assert.deepEqual([...pruned], ["a", "b"]);
   });
 });
