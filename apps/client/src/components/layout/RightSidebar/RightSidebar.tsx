@@ -35,11 +35,10 @@ import { documentsApi } from "@/services/documents.api";
 import { BackgroundJobsTray } from "./components/BackgroundJobsTray";
 import { ChatComposer } from "./components/ChatComposer";
 import { ChatHeader } from "./components/ChatHeader";
+import { ComposerContextHeader } from "./components/ComposerContextHeader";
 import { EmptyState } from "./components/EmptyState";
 import { FullscreenHistoryRail } from "./components/FullscreenHistoryRail";
 import { MessageList } from "./components/MessageList";
-import { UnifiedContextBar } from "./components/UnifiedContextBar";
-import { WordAgentContextBar } from "./components/WordAgentContextBar";
 import { SidebarPopoverProvider } from "./hooks/useSidebarPopoverCoordinator";
 import { usePendingAttachmentSender } from "./hooks/usePendingAttachmentSender";
 import { useSidebarResize } from "./hooks/useSidebarResize";
@@ -248,6 +247,8 @@ export default function RightSidebar({
   const [inputValue, setInputValue] = useState("");
   const [isCreatingSession, setIsCreatingSession] = useState(false);
   const [, setIsLoadingMessages] = useState(false);
+  const [dismissedErrorKey, setDismissedErrorKey] = useState<string | null>(null);
+  const composerInputRef = useRef<HTMLTextAreaElement>(null);
 
   // ── Resizable, Fullscreen & Side-panel Source Reader states ──
   const { sidePanelTarget, closeSidePanelCitation } = useCitationNavigation();
@@ -491,6 +492,8 @@ export default function RightSidebar({
     messages,
     setMessages,
     sendMessage: aiSendMessage,
+    stop,
+    regenerate,
     addToolOutput,
     addToolApprovalResponse,
     status,
@@ -630,6 +633,7 @@ export default function RightSidebar({
     onFinish: async ({ message }) => {
       console.log("[RightSidebar] useChat onFinish -> Tin nhắn AI nhận về thành công:", message);
       setLiveAgentStatus(null);
+      setDismissedErrorKey(null);
       refreshSessions();
 
       // Tự động sinh 2-3 câu hỏi gợi ý tiếp nối sau khi AI trả lời xong
@@ -1287,6 +1291,23 @@ export default function RightSidebar({
     [conversationId],
   );
 
+  const handleEditUserPrompt = useCallback((promptText: string) => {
+    setInputValue(promptText);
+    requestAnimationFrame(() => {
+      const el = composerInputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(promptText.length, promptText.length);
+      }
+    });
+  }, []);
+
+  const rawErrorKey = chatError ? `${chatError.name}:${chatError.message}` : null;
+  const visibleChatError =
+    rawErrorKey && dismissedErrorKey !== rawErrorKey ? chatError : null;
+
+  const isStreamingResponse = status === "submitted" || status === "streaming";
+
   // Chỉ xuất hiện ở cấp độ Conversation (khi có conversationId hợp lệ)
   if (!conversationId) {
     return null;
@@ -1622,6 +1643,15 @@ export default function RightSidebar({
               messages={messages as unknown as ChatMessage[]}
               isLoading={isSending}
               liveAgentStatus={liveAgentStatus}
+              chatError={visibleChatError}
+              onRetryError={() => {
+                setDismissedErrorKey(null);
+                void regenerate();
+              }}
+              onDismissError={() => {
+                if (rawErrorKey) setDismissedErrorKey(rawErrorKey);
+              }}
+              onEditUserPrompt={handleEditUserPrompt}
               suggestions={suggestions}
               isLoadingSuggestions={isLoadingSuggestions}
               onSelectSuggestion={(selectedSuggestion) =>
@@ -1638,7 +1668,7 @@ export default function RightSidebar({
 
           {/* Banner hiển thị khi có tệp đang tải lên hoặc xử lý ngầm và người dùng đã bấm gửi */}
           {pendingSubmission && (
-            <div className="mx-4 mb-1.5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3.5 py-2.5 shadow-xs animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none select-none">
+            <div className="mx-4 mb-2 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3.5 py-2.5 shadow-xs animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none select-none">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-600 dark:text-amber-400" />
                 <div className="min-w-0">
@@ -1660,31 +1690,28 @@ export default function RightSidebar({
             </div>
           )}
 
-          {isWordContextForConversation && activeWordDocument && (
-            <WordAgentContextBar
-              document={activeWordDocument}
-              changeMode={wordChangeMode}
-              onChangeMode={setWordChangeMode}
-              selectedText={wordSelection?.text}
-              onClearSelection={clearWordSelection}
-            />
-          )}
-
-          <UnifiedContextBar
-            hideWhenWordActive={Boolean(
-              isWordContextForConversation && activeWordDocument
-            )}
-          />
-
           <ChatComposer
+            inputRef={composerInputRef}
             value={inputValue}
             onChange={setInputValue}
             onSend={() => void sendMessage(inputValue)}
             disabled={isSending}
+            isStreaming={isStreamingResponse}
+            onStopStreaming={() => void stop()}
             placeholder={
               chatState === "empty"
                 ? "Hỏi AI hoặc gõ @ để gắn tài liệu…"
                 : "Hỏi tiếp hoặc gõ @ để gắn tài liệu…"
+            }
+            topContextSlot={
+              <ComposerContextHeader
+                isWordActive={isWordContextForConversation}
+                wordDocument={activeWordDocument}
+                wordChangeMode={wordChangeMode}
+                onWordChangeMode={setWordChangeMode}
+                wordSelectedText={wordSelection?.text}
+                onClearWordSelection={clearWordSelection}
+              />
             }
             attachedFiles={attachedFiles}
             onRemoveFile={removeFile}

@@ -17,6 +17,7 @@ export type SidebarPopoverId =
   | "attach"
   | "mention"
   | "sources"
+  | "sources-drawer"
   | "model"
   | "citation"
   | "citation-sheet";

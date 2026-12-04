@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useId, useMemo } from "react";
 import { ArrowUpRight, BookOpen, CheckCircle2, Loader2 } from "lucide-react";
 import { useWordAgent } from "@/contexts/WordAgentContext";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
@@ -10,6 +10,7 @@ import {
   type CitationBadgeMeta,
 } from "@/lib/citation-parser";
 import { ASSISTANT_NAME } from "../constants";
+import { useSidebarPopoverCoordinator } from "../hooks/useSidebarPopoverCoordinator";
 import type { AgentStatusEvent, ChatMessage } from "../types";
 import {
   groupMessageRenderSegments,
@@ -21,10 +22,12 @@ import { parseBackgroundJobCompletionMessage } from "../utils/job-completion-car
 import { AgentActivityGroup } from "./AgentActivityGroup";
 import { ArtifactActionCard } from "./ArtifactActionCard";
 import { AskUserQuestionCard } from "./AskUserQuestionCard";
-import { CollapsibleSourceBar } from "./CollapsibleSourceBar";
+import { ChatImageViewer } from "./ChatImageViewer";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { MermaidDiagramBlock } from "./MermaidDiagramBlock";
 import { MessageActions } from "./MessageActions";
 import { MutationResultCard } from "./MutationResultCard";
+import { SourcesDrawer } from "./SourcesDrawer";
 import { ToolApprovalCard } from "./ToolApprovalCard";
 import { WordToolStatusCard } from "./WordToolStatusCard";
 
@@ -78,6 +81,12 @@ export const AiMessage = React.memo(function AiMessage({
   onOpenQuiz,
 }: AiMessageProps) {
   const { focusDocumentReviewBanner } = useWordAgent();
+  const { activePopover, activeCitationKey, openPopover, closePopover } =
+    useSidebarPopoverCoordinator();
+  const sourcesDrawerKey = useId();
+  const isSourcesDrawerOpen =
+    activePopover === "sources-drawer" &&
+    activeCitationKey === sourcesDrawerKey;
   const parts = message.parts;
 
   // Chuẩn hóa parts để hỗ trợ cả định dạng phẳng lẫn lồng nhau
@@ -197,8 +206,6 @@ export const AiMessage = React.memo(function AiMessage({
     [hasDisplayableParts, formattedParts, normalizedParts],
   );
 
-  const hasCitation = allCitedList.length > 0;
-
   const hasRunningTool = normalizedParts.some(
     (p: any) =>
       typeof p?.type === "string" &&
@@ -230,6 +237,7 @@ export const AiMessage = React.memo(function AiMessage({
           key={key}
           content={rawContent}
           citationMap={citationMap}
+          isStreaming={isStreaming}
         />
       );
     }
@@ -240,6 +248,7 @@ export const AiMessage = React.memo(function AiMessage({
           <MarkdownRenderer
             content={jobInfo.cleanMessage}
             citationMap={citationMap}
+            isStreaming={isStreaming}
           />
         )}
         <ArtifactActionCard
@@ -260,26 +269,21 @@ export const AiMessage = React.memo(function AiMessage({
 
   return (
     <div className="group/ai-msg space-y-2 select-text">
-      {/* Tên trợ lý */}
+      {/* Tên trợ lý (Canvas mở, bỏ badge thừa) */}
       <div className="flex items-center gap-2 select-none">
-        <StudyMateAiIcon variant="full" className="h-6 w-6 shrink-0" />
-        <span className="text-xs font-bold text-[#0B1C30] dark:text-[#EFF0F6]">
+        <StudyMateAiIcon variant="full" className="h-5.5 w-5.5 shrink-0" />
+        <span className="text-xs font-bold font-heading text-[#0B1C30] dark:text-[#EFF0F6]">
           {ASSISTANT_NAME}
         </span>
-        {hasCitation && (
-          <span className="rounded-md border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-            Đã trích dẫn
-          </span>
-        )}
         {message.timestamp && (
-          <span className="ml-auto tabular-nums text-[10px] font-medium text-[#777587] dark:text-neutral-500">
+          <span className="ml-auto tabular-nums text-[10.5px] font-medium text-[#777587] dark:text-neutral-500">
             {message.timestamp}
           </span>
         )}
       </div>
 
-      {/* Nội dung */}
-      <div className="space-y-2.5 rounded-[20px] rounded-tl-[4px] border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#161922] px-4 py-3 text-[13.5px] leading-relaxed text-[#0B1C30] dark:text-[#EFF0F6] shadow-xs">
+      {/* Nội dung trình bày trực tiếp trên Canvas mở (Borderless Stream) */}
+      <div className="space-y-3 text-[13.5px] @[640px]/sidebar:text-[14px] leading-[1.68] text-[#0B1C30] dark:text-[#EFF0F6]">
         {hasDisplayableParts ? (
           segments.map((segment) => {
             if (segment.kind === "activity-group") {
@@ -292,6 +296,16 @@ export const AiMessage = React.memo(function AiMessage({
               return renderTextWithOptionalJobCard(
                 part._formattedText || part.text || "",
                 originalIndex,
+              );
+            }
+
+            if (part.type === "file" && typeof part.url === "string" && String(part.mediaType || "").startsWith("image/")) {
+              return (
+                <ChatImageViewer
+                  key={originalIndex}
+                  src={part.url}
+                  alt={part.filename || "Hình ảnh đính kèm"}
+                />
               );
             }
 
@@ -525,6 +539,31 @@ export const AiMessage = React.memo(function AiMessage({
               );
             }
 
+            // Hỗ trợ sẵn tool asset (hình ảnh / sơ đồ Mermaid) do AI Agents trả về trong tương lai
+            if (part.output && typeof part.output === "object") {
+              const out = part.output as Record<string, unknown>;
+              if (typeof out.mermaidDiagram === "string" && out.mermaidDiagram.trim()) {
+                return (
+                  <MermaidDiagramBlock
+                    key={originalIndex}
+                    code={out.mermaidDiagram}
+                    title={typeof out.title === "string" ? out.title : undefined}
+                    isStreaming={isStreaming}
+                  />
+                );
+              }
+              if (typeof out.imageUrl === "string" && out.imageUrl.trim()) {
+                return (
+                  <ChatImageViewer
+                    key={originalIndex}
+                    src={out.imageUrl}
+                    alt={typeof out.alt === "string" ? out.alt : undefined}
+                    caption={typeof out.caption === "string" ? out.caption : undefined}
+                  />
+                );
+              }
+            }
+
             return null;
           })
         ) : (
@@ -554,28 +593,40 @@ export const AiMessage = React.memo(function AiMessage({
         )}
 
         {showStreamingStatusPill && (
-          <div className="flex items-center gap-2 py-1 text-xs text-[#4F46E5] dark:text-[#818CF8] select-none">
+          <div className="flex items-center gap-2 py-1 text-xs text-[#5E5C6E] dark:text-[#9DA3AF] select-none">
             <Loader2
               aria-hidden="true"
-              className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+              className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none text-[#4F46E5]"
             />
             <span>{localizedStreamingLabel}</span>
           </div>
         )}
 
-        {allCitedList.length > 0 && (
-          <CollapsibleSourceBar citedList={allCitedList} />
-        )}
-
         {message.citation && (
-          <div className="flex w-full items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.03] px-3 py-2 text-xs font-semibold text-[#4F46E5] dark:text-[#A5B4FC]">
-            <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <div className="flex w-full items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.03] px-3 py-2 text-xs font-medium text-[#464555] dark:text-[#CBD5E1]">
+            <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
             <span className="truncate">{message.citation}</span>
           </div>
         )}
       </div>
 
-      <MessageActions content={fullText} alwaysVisible={isLastAssistantMessage} />
+      <MessageActions
+        content={fullText}
+        alwaysVisible={isLastAssistantMessage}
+        sourcesCount={allCitedList.length}
+        isSourcesOpen={isSourcesDrawerOpen}
+        onToggleSources={() => {
+          if (isSourcesDrawerOpen) {
+            closePopover("sources-drawer");
+          } else {
+            openPopover("sources-drawer", sourcesDrawerKey);
+          }
+        }}
+      />
+
+      {allCitedList.length > 0 && (
+        <SourcesDrawer drawerKey={sourcesDrawerKey} citedList={allCitedList} />
+      )}
     </div>
   );
 });

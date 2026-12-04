@@ -13,7 +13,6 @@ import {
   ArrowUpRight,
   Calendar,
   ChevronDown,
-  FileText,
   Globe,
   Image as ImageIcon,
   Layers,
@@ -307,42 +306,16 @@ export const CitationBadge = React.memo(function CitationBadge({
         aria-label={`Trích dẫn ${displayNumber}: ${isWeb ? webItem?.title || webItem?.domain : docItem?.fileName || citationId}`}
         aria-expanded={isDesktopOpen || isTouchSheetOpen}
         aria-haspopup="dialog"
-        className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer shadow-2xs border ${
-          isWeb
-            ? "border-emerald-200/70 dark:border-emerald-800/40 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 hover:border-emerald-300 dark:hover:bg-emerald-900/50"
-            : "border-indigo-200/70 dark:border-indigo-800/40 bg-indigo-50/90 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 hover:border-indigo-300 dark:hover:bg-indigo-900/50"
+        className={`inline-flex h-[17px] min-w-[18px] items-center justify-center rounded-full px-1.5 align-super text-[10px] font-semibold leading-none tabular-nums transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+          isDesktopOpen || isTouchSheetOpen
+            ? isWeb
+              ? "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/25 dark:text-emerald-300"
+              : "bg-[#4F46E5]/15 text-[#4F46E5] dark:bg-[#4F46E5]/30 dark:text-[#A5B4FC]"
+            : isWeb
+              ? "bg-[#F1F5F9] dark:bg-white/[0.1] text-[#475569] dark:text-[#CBD5E1] hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:bg-emerald-500/25 dark:hover:text-emerald-300"
+              : "bg-[#F1F5F9] dark:bg-white/[0.1] text-[#475569] dark:text-[#CBD5E1] hover:bg-[#4F46E5]/15 hover:text-[#4F46E5] dark:hover:bg-[#4F46E5]/30 dark:hover:text-[#A5B4FC]"
         } ${className}`}
       >
-        {isWeb ? (
-          webItem?.favicon ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={webItem.favicon}
-              alt=""
-              width={10}
-              height={10}
-              className="h-2.5 w-2.5 shrink-0 rounded-xs object-contain"
-              onError={(e) => {
-                (e.currentTarget as HTMLElement).style.display = "none";
-              }}
-            />
-          ) : (
-            <Globe
-              aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 text-emerald-600 dark:text-emerald-400"
-            />
-          )
-        ) : isWebHtmlDoc ? (
-          <Globe
-            aria-hidden="true"
-            className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400"
-          />
-        ) : (
-          <FileText
-            aria-hidden="true"
-            className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400"
-          />
-        )}
         <span>{displayNumber}</span>
       </button>
 

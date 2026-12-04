@@ -89,7 +89,7 @@ function renderExpandedStepDetail(
           </div>
         )}
         {isDone && sources.length > 0 && (
-          <ul className="space-y-1">
+          <ul className="divide-y divide-[#E5EEFF]/70 dark:divide-white/[0.06]">
             {sources.map((src) => {
               const resolvedWeb = resolveCitationWebHtmlMeta(src, webHtmlSourceById);
               const isNoPage =
@@ -97,13 +97,13 @@ function renderExpandedStepDetail(
               return (
                 <li
                   key={src.documentId}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] px-2 py-1 text-[#464555] dark:text-neutral-300"
+                  className="flex items-center justify-between gap-2 py-1 text-[#464555] dark:text-neutral-300"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     {resolvedWeb.isWebHtml ? (
-                      <Globe aria-hidden="true" className="h-3 w-3 shrink-0 text-[#4F46E5]" />
+                      <Globe aria-hidden="true" className="h-3 w-3 shrink-0 text-[#5E5C6E]" />
                     ) : (
-                      <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-[#4F46E5]" />
+                      <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-[#5E5C6E]" />
                     )}
                     <span className="truncate font-medium">{src.fileName}</span>
                   </div>
@@ -206,11 +206,11 @@ function renderExpandedStepDetail(
           </p>
         )}
         {isDone && items.length > 0 && (
-          <ul className="space-y-1">
+          <ul className="divide-y divide-[#E5EEFF]/70 dark:divide-white/[0.06]">
             {items.slice(0, 6).map((item) => (
               <li
                 key={`${item.type}-${item.id}`}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] px-2 py-1 text-[#464555] dark:text-neutral-300"
+                className="flex items-center justify-between gap-2 py-1 text-[#464555] dark:text-neutral-300"
               >
                 <span className="truncate font-medium">
                   [{item.type}] {item.title}
@@ -257,11 +257,11 @@ function renderExpandedStepDetail(
           </p>
         )}
         {isDone && results.length > 0 && (
-          <ul className="space-y-1">
+          <ul className="divide-y divide-[#E5EEFF]/70 dark:divide-white/[0.06]">
             {results.map((res, rIdx) => (
               <li
                 key={`${res.url}-${rIdx}`}
-                className="rounded-lg border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] p-2 text-[#464555] dark:text-neutral-300"
+                className="py-1.5 text-[#464555] dark:text-neutral-300"
               >
                 <div className="flex items-center justify-between gap-2">
                   <a
@@ -283,7 +283,7 @@ function renderExpandedStepDetail(
                         }}
                       />
                     ) : (
-                      <Globe aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
+                      <Globe aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#5E5C6E]" />
                     )}
                     <span className="truncate">{res.title}</span>
                     <ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0 text-[#777587]" />
@@ -301,7 +301,7 @@ function renderExpandedStepDetail(
                   </div>
                 </div>
                 {(res.previewSnippet || res.contentSnippet) && (
-                  <p className="mt-1 line-clamp-2 text-[10.5px] leading-normal text-[#5E5C6E] dark:text-[#9DA3AF]">
+                  <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-normal text-[#5E5C6E] dark:text-[#9DA3AF]">
                     {res.previewSnippet || res.contentSnippet}
                   </p>
                 )}
@@ -338,14 +338,14 @@ function renderExpandedStepDetail(
     }> = Array.isArray(part.output?.documents) ? part.output.documents : [];
     if (!isDone || docs.length === 0) return null;
     return (
-      <ul className="mt-1.5 space-y-1 text-[11px]">
+      <ul className="mt-1 divide-y divide-[#E5EEFF]/70 dark:divide-white/[0.06] text-[11px]">
         {docs.map((doc) => (
           <li
             key={doc.documentId}
-            className="flex items-center justify-between gap-2 rounded-lg border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] px-2 py-1 text-[#464555] dark:text-neutral-300"
+            className="flex items-center justify-between gap-2 py-1 text-[#464555] dark:text-neutral-300"
           >
             <div className="flex min-w-0 items-center gap-1.5">
-              <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-[#4F46E5]" />
+              <FileText aria-hidden="true" className="h-3 w-3 shrink-0 text-[#5E5C6E]" />
               <span className="truncate font-medium">{doc.fileName}</span>
             </div>
             <span className="shrink-0 tabular-nums text-[10px] text-[#777587] dark:text-[#9DA3AF]">
@@ -371,8 +371,8 @@ export function AgentActivityGroup({ parts }: AgentActivityGroupProps) {
   const summary = summarizeActivityGroup(parts);
 
   return (
-    <details className="group my-1.5 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8FAFF] dark:bg-white/[0.03] px-3 py-2 text-xs text-[#464555] dark:text-[#EFF0F6]">
-      <summary className="flex cursor-pointer items-center gap-2 font-semibold select-none rounded-lg focus-visible:outline-2 focus-visible:outline-[#4F46E5]">
+    <details className="group my-0.5 text-xs text-[#5E5C6E] dark:text-[#9DA3AF]">
+      <summary className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg py-1 pr-2 font-medium select-none transition-colors hover:text-[#0B1C30] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-[#4F46E5] list-none [&::-webkit-details-marker]:hidden">
         {summary.status === "running" && (
           <Loader2
             aria-hidden="true"
@@ -382,24 +382,24 @@ export function AgentActivityGroup({ parts }: AgentActivityGroupProps) {
         {summary.status === "done" && (
           <Sparkles
             aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-[#4F46E5] dark:text-[#818CF8]"
+            className="h-3.5 w-3.5 shrink-0 text-[#777587] dark:text-[#9DA3AF] group-hover:text-[#4F46E5]"
           />
         )}
         {summary.status === "error" && (
           <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-rose-500" />
         )}
 
-        <span className="min-w-0 flex-1 truncate text-[#0B1C30] dark:text-white">
+        <span className="min-w-0 truncate">
           {summary.headline}
         </span>
 
         <ChevronDown
           aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 text-[#777587] transition-transform duration-200 motion-reduce:transition-none group-open:rotate-180"
+          className="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 motion-reduce:transition-none group-open:rotate-180"
         />
       </summary>
 
-      <div className="mt-2.5 space-y-2.5 border-t border-[#E5EEFF] dark:border-white/[0.08] pt-2.5">
+      <div className="mt-1.5 ml-1.5 space-y-2.5 border-l-2 border-[#E5EEFF] dark:border-white/[0.1] pl-3 py-0.5">
         {parts.map((part, idx) => {
           const step = getSingleActivityHeadline(part);
           return (

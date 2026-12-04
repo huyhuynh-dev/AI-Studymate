@@ -27,7 +27,7 @@ export interface ModalShellProps {
   isOpen: boolean;
   onClose: () => void;
   role?: "dialog" | "alertdialog";
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   noPadding?: boolean;
   disableDismiss?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
@@ -41,6 +41,7 @@ const SIZE_CLASSES: Record<NonNullable<ModalShellProps["size"]>, string> = {
   sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-2xl",
+  xl: "max-w-5xl",
 };
 
 /**

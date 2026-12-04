@@ -9,8 +9,11 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { Check, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
-import { CitationBadge } from "./CitationBadge";
 import type { CitationItem } from "@/lib/citation-parser";
+import { ChatImageViewer } from "./ChatImageViewer";
+import { CitationBadge } from "./CitationBadge";
+import { ExpandableTableBlock } from "./ExpandableTableBlock";
+import { MermaidDiagramBlock } from "./MermaidDiagramBlock";
 
 interface CodeBlockProps {
   language?: string;
@@ -31,14 +34,14 @@ function CodeBlock({ language, value }: CodeBlockProps) {
   };
 
   return (
-    <div className="my-2.5 overflow-hidden rounded-xl border border-gray-800 bg-gray-950 text-gray-100 shadow-xs">
-      <div className="flex items-center justify-between border-b border-gray-800 bg-gray-900/90 px-3.5 py-1.5 text-[11px] text-gray-400">
+    <div className="my-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-950 text-gray-100">
+      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-3.5 py-1.5 text-[11px] text-gray-400">
         <span className="font-mono lowercase">{language || "text"}</span>
         <button
           type="button"
           onClick={handleCopy}
           aria-label={copied ? "Đã sao chép mã nguồn" : "Sao chép mã nguồn"}
-          className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] transition-colors hover:bg-gray-800 hover:text-gray-200 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+          className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] transition-colors hover:bg-slate-800 hover:text-gray-200 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
         >
           {copied ? (
             <>
@@ -62,12 +65,11 @@ function CodeBlock({ language, value }: CodeBlockProps) {
             padding: "0.75rem 0.875rem",
             background: "transparent",
             fontSize: "12px",
-            lineHeight: "1.5",
+            lineHeight: "1.55",
           }}
           codeTagProps={{
             style: {
-              fontFamily:
-                "var(--font-mono), monospace",
+              fontFamily: "var(--font-mono), monospace",
             },
           }}
         >
@@ -81,41 +83,51 @@ function CodeBlock({ language, value }: CodeBlockProps) {
 export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   content,
   citationMap,
+  isStreaming = false,
 }: {
   content: string;
   citationMap?: Map<string, CitationItem>;
+  isStreaming?: boolean;
 }) {
   return (
-    <div className="prose prose-sm max-w-none text-inherit leading-relaxed">
+    <div className="prose prose-sm max-w-none text-inherit leading-[1.68]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[[rehypeKatex, { output: "htmlAndMathml", throwOnError: false }]]}
+        rehypePlugins={[
+          [rehypeKatex, { output: "htmlAndMathml", throwOnError: false }],
+        ]}
         components={{
           table: ({ children }) => (
-            <div className="my-2.5 overflow-x-auto overscroll-x-contain studymate-scroll-x-fade rounded-xl border border-[#E5EEFF] dark:border-white/[0.1]">
-              <table className="w-full border-collapse text-left text-xs text-[#0B1C30] dark:text-[#EFF0F6]">
-                {children}
-              </table>
-            </div>
+            <ExpandableTableBlock>{children}</ExpandableTableBlock>
           ),
           thead: ({ children }) => (
-            <thead className="border-b border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8F9FF] dark:bg-white/[0.04] font-semibold text-[#0B1C30] dark:text-white">
+            <thead className="border-b border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-white/[0.04] font-semibold text-[#0B1C30] dark:text-white">
               {children}
             </thead>
           ),
           th: ({ children }) => <th className="px-3 py-2">{children}</th>,
           td: ({ children }) => (
-            <td className="border-t border-[#E5EEFF] dark:border-white/[0.06] px-3 py-2">{children}</td>
+            <td className="border-t border-[#E5EEFF]/80 dark:border-white/[0.06] px-3 py-2 align-top">
+              {children}
+            </td>
+          ),
+          img: ({ src, alt, title }) => (
+            <ChatImageViewer
+              src={typeof src === "string" ? src : ""}
+              alt={alt}
+              title={title}
+            />
           ),
           code: ({ className, children, ...props }) => {
-            const match = /language-(\w+)/.exec(className || "");
+            const match = /language-([^\s]+)/.exec(className || "");
+            const lang = match?.[1]?.toLowerCase();
             const codeString = String(children).replace(/\n$/, "");
             const isInline = !match && !codeString.includes("\n");
 
             if (isInline) {
               return (
                 <code
-                  className="rounded-md bg-[#EEF2FF] dark:bg-white/[0.08] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[#3525CD] dark:text-[#A5B4FC]"
+                  className="rounded-md bg-slate-100 dark:bg-white/[0.09] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#0B1C30] dark:text-[#E2E8F0]"
                   {...props}
                 >
                   {children}
@@ -123,26 +135,32 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
               );
             }
 
-            return (
-              <CodeBlock
-                language={match ? match[1] : undefined}
-                value={codeString}
-              />
-            );
+            if (lang === "mermaid") {
+              return (
+                <MermaidDiagramBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                />
+              );
+            }
+
+            return <CodeBlock language={lang} value={codeString} />;
           },
           ul: ({ children }) => (
-            <ul className="my-1.5 list-disc space-y-1 pl-4 text-[13.5px]">
+            <ul className="my-2 list-disc space-y-1.5 pl-4 text-inherit">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="my-1.5 list-decimal space-y-1 pl-4 text-[13.5px]">
+            <ol className="my-2 list-decimal space-y-1.5 pl-4 text-inherit">
               {children}
             </ol>
           ),
-          li: ({ children }) => <li className="leading-relaxed my-0.5">{children}</li>,
+          li: ({ children }) => (
+            <li className="leading-[1.65] my-0.5">{children}</li>
+          ),
           blockquote: ({ children }) => (
-            <blockquote className="my-2 border-l-2 border-[#4F46E5] pl-3 italic text-[#464555] dark:text-neutral-400">
+            <blockquote className="my-2.5 border-l-2 border-[#4F46E5]/70 pl-3 italic text-[#464555] dark:text-neutral-400">
               {children}
             </blockquote>
           ),
@@ -168,17 +186,29 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#4F46E5] dark:text-[#818CF8] underline font-semibold hover:text-[#3525CD]"
+                className="text-[#4F46E5] dark:text-[#A5B4FC] underline underline-offset-2 font-medium hover:text-[#3525CD]"
               >
                 {children}
               </a>
             );
           },
-          p: ({ children }) => (
-            <p className="my-1.5 first:mt-0 last:mb-0 leading-relaxed whitespace-pre-wrap break-words">
-              {children}
-            </p>
-          ),
+          p: ({ node, children }) => {
+            const containsMediaElement = Boolean(
+              node?.children?.some(
+                (child) =>
+                  child.type === "element" &&
+                  (child.tagName === "img" || child.tagName === "figure"),
+              ),
+            );
+            if (containsMediaElement) {
+              return <div className="my-2">{children}</div>;
+            }
+            return (
+              <p className="my-2.5 first:mt-0 last:mb-0 leading-[1.68] whitespace-pre-wrap break-words">
+                {children}
+              </p>
+            );
+          },
         }}
       >
         {content}

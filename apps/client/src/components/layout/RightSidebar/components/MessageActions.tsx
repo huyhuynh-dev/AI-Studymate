@@ -1,20 +1,34 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, ThumbsDown, ThumbsUp } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  Copy,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
 
 interface MessageActionsProps {
   content: string;
   /** Luôn hiện rõ ở tin nhắn AI cuối cùng; các tin nhắn cũ chỉ hiện nhẹ cho đến khi hover/focus */
   alwaysVisible?: boolean;
+  /** Số lượng nguồn trích dẫn được gắn ở nút mở Drawer cuối dòng */
+  sourcesCount?: number;
+  isSourcesOpen?: boolean;
+  onToggleSources?: () => void;
 }
 
-const actionBase =
-  "flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-[color,background-color,border-color,transform] duration-150 motion-reduce:transition-none select-none active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#4F46E5]";
+const ghostBtnBase =
+  "inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-[#777587] dark:text-[#9DA3AF] transition-[color,background-color,transform] duration-150 motion-reduce:transition-none select-none hover:bg-black/[0.05] dark:hover:bg-white/[0.07] hover:text-[#0B1C30] dark:hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#4F46E5]";
 
 export function MessageActions({
   content,
   alwaysVisible = true,
+  sourcesCount = 0,
+  isSourcesOpen = false,
+  onToggleSources,
 }: MessageActionsProps) {
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
@@ -41,27 +55,34 @@ export function MessageActions({
     setFeedback((prev) => (prev === value ? null : value));
 
   const visibilityClass =
-    alwaysVisible || feedback !== null || copied
+    alwaysVisible || feedback !== null || copied || isSourcesOpen
       ? "opacity-100"
-      : "opacity-60 group-hover/ai-msg:opacity-100 group-focus-within/ai-msg:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-150 motion-reduce:transition-none";
+      : "opacity-65 group-hover/ai-msg:opacity-100 group-focus-within/ai-msg:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity duration-150 motion-reduce:transition-none";
 
   return (
-    <div className={`flex flex-wrap items-center gap-1.5 pt-1 ${visibilityClass}`}>
+    <div
+      className={`flex flex-wrap items-center gap-1 pt-0.5 ${visibilityClass}`}
+    >
       <button
         type="button"
         onClick={handleCopy}
+        title={copied ? "Đã sao chép" : "Sao chép"}
         aria-label={copied ? "Đã sao chép nội dung" : "Sao chép nội dung"}
-        className={`${actionBase} border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#161922] text-[#777587] dark:text-[#9DA3AF] hover:text-[#0B1C30] dark:hover:text-white hover:bg-[#F8F9FF] dark:hover:bg-white/[0.06] shadow-2xs`}
+        className={ghostBtnBase}
       >
         {copied ? (
           <Check
             aria-hidden="true"
-            className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
+            className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
           />
         ) : (
-          <Copy aria-hidden="true" className="h-3 w-3" />
+          <Copy aria-hidden="true" className="h-3.5 w-3.5" />
         )}
-        <span>{copied ? "Đã sao chép" : "Sao chép"}</span>
+        {copied && (
+          <span className="text-emerald-600 dark:text-emerald-400">
+            Đã chép
+          </span>
+        )}
       </button>
 
       <button
@@ -70,13 +91,13 @@ export function MessageActions({
         aria-label="Hữu ích"
         aria-pressed={feedback === "up"}
         onClick={() => toggleFeedback("up")}
-        className={`${actionBase} px-2 ${
+        className={`${ghostBtnBase} px-1.5 ${
           feedback === "up"
-            ? "border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
-            : "border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#161922] text-[#777587] dark:text-[#9DA3AF] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.06] hover:text-emerald-600"
-        } shadow-2xs`}
+            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700"
+            : "hover:text-emerald-600 dark:hover:text-emerald-400"
+        }`}
       >
-        <ThumbsUp aria-hidden="true" className="h-3 w-3" />
+        <ThumbsUp aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
 
       <button
@@ -85,14 +106,40 @@ export function MessageActions({
         aria-label="Chưa chính xác"
         aria-pressed={feedback === "down"}
         onClick={() => toggleFeedback("down")}
-        className={`${actionBase} px-2 ${
+        className={`${ghostBtnBase} px-1.5 ${
           feedback === "down"
-            ? "border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400"
-            : "border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#161922] text-[#777587] dark:text-[#9DA3AF] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.06] hover:text-rose-600"
-        } shadow-2xs`}
+            ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:text-rose-700"
+            : "hover:text-rose-600 dark:hover:text-rose-400"
+        }`}
       >
-        <ThumbsDown aria-hidden="true" className="h-3 w-3" />
+        <ThumbsDown aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
+
+      {sourcesCount > 0 && onToggleSources && (
+        <>
+          <span
+            aria-hidden="true"
+            className="mx-0.5 text-xs text-slate-300 dark:text-neutral-700 select-none"
+          >
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={onToggleSources}
+            aria-expanded={isSourcesOpen}
+            aria-haspopup="dialog"
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tabular-nums transition-[color,background-color,border-color,transform] duration-150 motion-reduce:transition-none active:scale-95 focus-visible:outline-2 focus-visible:outline-[#4F46E5] select-none ${
+              isSourcesOpen
+                ? "border-[#4F46E5]/40 bg-[#EEF2FF] text-[#4F46E5] dark:bg-[#4F46E5]/20 dark:text-[#A5B4FC]"
+                : "border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-white/[0.04] text-[#464555] dark:text-[#CBD5E1] hover:border-[#4F46E5]/40 hover:text-[#4F46E5] dark:hover:text-[#A5B4FC]"
+            }`}
+          >
+            <BookOpen aria-hidden="true" className="h-3 w-3 shrink-0" />
+            <span>{sourcesCount} nguồn</span>
+            <ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0 opacity-75" />
+          </button>
+        </>
+      )}
     </div>
   );
 }

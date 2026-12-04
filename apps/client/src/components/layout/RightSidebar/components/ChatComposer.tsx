@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AlertCircle, ArrowUp, FileText, Mic, X } from "lucide-react";
+import { AlertCircle, ArrowUp, FileText, Mic, Square, X } from "lucide-react";
 import { useClickOutside } from "../hooks/useClickOutside";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder";
 import type { AttachedFile, ModelConfig, WorkspaceDoc } from "../types";
@@ -45,6 +45,14 @@ interface ChatComposerProps {
   contextTitle?: string;
   /** Khóa ngữ cảnh để tự động hủy ghi âm khi đổi phiên/cuộc trò chuyện */
   voiceResetKey?: string | null;
+  /** Thanh ngữ cảnh hợp nhất gắn ở đỉnh bên trong khung Composer */
+  topContextSlot?: React.ReactNode;
+  /** Trạng thái AI đang stream để đổi nút Gửi sang nút Dừng */
+  isStreaming?: boolean;
+  /** Callback dừng stream phản hồi hiện tại */
+  onStopStreaming?: () => void;
+  /** Cho phép focus ô nhập khi người dùng chọn Chỉnh sửa tin nhắn cũ */
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 export function ChatComposer({
@@ -64,8 +72,13 @@ export function ChatComposer({
   contextLabel,
   contextTitle,
   voiceResetKey,
+  topContextSlot,
+  isStreaming = false,
+  onStopStreaming,
+  inputRef,
 }: ChatComposerProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = inputRef ?? internalTextareaRef;
   const mentionContainerRef = useRef<HTMLDivElement>(null);
   const latestValueRef = useRef(value);
   latestValueRef.current = value;
@@ -293,8 +306,17 @@ export function ChatComposer({
   const hasChips = Boolean(contextLabel) || attachedFiles.length > 0;
 
   return (
-    <div className="shrink-0 px-4 pb-3 pt-2 select-none">
-      <div className="relative w-full rounded-[22px] border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] p-3.5 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[0_4px_20px_-4px_rgba(11,28,48,0.06)] focus-within:border-[#4F46E5] focus-within:ring-4 focus-within:ring-[#4F46E5]/12">
+    <div className="relative shrink-0 px-3.5 pb-3 pt-1 select-none">
+      {/* Lớp làm mờ chuyển tiếp cạnh trên giúp tin nhắn cuộn xuống tan dần thay vì bị cắt ngang */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-7 h-7 bg-gradient-to-t from-white via-white/85 to-transparent dark:from-[#12151C] dark:via-[#12151C]/85"
+      />
+
+      <div className="relative w-full rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[0_4px_20px_-4px_rgba(11,28,48,0.06)] focus-within:border-[#4F46E5] focus-within:ring-4 focus-within:ring-[#4F46E5]/10">
+        {topContextSlot}
+
+        <div className={topContextSlot ? "px-3.5 pb-2.5 pt-2" : "p-3.5"}>
         {/* Autocomplete Popup khi gõ '@' */}
         {mentionState?.isOpen && (
           <div
@@ -423,32 +445,45 @@ export function ChatComposer({
                 <Mic aria-hidden="true" className="h-4 w-4 stroke-[2]" />
               </IconButton>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (voiceError) clearVoiceError();
-                  onSend();
-                }}
-                disabled={!canSend}
-                aria-label="Gửi tin nhắn"
-                title={
-                  disabled
-                    ? "Đang gửi tin nhắn…"
-                    : isAnyFilePending
-                    ? "Gửi (sẽ tự động gửi khi tài liệu xử lý xong)"
-                    : "Gửi (Enter)"
-                }
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2 ${
-                  canSend
-                    ? "cursor-pointer bg-[#4F46E5] hover:bg-[#3525CD] text-white shadow-xs active:scale-95"
-                    : "cursor-not-allowed bg-[#E5EEFF] dark:bg-white/[0.06] text-[#777587] dark:text-neutral-500"
-                }`}
-              >
-                <ArrowUp aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
-              </button>
+              {isStreaming && onStopStreaming ? (
+                <button
+                  type="button"
+                  onClick={onStopStreaming}
+                  aria-label="Dừng phản hồi AI"
+                  title="Dừng trả lời"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#0B1C30] text-white shadow-xs transition-[background-color,transform] duration-150 motion-reduce:transition-none hover:bg-[#1E293B] dark:bg-white dark:text-[#0B1C30] dark:hover:bg-neutral-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2"
+                >
+                  <Square aria-hidden="true" className="h-3 w-3 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (voiceError) clearVoiceError();
+                    onSend();
+                  }}
+                  disabled={!canSend}
+                  aria-label="Gửi tin nhắn"
+                  title={
+                    disabled
+                      ? "Đang gửi tin nhắn…"
+                      : isAnyFilePending
+                      ? "Gửi (sẽ tự động gửi khi tài liệu xử lý xong)"
+                      : "Gửi (Enter)"
+                  }
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2 ${
+                    canSend
+                      ? "cursor-pointer bg-[#4F46E5] hover:bg-[#3525CD] text-white shadow-xs active:scale-95"
+                      : "cursor-not-allowed bg-[#E5EEFF] dark:bg-white/[0.06] text-[#777587] dark:text-neutral-500"
+                  }`}
+                >
+                  <ArrowUp aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
+                </button>
+              )}
             </div>
           </div>
         )}
+        </div>
       </div>
 
       <p className="mt-2 text-center text-[10.5px] text-[#777587] dark:text-neutral-500">

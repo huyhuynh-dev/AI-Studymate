@@ -147,7 +147,7 @@ export function MutationResultCard({
   };
 
   return (
-    <div className="my-2 space-y-2 rounded-2xl border border-[#C7D2FE]/80 dark:border-[#4F46E5]/30 bg-[#F8FAFF] dark:bg-white/[0.03] p-3 text-xs text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs">
+    <div className="my-2 space-y-2 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] p-3 text-xs text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <CheckCircle2
@@ -159,7 +159,7 @@ export function MutationResultCard({
           />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-md bg-[#EEF2FF] dark:bg-[#4F46E5]/25 px-1.5 py-0.5 text-[10px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+              <span className="rounded-md bg-slate-100 dark:bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-[#464555] dark:text-[#CBD5E1]">
                 {DONE_BADGES[toolName] || "AI Action"}
               </span>
               {isUndone && (

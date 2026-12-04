@@ -956,9 +956,25 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studymate-doc-editor .studymate-citation-highlight {
+  .studymate-doc-editor .studymate-citation-highlight,
+  [data-active-citation-highlight="true"] {
     animation: none;
   }
+}
+
+@keyframes studymatePdfHighlightPulse {
+  0% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.35), 0 0 18px rgba(245, 158, 11, 0.35);
+    transform: scale(1.015);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0), 0 0 15px rgba(245, 158, 11, 0.25);
+    transform: scale(1);
+  }
+}
+
+[data-active-citation-highlight="true"] {
+  animation: studymatePdfHighlightPulse 1s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 /* Cô lập vùng SuperDoc khỏi typography toàn cục của StudyMate và hỗ trợ Stage + Sticky Ruler */

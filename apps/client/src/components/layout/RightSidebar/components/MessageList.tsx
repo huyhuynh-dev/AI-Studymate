@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Lightbulb, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowDown, CornerDownRight, RotateCw, X } from "lucide-react";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import { ASSISTANT_NAME } from "../constants";
 import type { AgentStatusEvent, ChatMessage } from "../types";
@@ -13,6 +13,10 @@ interface MessageListProps {
   messages: ChatMessage[];
   isLoading?: boolean;
   liveAgentStatus?: AgentStatusEvent | null;
+  chatError?: Error | null;
+  onRetryError?: () => void;
+  onDismissError?: () => void;
+  onEditUserPrompt?: (promptText: string) => void;
   suggestions?: string[];
   isLoadingSuggestions?: boolean;
   onSelectSuggestion?: (suggestion: string) => void;
@@ -38,6 +42,10 @@ export function MessageList({
   messages,
   isLoading,
   liveAgentStatus = null,
+  chatError = null,
+  onRetryError,
+  onDismissError,
+  onEditUserPrompt,
   suggestions = [],
   isLoadingSuggestions = false,
   onSelectSuggestion,
@@ -102,7 +110,7 @@ export function MessageList({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-6 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {messages.map((msg, index) => {
           const isLastAssistantMessage =
@@ -113,7 +121,7 @@ export function MessageList({
           return (
             <div key={msg.id} className="space-y-2.5">
               {msg.role === "user" ? (
-                <UserMessage message={msg} />
+                <UserMessage message={msg} onEdit={onEditUserPrompt} />
               ) : (
                 <AiMessage
                   message={msg}
@@ -149,23 +157,23 @@ export function MessageList({
                   {!isLoadingSuggestions &&
                     suggestions.length > 0 &&
                     onSelectSuggestion && (
-                      <div className="space-y-2">
+                      <div className="space-y-1.5 pt-1">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-[#777587] dark:text-[#9DA3AF]">
-                          Gợi ý câu hỏi tiếp theo
+                          Gợi ý tiếp theo
                         </p>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="divide-y divide-[#E5EEFF]/70 dark:divide-white/[0.06]">
                           {suggestions.map((item, sIdx) => (
                             <button
                               key={`${item}-${sIdx}`}
                               type="button"
                               onClick={() => onSelectSuggestion(item)}
-                              className="flex cursor-pointer items-center gap-1.5 rounded-full border border-[#C7D2FE] dark:border-[#4F46E5]/30 bg-[#EEF2FF] dark:bg-[#4F46E5]/15 px-3.5 py-1.5 text-left text-xs font-semibold text-[#4F46E5] dark:text-[#818CF8] shadow-2xs transition-[background-color,border-color,transform] duration-150 motion-reduce:transition-none hover:bg-[#E0E7FF] dark:hover:bg-[#4F46E5]/25 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                              className="group flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-2 text-left text-[12.5px] font-medium text-[#464555] dark:text-[#CBD5E1] transition-colors hover:bg-[#F8FAFC] dark:hover:bg-white/[0.04] hover:text-[#4F46E5] dark:hover:text-[#A5B4FC] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
                             >
-                              <Lightbulb
+                              <CornerDownRight
                                 aria-hidden="true"
-                                className="h-3.5 w-3.5 shrink-0 text-[#4F46E5] dark:text-[#818CF8]"
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#777587] group-hover:text-[#4F46E5] dark:group-hover:text-[#A5B4FC]"
                               />
-                              <span>{item}</span>
+                              <span className="leading-snug">{item}</span>
                             </button>
                           ))}
                         </div>
@@ -187,30 +195,74 @@ export function MessageList({
                   {ASSISTANT_NAME}
                 </span>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-[20px] rounded-tl-[4px] border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#161922] px-4 py-2.5 text-xs font-medium text-[#4F46E5] dark:text-[#818CF8] shadow-xs">
-                <Loader2
+              <div className="flex items-center gap-2.5 py-1 text-xs font-medium text-[#5E5C6E] dark:text-[#9DA3AF]">
+                <span
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+                  className="inline-block h-2 w-2 rounded-full bg-[#4F46E5] animate-pulse motion-reduce:animate-none"
                 />
                 <span>{localizedPendingStatus}</span>
               </div>
             </div>
           )}
 
+        {chatError && !isLoading && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/85 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+              <AlertCircle
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              />
+              <div className="min-w-0">
+                <p className="font-semibold">
+                  Không thể nhận phản hồi từ StudyMate AI
+                </p>
+                <p className="mt-0.5 truncate text-[11px] opacity-85">
+                  {chatError.message || "Kết nối bị gián đoạn. Vui lòng thử lại."}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onRetryError && (
+                <button
+                  type="button"
+                  onClick={onRetryError}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#4F46E5] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#3525CD] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-colors"
+                >
+                  <RotateCw aria-hidden="true" className="h-3 w-3" />
+                  <span>Thử lại</span>
+                </button>
+              )}
+              {onDismissError && (
+                <button
+                  type="button"
+                  onClick={onDismissError}
+                  aria-label="Đóng thông báo lỗi"
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-amber-700/80 hover:bg-amber-200/50 dark:text-amber-300 dark:hover:bg-amber-900/50 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                >
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div ref={endRef} />
       </div>
 
-      {/* Nút nổi cuộn xuống cuối khi người dùng đang đọc lịch sử phía trên */}
+      {/* Nút tròn nhỏ nổi cuộn xuống cuối khi người dùng đang đọc lịch sử phía trên */}
       {showScrollDownPill && messages.length > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex justify-center">
           <button
             type="button"
             onClick={() => scrollToLatest("smooth")}
             aria-label="Cuộn xuống tin nhắn mới nhất"
-            className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E5EEFF] dark:border-white/[0.15] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-md px-3 py-1.5 text-[11px] font-semibold text-[#0B1C30] dark:text-white shadow-lg hover:border-[#4F46E5]/50 hover:text-[#4F46E5] dark:hover:text-[#A5B4FC] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-[color,border-color,transform] duration-150 motion-reduce:transition-none"
+            title="Xuống cuối"
+            className="pointer-events-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#E5EEFF] dark:border-white/[0.15] bg-white/95 dark:bg-[#1B1F2A]/95 backdrop-blur-md text-[#0B1C30] dark:text-white shadow-md hover:border-[#4F46E5]/50 hover:text-[#4F46E5] dark:hover:text-[#A5B4FC] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-[color,border-color,transform] duration-150 motion-reduce:transition-none"
           >
-            <ArrowDown aria-hidden="true" className="h-3 w-3" />
-            <span>Xuống cuối</span>
+            <ArrowDown aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       )}
