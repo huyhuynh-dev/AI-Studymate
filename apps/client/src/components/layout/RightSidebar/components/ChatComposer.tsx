@@ -51,7 +51,7 @@ export function ChatComposer({
   value,
   onChange,
   onSend,
-  placeholder = "Hỏi AI bất cứ điều gì về tài liệu…\nGõ @ để gắn tài liệu",
+  placeholder = "Hỏi AI hoặc gõ @ để gắn tài liệu…",
   disabled = false,
   attachedFiles,
   onRemoveFile,
@@ -299,9 +299,9 @@ export function ChatComposer({
         {mentionState?.isOpen && (
           <div
             ref={mentionContainerRef}
-            className="absolute bottom-full left-0 z-50 mb-2 w-72 max-w-[calc(100vw-32px)] rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-100 select-none"
+            className="absolute bottom-full left-0 z-50 mb-2 w-72 max-w-full rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-100 motion-reduce:animate-none select-none"
           >
-            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#777587] dark:text-neutral-400 select-none">
+            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#777587] dark:text-[#9DA3AF] select-none">
               Đính kèm tài liệu
             </div>
 
@@ -312,7 +312,7 @@ export function ChatComposer({
                   : "Không tìm thấy tài liệu phù hợp"}
               </div>
             ) : (
-              <div className="max-h-48 space-y-0.5 overflow-y-auto pr-0.5">
+              <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
                 {matchingMentionDocs.map((doc, idx) => {
                   const isSelected = idx === mentionIndex;
                   const isAttached = attachedFiles.some(
@@ -325,13 +325,14 @@ export function ChatComposer({
                       type="button"
                       onMouseEnter={() => setMentionIndex(idx)}
                       onClick={() => handleSelectMentionDoc(doc)}
-                      className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[#4F46E5] ${
                         isSelected
                           ? "bg-[#EEF2FF] dark:bg-[#4F46E5]/20 font-bold text-[#4F46E5] dark:text-[#818CF8]"
                           : "text-[#464555] dark:text-[#EFF0F6] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.04]"
                       }`}
                     >
                       <FileText
+                        aria-hidden="true"
                         className={`h-3.5 w-3.5 shrink-0 ${
                           isSelected ? "text-[#4F46E5] dark:text-[#818CF8]" : "text-[#777587]"
                         }`}
@@ -387,7 +388,7 @@ export function ChatComposer({
           onChange={handleTextChange}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
-          rows={2}
+          rows={1}
           placeholder={placeholder}
           aria-label="Nhập câu hỏi"
           className="block max-h-40 min-h-11 w-full resize-none overflow-y-auto wrap-break-word bg-transparent text-[13.5px] leading-relaxed text-[#0B1C30] dark:text-[#EFF0F6] placeholder-[#777587] dark:placeholder-neutral-500 outline-none select-text"

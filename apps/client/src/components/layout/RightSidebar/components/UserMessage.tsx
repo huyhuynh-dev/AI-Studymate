@@ -42,7 +42,10 @@ export const UserMessage = React.memo(function UserMessage({
               key={`${name}-${i}`}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] px-2.5 py-1 text-[11px] font-semibold text-[#464555] dark:text-[#EFF0F6] shadow-2xs"
             >
-              <FileText className="h-3 w-3 shrink-0 text-[#4F46E5] dark:text-[#818CF8]" />
+              <FileText
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 text-[#4F46E5] dark:text-[#818CF8]"
+              />
               <span className="max-w-[140px] truncate" title={name}>
                 {name}
               </span>
@@ -57,7 +60,7 @@ export const UserMessage = React.memo(function UserMessage({
         </div>
       )}
       {message.timestamp && (
-        <span className="text-[10px] text-[#777587] dark:text-neutral-500 font-medium pr-1">
+        <span className="tabular-nums text-[10px] font-medium text-[#777587] dark:text-neutral-500 pr-1">
           {message.timestamp}
         </span>
       )}

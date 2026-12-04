@@ -184,7 +184,7 @@ export function ToolApprovalCard({
             <FileDiff className="h-3.5 w-3.5 text-[#4F46E5]" />
             <span>Xem trước thay đổi (Diff Preview)</span>
           </div>
-          <pre className="max-h-48 overflow-auto p-2.5 font-mono text-[11px] leading-relaxed">
+          <pre className="max-h-48 overflow-auto overscroll-contain p-2.5 font-mono text-[11px] leading-relaxed">
             {resolvedDiff.split("\n").map((line, idx) => {
               const colorClass = line.startsWith("+")
                 ? "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10"
@@ -208,18 +208,18 @@ export function ToolApprovalCard({
           type="button"
           disabled={submittedChoice !== null}
           onClick={() => handleDecision(false)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-white/[0.04] px-3 py-1.5 text-[11.5px] font-semibold text-[#464555] dark:text-neutral-200 hover:border-rose-300 hover:text-rose-600 disabled:opacity-50 transition-all"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-white/[0.04] px-3 py-1.5 text-[11.5px] font-semibold text-[#464555] dark:text-neutral-200 hover:border-rose-300 hover:text-rose-600 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#4F46E5] disabled:opacity-50 transition-[color,border-color,transform] duration-150 motion-reduce:transition-none"
         >
-          <X className="h-3.5 w-3.5" />
+          <X aria-hidden="true" className="h-3.5 w-3.5" />
           <span>Từ chối</span>
         </button>
         <button
           type="button"
           disabled={submittedChoice !== null}
           onClick={() => handleDecision(true)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#4F46E5] px-3.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50 shadow-xs transition-all active:scale-95"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#4F46E5] px-3.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50 shadow-xs transition-[background-color,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
         >
-          <Check className="h-3.5 w-3.5" />
+          <Check aria-hidden="true" className="h-3.5 w-3.5" />
           <span>Cho phép thực hiện</span>
         </button>
       </div>

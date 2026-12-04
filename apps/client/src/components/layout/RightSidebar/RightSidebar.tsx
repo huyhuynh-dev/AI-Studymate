@@ -36,10 +36,14 @@ import { BackgroundJobsTray } from "./components/BackgroundJobsTray";
 import { ChatComposer } from "./components/ChatComposer";
 import { ChatHeader } from "./components/ChatHeader";
 import { EmptyState } from "./components/EmptyState";
+import { FullscreenHistoryRail } from "./components/FullscreenHistoryRail";
 import { MessageList } from "./components/MessageList";
+import { UnifiedContextBar } from "./components/UnifiedContextBar";
 import { WordAgentContextBar } from "./components/WordAgentContextBar";
-import { WorkspaceContextPill } from "./components/WorkspaceContextPill";
-import { WebSourcesPill } from "./components/WebSourcesPill";
+import { SidebarPopoverProvider } from "./hooks/useSidebarPopoverCoordinator";
+import { usePendingAttachmentSender } from "./hooks/usePendingAttachmentSender";
+import { useSidebarResize } from "./hooks/useSidebarResize";
+import { useWordAgentStreamSync } from "./hooks/useWordAgentStreamSync";
 import { ChevronLeft, ExternalLink, FileText, Globe, Loader2 } from "lucide-react";
 import {
   getWebSourceDomain,
@@ -245,15 +249,6 @@ export default function RightSidebar({
   const [isCreatingSession, setIsCreatingSession] = useState(false);
   const [, setIsLoadingMessages] = useState(false);
 
-  /** Quản lý lượt gửi tin đang chờ tài liệu tải lên hoặc xử lý hoàn tất */
-  const [pendingSubmission, setPendingSubmission] = useState<{
-    text: string;
-    attachedFiles: AttachedFile[];
-    sessionId: string;
-    isNewChat: boolean;
-    timestamp: number;
-  } | null>(null);
-
   // ── Resizable, Fullscreen & Side-panel Source Reader states ──
   const { sidePanelTarget, closeSidePanelCitation } = useCitationNavigation();
   const { pendingAskRequest, consumeAskRequest, setIsAiResponding } = useAskAi();
@@ -324,22 +319,31 @@ export default function RightSidebar({
   pushPerformActionToActiveEditorRef.current = pushPerformActionToActiveEditor;
   const syncWordSnapshotRef = useRef(syncAgentSnapshotFromServer);
   syncWordSnapshotRef.current = syncAgentSnapshotFromServer;
-  const completedStreamToolCallIdsRef = useRef<Set<string>>(new Set());
-  const lastStreamedInputSignatureRef = useRef<Map<string, string>>(new Map());
-  const dispatchedPerformActionIdsRef = useRef<Set<string>>(new Set());
-  const browserHandledPerformActionIdsRef = useRef<Set<string>>(new Set());
-  const pendingWordSyncRef = useRef<{
-    documentId: string;
-    changeMode?: "tracked" | "direct";
-    count: number;
-    requiresSnapshotReload: boolean;
-  } | null>(null);
-  const [sidebarWidth, setSidebarWidth] = useState<number>(384);
-  const sidebarWidthRef = useRef<number>(384);
-  sidebarWidthRef.current = sidebarWidth;
-  const prePdfWidthRef = useRef<number | null>(null);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const sidebarContainerRef = useRef<HTMLElement | null>(null);
+  const chatHeaderRef = useRef<HTMLElement | null>(null);
+  const enqueueWordSyncPayloadRef = useRef<
+    ((payload: {
+      resource?: string;
+      entityId?: string;
+      changeMode?: "tracked" | "direct";
+      count?: number;
+      requiresSnapshotReload?: boolean;
+    }) => void) | null
+  >(null);
+
+  const {
+    sidebarWidth,
+    minSidebarWidth,
+    maxSidebarWidth,
+    isDragging,
+    isMobileViewport,
+    handleSeparatorPointerDown,
+    handleSeparatorKeyDown,
+  } = useSidebarResize({ sidePanelTarget });
+
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isFullscreenHistoryOpen, setIsFullscreenHistoryOpen] =
+    useState<boolean>(true);
   const [mounted, setMounted] = useState<boolean>(false);
   const [dismissedSidePanelCitationNonce, setDismissedSidePanelCitationNonce] =
     useState<number | null>(null);
@@ -368,58 +372,6 @@ export default function RightSidebar({
     setMounted(true);
   }, []);
 
-  // Tự động nới rộng cột phải (~480–540px) khi mở xem nguồn PDF và trả về độ rộng cũ khi đóng
-  useEffect(() => {
-    if (sidePanelTarget) {
-      if (prePdfWidthRef.current === null) {
-        prePdfWidthRef.current = sidebarWidthRef.current;
-      }
-      const targetWidth =
-        typeof window !== "undefined"
-          ? Math.min(Math.max(480, Math.floor(window.innerWidth * 0.44)), 540)
-          : 500;
-      if (sidebarWidthRef.current < targetWidth) {
-        setSidebarWidth(targetWidth);
-      }
-    } else if (prePdfWidthRef.current !== null) {
-      setSidebarWidth(prePdfWidthRef.current);
-      prePdfWidthRef.current = null;
-    }
-  }, [sidePanelTarget]);
-
-  // Xử lý bắt đầu kéo chuột dãn chiều rộng
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isDragging) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const maxWidth = Math.floor(window.innerWidth * 0.6);
-      const minWidth = 320;
-      const newWidth = Math.min(maxWidth, Math.max(minWidth, window.innerWidth - e.clientX));
-      setSidebarWidth(newWidth);
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-    document.body.style.userSelect = "none";
-    document.body.style.cursor = "col-resize";
-
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-      document.body.style.userSelect = "";
-      document.body.style.cursor = "";
-    };
-  }, [isDragging]);
-
   // Hỗ trợ phím ESC để thoát nhanh toàn màn hình hoặc đóng trình xem nguồn bên phải
   useEffect(() => {
     if (!isFullscreen && !isSidePanelOpen) return;
@@ -438,16 +390,6 @@ export default function RightSidebar({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFullscreen, isSidePanelOpen, closeSidePanelCitation]);
-
-  // Đảm bảo chiều rộng không vượt quá 60% khi resize cửa sổ
-  useEffect(() => {
-    const handleResize = () => {
-      const maxWidth = Math.floor(window.innerWidth * 0.6);
-      setSidebarWidth((prev) => Math.min(prev, Math.max(320, maxWidth)));
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
 
   // ── Follow-up Suggestions state ──
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -676,20 +618,7 @@ export default function RightSidebar({
           payload.resource === "word-document" &&
           typeof payload.entityId === "string"
         ) {
-          const prev = pendingWordSyncRef.current;
-          const isSameDoc = prev?.documentId === payload.entityId;
-          const nextRequiresReload =
-            payload.requiresSnapshotReload === true
-              ? true
-              : payload.requiresSnapshotReload === false
-                ? (isSameDoc ? prev.requiresSnapshotReload : false)
-                : true;
-          pendingWordSyncRef.current = {
-            documentId: payload.entityId,
-            changeMode: payload.changeMode ?? (isSameDoc ? prev.changeMode : undefined),
-            count: (isSameDoc ? prev.count : 0) + (payload.count ?? 1),
-            requiresSnapshotReload: nextRequiresReload,
-          };
+          enqueueWordSyncPayloadRef.current?.(payload);
         }
       }
     },
@@ -746,6 +675,137 @@ export default function RightSidebar({
   if (chatError) {
     console.warn("[RightSidebar] Trạng thái chatError:", chatError);
   }
+
+  const {
+    resetCompletedStreamTools,
+    markHistoryStreamToolsCompleted,
+    enqueueWordSyncPayload,
+  } = useWordAgentStreamSync({
+    messages,
+    status,
+    activeWordContextRef,
+    streamTextToActiveEditorRef,
+    pushPerformActionToActiveEditorRef,
+    syncWordSnapshotRef,
+  });
+  enqueueWordSyncPayloadRef.current = enqueueWordSyncPayload;
+
+  /** Gửi tin nhắn thực tế kèm danh sách documentId đã sẵn sàng */
+  const executeDirectSend = useCallback(
+    async (
+      text: string,
+      sessionId: string,
+      filesToSend: AttachedFile[],
+      isNewChat: boolean
+    ) => {
+      // Trích xuất danh sách documentId từ các tài liệu đã hoàn tất xử lý (ready)
+      const readyDocIds = filesToSend
+        .filter((f) => f.documentId && f.status === "ready")
+        .map((f) => f.documentId as string);
+
+      pendingAttachedDocIdsRef.current = readyDocIds;
+      const attachedNames = filesToSend
+        .filter((f) => f.status !== "error")
+        .map((f) => f.name);
+
+      setInputValue("");
+      clearFiles();
+
+      console.log("[RightSidebar] Chuẩn bị gửi tin nhắn AI:", {
+        text,
+        sessionId,
+        conversationId,
+        readyDocIds,
+      });
+
+      onSendMessage?.(text, sessionId, {
+        model: modelConfig.modelId,
+        effort: modelConfig.effort,
+        thinking: modelConfig.thinking,
+        attachedFiles: filesToSend,
+      });
+
+      const wordContext = activeWordContextRef.current;
+      if (wordContext?.documentId) {
+        try {
+          const dirtyBlob = await exportWordSnapshotRef.current(
+            wordContext.documentId
+          );
+          if (dirtyBlob) {
+            await documentsApi.stageAgentWorkingSnapshot(
+              wordContext.documentId,
+              dirtyBlob
+            );
+          }
+        } catch (stageErr) {
+          console.warn(
+            "[RightSidebar] Không thể đồng bộ bản nháp Word trước khi gửi AI:",
+            stageErr
+          );
+        }
+      }
+
+      console.log("[RightSidebar] Kích hoạt aiSendMessage({ text })...");
+      const sendPromise = aiSendMessage({
+        text,
+        metadata: { attachedFiles: attachedNames },
+      } as any);
+
+      if (attachedNames.length > 0) {
+        setMessages((prev) => {
+          const lastUserIdx = prev.map((m) => m.role).lastIndexOf("user");
+          if (lastUserIdx === -1) return prev;
+          const updated = [...prev];
+          updated[lastUserIdx] = {
+            ...updated[lastUserIdx],
+            attachedFiles: attachedNames,
+            metadata: {
+              ...(updated[lastUserIdx] as any)?.metadata,
+              attachedFiles: attachedNames,
+            },
+          } as any;
+          return updated;
+        });
+      }
+
+      await sendPromise;
+      console.log("[RightSidebar] aiSendMessage đã gọi xong.");
+
+      // Nếu là phiên mới, sau 1.2s kích hoạt tải lại tiêu đề mới do Ollama cập nhật ngầm
+      if (isNewChat) {
+        setTimeout(() => {
+          refreshSessions();
+        }, 1200);
+      }
+    },
+    [
+      conversationId,
+      clearFiles,
+      onSendMessage,
+      modelConfig,
+      aiSendMessage,
+      setMessages,
+      refreshSessions,
+    ]
+  );
+
+  const handleRestoreDraft = useCallback(
+    (text: string, files: AttachedFile[]) => {
+      setInputValue(text);
+      restoreFiles(files);
+    },
+    [restoreFiles]
+  );
+
+  const {
+    pendingSubmission,
+    setPendingSubmission,
+    handleCancelPendingSubmission,
+  } = usePendingAttachmentSender({
+    documents,
+    onRestoreDraft: handleRestoreDraft,
+    onExecuteDirectSend: executeDirectSend,
+  });
 
   const isSending =
     status === "submitted" ||
@@ -861,7 +921,7 @@ export default function RightSidebar({
     setSuggestions([]);
     setIsLoadingSuggestions(false);
     setLiveAgentStatus(null);
-    completedStreamToolCallIdsRef.current.clear();
+    resetCompletedStreamTools();
     setMessages([]);
     setInputValue("");
     clearFiles();
@@ -870,7 +930,13 @@ export default function RightSidebar({
         `studymate:active-session:${conversationId}`
       );
     }
-  }, [setMessages, clearFiles, conversationId]);
+  }, [
+    setPendingSubmission,
+    resetCompletedStreamTools,
+    setMessages,
+    clearFiles,
+    conversationId,
+  ]);
 
   const handleNewChat = useCallback(() => {
     resetChatUiState();
@@ -918,22 +984,7 @@ export default function RightSidebar({
           ...m,
           attachedFiles: m.attachedFiles || m.metadata?.attachedFiles,
         }));
-        const historyToolIds = new Set<string>();
-        for (const msg of normalized) {
-          if (!Array.isArray(msg?.parts)) continue;
-          for (const rawPart of msg.parts) {
-            if (
-              rawPart &&
-              typeof rawPart.toolCallId === "string" &&
-              (rawPart.type === "tool-superdoc_stream_text" ||
-                (rawPart.type === "dynamic-tool" &&
-                  rawPart.toolName === "superdoc_stream_text"))
-            ) {
-              historyToolIds.add(rawPart.toolCallId);
-            }
-          }
-        }
-        completedStreamToolCallIdsRef.current = historyToolIds;
+        markHistoryStreamToolsCompleted(normalized);
         setMessages(normalized);
       } catch (err) {
         console.error("Lỗi khi tải lịch sử tin nhắn:", err);
@@ -941,7 +992,13 @@ export default function RightSidebar({
         setIsLoadingMessages(false);
       }
     },
-    [setMessages, conversationId, effectiveSubjectId]
+    [
+      setPendingSubmission,
+      markHistoryStreamToolsCompleted,
+      setMessages,
+      conversationId,
+      effectiveSubjectId,
+    ]
   );
 
   // Tự động phục hồi phiên chat đang mở: ưu tiên sessionStorage của tab, fallback từ server xuyên thiết bị
@@ -1002,208 +1059,6 @@ export default function RightSidebar({
     },
     [deleteSession, activeChatId, handleNewChat]
   );
-
-  /** Gửi tin nhắn thực tế kèm danh sách documentId đã sẵn sàng */
-  const executeDirectSend = useCallback(
-    async (
-      text: string,
-      sessionId: string,
-      filesToSend: AttachedFile[],
-      isNewChat: boolean
-    ) => {
-      // Trích xuất danh sách documentId từ các tài liệu đã hoàn tất xử lý (ready)
-      const readyDocIds = filesToSend
-        .filter((f) => f.documentId && f.status === "ready")
-        .map((f) => f.documentId as string);
-
-      pendingAttachedDocIdsRef.current = readyDocIds;
-      const attachedNames = filesToSend
-        .filter((f) => f.status !== "error")
-        .map((f) => f.name);
-
-      setInputValue("");
-      clearFiles();
-
-      console.log("[RightSidebar] Chuẩn bị gửi tin nhắn AI:", {
-        text,
-        sessionId,
-        conversationId,
-        readyDocIds,
-      });
-
-      onSendMessage?.(text, sessionId, {
-        model: modelConfig.modelId,
-        effort: modelConfig.effort,
-        thinking: modelConfig.thinking,
-        attachedFiles: filesToSend,
-      });
-
-      const wordContext = activeWordContextRef.current;
-      if (wordContext?.documentId) {
-        try {
-          const dirtyBlob = await exportWordSnapshotRef.current(
-            wordContext.documentId
-          );
-          if (dirtyBlob) {
-            await documentsApi.stageAgentWorkingSnapshot(
-              wordContext.documentId,
-              dirtyBlob
-            );
-          }
-        } catch (stageErr) {
-          console.warn(
-            "[RightSidebar] Không thể đồng bộ bản nháp Word trước khi gửi AI:",
-            stageErr
-          );
-        }
-      }
-
-      console.log("[RightSidebar] Kích hoạt aiSendMessage({ text })...");
-      const sendPromise = aiSendMessage({
-        text,
-        metadata: { attachedFiles: attachedNames },
-      } as any);
-
-      if (attachedNames.length > 0) {
-        setMessages((prev) => {
-          const lastUserIdx = prev.map((m) => m.role).lastIndexOf("user");
-          if (lastUserIdx === -1) return prev;
-          const updated = [...prev];
-          updated[lastUserIdx] = {
-            ...updated[lastUserIdx],
-            attachedFiles: attachedNames,
-            metadata: {
-              ...(updated[lastUserIdx] as any)?.metadata,
-              attachedFiles: attachedNames,
-            },
-          } as any;
-          return updated;
-        });
-      }
-
-      await sendPromise;
-      console.log("[RightSidebar] aiSendMessage đã gọi xong.");
-
-      // Nếu là phiên mới, sau 1.2s kích hoạt tải lại tiêu đề mới do Ollama cập nhật ngầm
-      if (isNewChat) {
-        setTimeout(() => {
-          refreshSessions();
-        }, 1200);
-      }
-    },
-    [
-      conversationId,
-      clearFiles,
-      onSendMessage,
-      modelConfig,
-      aiSendMessage,
-      setMessages,
-      refreshSessions,
-    ]
-  );
-
-  /** Hủy lượt gửi đang hoãn và hoàn trả câu hỏi vào ô soạn thảo */
-  const handleCancelPendingSubmission = useCallback(() => {
-    if (!pendingSubmission) return;
-    setInputValue(pendingSubmission.text);
-    restoreFiles(pendingSubmission.attachedFiles);
-    setPendingSubmission(null);
-  }, [pendingSubmission, restoreFiles]);
-
-  /** 1. Timeout watcher: Tự động hủy trạng thái chờ và hoàn trả ô soạn thảo nếu quá thời gian cho phép */
-  useEffect(() => {
-    if (!pendingSubmission) return;
-
-    const timer = setTimeout(() => {
-      console.warn(
-        `[RightSidebar] Quá thời gian chờ (${ATTACHMENT_PROCESSING_TIMEOUT_MS / 1000}s) xử lý tài liệu. Tự động hủy gửi hoãn và hoàn trả nội dung.`
-      );
-      setInputValue(pendingSubmission.text);
-      restoreFiles(pendingSubmission.attachedFiles);
-      setPendingSubmission(null);
-    }, ATTACHMENT_PROCESSING_TIMEOUT_MS);
-
-    return () => clearTimeout(timer);
-  }, [pendingSubmission, restoreFiles]);
-
-  /** 2. Readiness & failure watcher: Theo dõi cập nhật danh sách documents (SWR Polling) để kích hoạt gửi thật */
-  useEffect(() => {
-    if (!pendingSubmission) return;
-
-    const targetFiles = pendingSubmission.attachedFiles;
-    const docMap = new Map((documents || []).map((d) => [d.id, d]));
-
-    let anyFailed = false;
-    let failedDocName = "";
-    let failErrorMsg = "";
-    let allReady = true;
-
-    const updatedFiles: AttachedFile[] = targetFiles.map((file) => {
-      // Trường hợp 1: Tệp đã có documentId
-      if (file.documentId) {
-        const doc = docMap.get(file.documentId);
-        if (doc) {
-          if (doc.ocr_status === "failed" || doc.embed_status === "failed") {
-            anyFailed = true;
-            failedDocName = file.name;
-            failErrorMsg = doc.processing_error || "Xử lý trích xuất văn bản hoặc chỉ mục thất bại";
-            return { ...file, status: "error", errorMessage: failErrorMsg };
-          }
-          if (doc.ocr_status === "done" && doc.embed_status === "done") {
-            return { ...file, status: "ready" };
-          }
-          allReady = false;
-          return { ...file, status: "processing" };
-        }
-        allReady = false;
-        return file;
-      }
-
-      // Trường hợp 2: Tệp đang upload dở từ máy (chưa có documentId), tìm kiếm trong documents vừa được tạo cùng tên
-      const matchedByName = documents?.find(
-        (d) =>
-          d.file_name === file.name &&
-          Math.abs(new Date(d.created_at).getTime() - pendingSubmission.timestamp) < ATTACHMENT_PROCESSING_TIMEOUT_MS
-      );
-
-      if (matchedByName) {
-        if (matchedByName.ocr_status === "failed" || matchedByName.embed_status === "failed") {
-          anyFailed = true;
-          failedDocName = file.name;
-          failErrorMsg = matchedByName.processing_error || "Xử lý trích xuất văn bản hoặc chỉ mục thất bại";
-          return { ...file, documentId: matchedByName.id, status: "error", errorMessage: failErrorMsg };
-        }
-        if (matchedByName.ocr_status === "done" && matchedByName.embed_status === "done") {
-          return { ...file, documentId: matchedByName.id, status: "ready" };
-        }
-        allReady = false;
-        return { ...file, documentId: matchedByName.id, status: "processing" };
-      }
-
-      allReady = false;
-      return file;
-    });
-
-    if (anyFailed) {
-      console.warn(`[RightSidebar] Tệp "${failedDocName}" bị lỗi khi xử lý: ${failErrorMsg}. Hủy lượt gửi tự động.`);
-      setInputValue(pendingSubmission.text);
-      restoreFiles(updatedFiles);
-      setPendingSubmission(null);
-      return;
-    }
-
-    if (allReady) {
-      console.log("[RightSidebar] Tất cả tệp đính kèm đã sẵn sàng (ready). Bắt đầu gửi request AI thật sự...");
-      const currentSubmission = pendingSubmission;
-      setPendingSubmission(null);
-      void executeDirectSend(
-        currentSubmission.text,
-        currentSubmission.sessionId,
-        updatedFiles,
-        currentSubmission.isNewChat
-      );
-    }
-  }, [pendingSubmission, documents, restoreFiles, executeDirectSend]);
 
   const sendMessage = useCallback(
     async (rawText: string) => {
@@ -1386,160 +1241,6 @@ export default function RightSidebar({
     sendMessage,
   ]);
 
-  // Đẩy trực tiếp token của superdoc_stream_text & action tương thích sang BrowserDocumentApi,
-  // đồng thời gom workspace sync về cuối lượt stream để tránh giật / reload giữa chừng.
-  useEffect(() => {
-    const wordCtx = activeWordContextRef.current;
-    if (!wordCtx?.documentId) return;
-
-    const lastMessage = messages[messages.length - 1];
-    const assistantParts =
-      lastMessage &&
-      lastMessage.role === "assistant" &&
-      Array.isArray(lastMessage.parts)
-        ? lastMessage.parts
-        : null;
-
-    if (assistantParts) {
-      for (const rawPart of assistantParts) {
-        const part = rawPart as {
-          type?: string;
-          toolName?: string;
-          toolCallId?: string;
-          state?: string;
-          input?: unknown;
-        };
-        const isStreamTextTool =
-          part.type === "tool-superdoc_stream_text" ||
-          (part.type === "dynamic-tool" &&
-            part.toolName === "superdoc_stream_text");
-        if (isStreamTextTool && part.toolCallId && part.input) {
-          if (completedStreamToolCallIdsRef.current.has(part.toolCallId)) {
-            continue;
-          }
-          const inputText =
-            typeof (part.input as { text?: unknown }).text === "string"
-              ? (part.input as { text: string }).text
-              : "";
-          const signature = `${part.state ?? ""}:${inputText.length}`;
-          if (
-            lastStreamedInputSignatureRef.current.get(part.toolCallId) ===
-            signature
-          ) {
-            if (part.state === "output-available") {
-              completedStreamToolCallIdsRef.current.add(part.toolCallId);
-            }
-            continue;
-          }
-          lastStreamedInputSignatureRef.current.set(part.toolCallId, signature);
-
-          const isFinal =
-            part.state === "input-available" ||
-            part.state === "output-available";
-          if (part.state === "input-streaming" || isFinal) {
-            streamTextToActiveEditorRef.current(
-              wordCtx.documentId,
-              part.toolCallId,
-              part.input,
-              wordCtx.changeMode,
-              isFinal,
-            );
-            if (part.state === "output-available") {
-              completedStreamToolCallIdsRef.current.add(part.toolCallId);
-              lastStreamedInputSignatureRef.current.delete(part.toolCallId);
-            }
-          }
-          continue;
-        }
-
-        const isPerformActionTool =
-          part.type === "tool-superdoc_perform_action" ||
-          (part.type === "dynamic-tool" &&
-            part.toolName === "superdoc_perform_action");
-        if (
-          isPerformActionTool &&
-          part.toolCallId &&
-          part.input &&
-          (part.state === "input-available" ||
-            part.state === "output-available") &&
-          !dispatchedPerformActionIdsRef.current.has(part.toolCallId)
-        ) {
-          dispatchedPerformActionIdsRef.current.add(part.toolCallId);
-          const handledInBrowser = pushPerformActionToActiveEditorRef.current(
-            wordCtx.documentId,
-            part.toolCallId,
-            part.input,
-            wordCtx.changeMode,
-          );
-          if (handledInBrowser) {
-            browserHandledPerformActionIdsRef.current.add(part.toolCallId);
-          }
-        }
-      }
-    }
-
-    if (
-      status !== "streaming" &&
-      status !== "submitted" &&
-      pendingWordSyncRef.current
-    ) {
-      const pendingSync = pendingWordSyncRef.current;
-      pendingWordSyncRef.current = null;
-
-      let effectiveRequiresReload = pendingSync.requiresSnapshotReload;
-      if (effectiveRequiresReload && assistantParts) {
-        let sawBrowserHandledTool = false;
-        let sawServerOnlyMutation = false;
-        for (const rawPart of assistantParts) {
-          const part = rawPart as {
-            type?: string;
-            toolName?: string;
-            toolCallId?: string;
-          };
-          const toolName =
-            part.type === "dynamic-tool"
-              ? part.toolName
-              : typeof part.type === "string" && part.type.startsWith("tool-")
-                ? part.type.slice(5)
-                : undefined;
-          if (!toolName || !toolName.startsWith("superdoc_")) continue;
-          if (toolName === "superdoc_stream_text") {
-            sawBrowserHandledTool = true;
-            continue;
-          }
-          if (toolName === "superdoc_perform_action") {
-            if (
-              part.toolCallId &&
-              browserHandledPerformActionIdsRef.current.has(part.toolCallId)
-            ) {
-              sawBrowserHandledTool = true;
-            } else {
-              sawServerOnlyMutation = true;
-            }
-            continue;
-          }
-          if (
-            !toolName.startsWith("superdoc_read") &&
-            !toolName.startsWith("superdoc_search") &&
-            !toolName.startsWith("superdoc_get") &&
-            !toolName.startsWith("superdoc_list")
-          ) {
-            sawServerOnlyMutation = true;
-          }
-        }
-        if (sawBrowserHandledTool && !sawServerOnlyMutation) {
-          effectiveRequiresReload = false;
-        }
-      }
-
-      void syncWordSnapshotRef.current(pendingSync.documentId, {
-        changeMode: pendingSync.changeMode,
-        count: pendingSync.count,
-        requiresSnapshotReload: effectiveRequiresReload,
-      });
-    }
-  }, [messages, status]);
-
   const handleApproveTool = useCallback(
     (approval: { id: string; approved: boolean; reason?: string }) => {
       void addToolApprovalResponse(approval);
@@ -1591,52 +1292,50 @@ export default function RightSidebar({
     return null;
   }
 
+  const isMobileSheetOpen = !isFullscreen && isMobileViewport && !isCollapsed;
+
   const sidebarContent = (
     <aside
+      ref={sidebarContainerRef}
       aria-hidden={isCollapsed}
-      style={{
-        width: isFullscreen
-          ? "100vw"
-          : isCollapsed
-            ? 0
-            : `${sidebarWidth}px`,
-      }}
+      role={isMobileSheetOpen || isFullscreen ? "dialog" : undefined}
+      aria-modal={isMobileSheetOpen || isFullscreen ? true : undefined}
+      aria-label={isMobileSheetOpen || isFullscreen ? "Trợ lý AI StudyMate" : undefined}
+      style={
+        isFullscreen || isMobileSheetOpen
+          ? undefined
+          : {
+              width: isCollapsed ? 0 : `${sidebarWidth}px`,
+            }
+      }
       className={`${
         isFullscreen
-          ? "fixed inset-0 z-50 flex h-dvh w-screen flex-col border-none bg-white dark:bg-[#12151C] text-[#0B1C30] dark:text-[#EFF0F6] select-none animate-in fade-in-50 duration-150 overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-          : `relative flex h-full flex-col border-l border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] text-[#0B1C30] dark:text-[#EFF0F6] select-none ${
-              isDragging ? "transition-none" : "transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            } ${
-              isCollapsed
-                ? "w-0 border-l-0 overflow-hidden opacity-0 pointer-events-none"
-                : "opacity-100"
-            }`
+          ? "fixed inset-0 z-50 flex h-dvh w-screen flex-row border-none bg-white dark:bg-[#12151C] text-[#0B1C30] dark:text-[#EFF0F6] select-none animate-in fade-in-50 duration-150 motion-reduce:animate-none overflow-hidden"
+          : isMobileSheetOpen
+            ? "fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-[420px] flex-col border-l border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] text-[#0B1C30] dark:text-[#EFF0F6] shadow-2xl select-none pb-[env(safe-area-inset-bottom)] vt-sidebar-sheet-in overflow-hidden @container/sidebar"
+            : `relative flex h-full flex-col border-l border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] text-[#0B1C30] dark:text-[#EFF0F6] select-none @container/sidebar ${
+                isDragging
+                  ? "transition-none"
+                  : "transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              } ${
+                isCollapsed
+                  ? "w-0 border-l-0 overflow-hidden opacity-0 pointer-events-none"
+                  : "opacity-100"
+              }`
       } ${className}`.trim()}
     >
-      {/* Thanh kéo dãn chiều rộng bên trái (ẩn khi đang fullscreen hoặc collapsed) */}
-      {!isCollapsed && !isFullscreen && (
+      {/* Thanh kéo dãn chiều rộng bên trái (ẩn khi fullscreen, mobile sheet hoặc collapsed) */}
+      {!isCollapsed && !isFullscreen && !isMobileViewport && (
         <div
           role="separator"
           aria-orientation="vertical"
           aria-label="Thay đổi độ rộng trợ lý AI"
-          aria-valuemin={320}
+          aria-valuemin={minSidebarWidth}
+          aria-valuemax={maxSidebarWidth}
           aria-valuenow={sidebarWidth}
           tabIndex={0}
-          onMouseDown={handleMouseDown}
-          onKeyDown={(e) => {
-            const step = e.shiftKey ? 48 : 24;
-            const maxWidth =
-              typeof window !== "undefined"
-                ? Math.floor(window.innerWidth * 0.6)
-                : 720;
-            if (e.key === "ArrowLeft") {
-              e.preventDefault();
-              setSidebarWidth((prev) => Math.min(maxWidth, prev + step));
-            } else if (e.key === "ArrowRight") {
-              e.preventDefault();
-              setSidebarWidth((prev) => Math.max(320, prev - step));
-            }
-          }}
+          onPointerDown={handleSeparatorPointerDown}
+          onKeyDown={handleSeparatorKeyDown}
           title="Kéo sang trái/phải để thay đổi kích thước (Tối đa 60%)"
           className="group absolute -left-1.5 top-0 bottom-0 z-40 w-3 cursor-col-resize select-none touch-none flex items-center justify-center hover:bg-transparent focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
         >
@@ -1649,6 +1348,28 @@ export default function RightSidebar({
           />
         </div>
       )}
+
+      {/* Cột lịch sử trò chuyện 2-pane trong chế độ Fullscreen */}
+      {isFullscreen && (
+        <FullscreenHistoryRail
+          isOpen={isFullscreenHistoryOpen}
+          onClose={() => setIsFullscreenHistoryOpen(false)}
+          sessions={sessions}
+          isLoading={isLoading}
+          activeChatId={activeChatId}
+          onSelectChat={handleSelectChat}
+          onRenameChat={handleRenameChat}
+          onDeleteChat={handleDeleteChat}
+          onNewChat={handleNewChat}
+        />
+      )}
+
+      {/* Cột nội dung chính (chứa trình xem nguồn hoặc khung chat, là container query ở chế độ Fullscreen) */}
+      <div
+        className={`flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden ${
+          isFullscreen ? "@container/sidebar" : ""
+        }`.trim()}
+      >
       {/* Input ẩn để chọn tệp từ thiết bị */}
       <input
         type="file"
@@ -1801,7 +1522,7 @@ export default function RightSidebar({
                     )}
                   </div>
                   {sidePanelTarget?.rawContent && (
-                    <div className="max-h-64 w-full overflow-y-auto rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.04] p-3.5 text-left text-xs leading-relaxed text-[#464555] dark:text-neutral-300 select-text">
+                    <div className="max-h-64 w-full overflow-y-auto overscroll-contain rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-white/[0.04] p-3.5 text-left text-xs leading-relaxed text-[#464555] dark:text-neutral-300 select-text">
                       &ldquo;{sidePanelTarget.rawContent}&rdquo;
                     </div>
                   )}
@@ -1832,6 +1553,7 @@ export default function RightSidebar({
         }
       >
         <ChatHeader
+          headerRef={chatHeaderRef}
           title={headerTitle}
           sessions={sessions}
           isLoading={isLoading}
@@ -1842,6 +1564,13 @@ export default function RightSidebar({
           onNewChat={handleNewChat}
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => setIsFullscreen((prev) => !prev)}
+          isFullscreenHistoryOpen={isFullscreenHistoryOpen}
+          onToggleFullscreenHistory={() =>
+            setIsFullscreenHistoryOpen((prev) => !prev)
+          }
+          jobsCount={jobs.length}
+          activeJobsCount={activeJobsCount}
+          hasFailedJobs={jobs.some((j) => j.status === "failed")}
           headerRightSlot={
             <BackgroundJobsTray
               jobs={jobs}
@@ -1860,6 +1589,8 @@ export default function RightSidebar({
 
         {latestNotification && (
           <div
+            role="status"
+            aria-live="polite"
             className={`mx-4 mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
               latestNotification.status === "completed"
                 ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200"
@@ -1872,7 +1603,7 @@ export default function RightSidebar({
             <button
               type="button"
               onClick={dismissNotification}
-              className="shrink-0 text-[11px] font-semibold underline-offset-2 hover:underline cursor-pointer"
+              className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-[#4F46E5] cursor-pointer"
             >
               Đóng
             </button>
@@ -1881,8 +1612,8 @@ export default function RightSidebar({
 
         <div
           className={`flex flex-1 flex-col min-h-0 overflow-hidden ${
-            isFullscreen ? "max-w-4xl mx-auto w-full px-4" : "w-full"
-          } [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden`}
+            isFullscreen ? "max-w-3xl mx-auto w-full px-4" : "w-full"
+          }`}
         >
           {chatState === "empty" ? (
             <EmptyState onPromptSelect={(prompt) => void sendMessage(prompt)} />
@@ -1907,7 +1638,7 @@ export default function RightSidebar({
 
           {/* Banner hiển thị khi có tệp đang tải lên hoặc xử lý ngầm và người dùng đã bấm gửi */}
           {pendingSubmission && (
-            <div className="mx-4 mb-1.5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3.5 py-2.5 shadow-xs animate-in fade-in slide-in-from-bottom-2 duration-200 select-none">
+            <div className="mx-4 mb-1.5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3.5 py-2.5 shadow-xs animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none select-none">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-600 dark:text-amber-400" />
                 <div className="min-w-0">
@@ -1939,13 +1670,11 @@ export default function RightSidebar({
             />
           )}
 
-          <WorkspaceContextPill
+          <UnifiedContextBar
             hideWhenWordActive={Boolean(
               isWordContextForConversation && activeWordDocument
             )}
           />
-
-          <WebSourcesPill />
 
           <ChatComposer
             value={inputValue}
@@ -1954,8 +1683,8 @@ export default function RightSidebar({
             disabled={isSending}
             placeholder={
               chatState === "empty"
-                ? "Hỏi AI bất cứ điều gì về tài liệu…\nGõ @ để gắn tài liệu"
-                : "Hỏi tiếp về đoạn chat này…\nGõ @ để gắn tài liệu"
+                ? "Hỏi AI hoặc gõ @ để gắn tài liệu…"
+                : "Hỏi tiếp hoặc gõ @ để gắn tài liệu…"
             }
             attachedFiles={attachedFiles}
             onRemoveFile={removeFile}
@@ -1971,23 +1700,51 @@ export default function RightSidebar({
           />
         </div>
       </div>
+      </div>
     </aside>
   );
 
+  let body: React.ReactNode = sidebarContent;
+
   if (isFullscreen && mounted && typeof document !== "undefined") {
-    return (
+    body = (
       <>
         {/* Placeholder trong layout flow để không gián đoạn giao diện nền */}
         <div
-          style={{ width: `${sidebarWidth}px` }}
+          style={{ width: isMobileViewport ? 0 : `${sidebarWidth}px` }}
           className="shrink-0 h-full border-l border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C]"
         />
         {createPortal(sidebarContent, document.body)}
       </>
     );
+  } else if (isMobileSheetOpen && mounted && typeof document !== "undefined") {
+    body = (
+      <>
+        {/* Placeholder zero-width để không ép hẹp nội dung chính trên Mobile */}
+        <div className="w-0 shrink-0" aria-hidden="true" />
+        {createPortal(
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => onToggleCollapse?.()}
+              className="fixed inset-0 z-40 bg-[#0B1C30]/35 backdrop-blur-xs transition-opacity duration-200 motion-reduce:transition-none"
+            />
+            {sidebarContent}
+          </>,
+          document.body
+        )}
+      </>
+    );
   }
 
-  return sidebarContent;
+  return (
+    <SidebarPopoverProvider
+      sidebarRef={sidebarContainerRef}
+      headerRef={chatHeaderRef}
+    >
+      {body}
+    </SidebarPopoverProvider>
+  );
 }
 
 export { RightSidebar };

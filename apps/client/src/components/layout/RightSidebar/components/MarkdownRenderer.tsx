@@ -37,22 +37,23 @@ function CodeBlock({ language, value }: CodeBlockProps) {
         <button
           type="button"
           onClick={handleCopy}
-          className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] transition-colors hover:bg-gray-800 hover:text-gray-200"
+          aria-label={copied ? "Đã sao chép mã nguồn" : "Sao chép mã nguồn"}
+          className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] transition-colors hover:bg-gray-800 hover:text-gray-200 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-emerald-400" />
+              <Check aria-hidden="true" className="h-3 w-3 text-emerald-400" />
               <span className="text-emerald-400">Đã chép</span>
             </>
           ) : (
             <>
-              <Copy className="h-3 w-3" />
+              <Copy aria-hidden="true" className="h-3 w-3" />
               <span>Sao chép</span>
             </>
           )}
         </button>
       </div>
-      <div className="overflow-x-auto text-[12px] leading-relaxed font-mono">
+      <div className="overflow-x-auto overscroll-x-contain text-[12px] leading-relaxed font-mono">
         <SyntaxHighlighter
           language={language || "text"}
           style={vscDarkPlus}
@@ -91,7 +92,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
         rehypePlugins={[[rehypeKatex, { output: "htmlAndMathml", throwOnError: false }]]}
         components={{
           table: ({ children }) => (
-            <div className="my-2.5 overflow-x-auto rounded-xl border border-[#E5EEFF] dark:border-white/[0.1]">
+            <div className="my-2.5 overflow-x-auto overscroll-x-contain studymate-scroll-x-fade rounded-xl border border-[#E5EEFF] dark:border-white/[0.1]">
               <table className="w-full border-collapse text-left text-xs text-[#0B1C30] dark:text-[#EFF0F6]">
                 {children}
               </table>

@@ -61,7 +61,10 @@ export function MutationResultCard({
   if (isRunning) {
     return (
       <div className="my-2 flex items-center gap-2.5 rounded-2xl border border-[#C7D2FE] dark:border-[#4F46E5]/30 bg-[#EEF2FF] dark:bg-[#4F46E5]/10 px-3.5 py-2.5 text-xs text-[#4F46E5] dark:text-[#818CF8]">
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+        <Loader2
+          aria-hidden="true"
+          className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+        />
         <span className="font-semibold">
           {RUNNING_LABELS[toolName] || "Đang thực thi thay đổi…"}
         </span>
@@ -177,12 +180,15 @@ export function MutationResultCard({
               type="button"
               disabled={isUndoing}
               onClick={() => void handleUndo()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-[#12151C] px-2.5 py-1 text-[11px] font-semibold text-[#464555] dark:text-neutral-200 hover:border-amber-300 hover:text-amber-600 disabled:opacity-50 transition-colors"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-[#12151C] px-2.5 py-1 text-[11px] font-semibold text-[#464555] dark:text-neutral-200 hover:border-amber-300 hover:text-amber-600 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#4F46E5] disabled:opacity-50 transition-[color,border-color,transform] duration-150 motion-reduce:transition-none"
             >
               {isUndoing ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Loader2
+                  aria-hidden="true"
+                  className="h-3 w-3 animate-spin motion-reduce:animate-none"
+                />
               ) : (
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw aria-hidden="true" className="h-3 w-3" />
               )}
               <span>Hoàn tác</span>
             </button>
@@ -192,10 +198,10 @@ export function MutationResultCard({
             <button
               type="button"
               onClick={handleOpenEntity}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-[#12151C] px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#4F46E5] hover:text-white transition-colors"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#E5EEFF] dark:border-white/[0.12] bg-white dark:bg-[#12151C] px-2.5 py-1 text-[11px] font-semibold text-[#4F46E5] dark:text-[#818CF8] hover:bg-[#4F46E5] hover:text-white active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-[color,background-color,transform] duration-150 motion-reduce:transition-none"
             >
               <span>Mở</span>
-              <ArrowUpRight className="h-3 w-3" />
+              <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
             </button>
           )}
         </div>
@@ -209,11 +215,11 @@ export function MutationResultCard({
 
       {diffPreview && (
         <details className="rounded-xl border border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#0D1017] p-2">
-          <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#777587] dark:text-neutral-400 select-none">
-            <FileDiff className="h-3.5 w-3.5 text-[#4F46E5]" />
+          <summary className="flex cursor-pointer items-center gap-1.5 rounded text-[11px] font-semibold text-[#777587] dark:text-neutral-400 focus-visible:outline-2 focus-visible:outline-[#4F46E5] select-none">
+            <FileDiff aria-hidden="true" className="h-3.5 w-3.5 text-[#4F46E5]" />
             <span>Xem chi tiết thay đổi (Diff)</span>
           </summary>
-          <pre className="mt-2 max-h-40 overflow-auto font-mono text-[10.5px] leading-relaxed">
+          <pre className="mt-2 max-h-40 overflow-auto overscroll-contain font-mono text-[10.5px] leading-relaxed">
             {diffPreview}
           </pre>
         </details>

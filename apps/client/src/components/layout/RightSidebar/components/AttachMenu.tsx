@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { FileText, Globe, Plus, Upload } from "lucide-react";
 import { useOptionalWebSourcesContext } from "@/contexts/WebSourcesContext";
 import { useClickOutside } from "../hooks/useClickOutside";
+import { useSidebarPopoverCoordinator } from "../hooks/useSidebarPopoverCoordinator";
 import type { AttachedFile, WorkspaceDoc } from "../types";
 import { IconButton } from "./IconButton";
 
@@ -20,23 +21,25 @@ export function AttachMenu({
   attachedFiles = [],
   onSelectWorkspaceDoc,
 }: AttachMenuProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const { activePopover, openPopover, closePopover } =
+    useSidebarPopoverCoordinator();
+  const isOpen = activePopover === "attach";
   const containerRef = useRef<HTMLDivElement>(null);
   const webSources = useOptionalWebSourcesContext();
 
-  const close = useCallback(() => setIsOpen(false), []);
+  const close = useCallback(() => closePopover("attach"), [closePopover]);
   useClickOutside(containerRef, close, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsOpen(false);
+        closePopover("attach");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
+  }, [isOpen, closePopover]);
 
   const attachedDocIds = useMemo(() => {
     return new Set(
@@ -53,13 +56,13 @@ export function AttachMenu({
         isActive={isOpen}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((v) => !v)}
+        onClick={() => (isOpen ? close() : openPopover("attach"))}
       >
         <Plus aria-hidden="true" className="h-4 w-4 stroke-[2]" />
       </IconButton>
 
       {isOpen && (
-        <div className="origin-bottom-left absolute bottom-full left-0 z-50 mb-2 w-72 max-w-[calc(100vw-32px)] rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-150 motion-reduce:animate-none select-none">
+        <div className="origin-bottom-left absolute bottom-full left-0 z-50 mb-2 w-72 max-w-full rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-150 motion-reduce:animate-none select-none">
           {/* Tùy chọn 1: Tải tệp từ thiết bị */}
           <button
             type="button"

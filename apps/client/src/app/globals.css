@@ -1142,6 +1142,37 @@ html {
   height: 100%;
 }
 
+/* RightSidebar Mobile Sheet & Panel View Transitions */
+::view-transition-new(.vt-sidebar-sheet-in) {
+  --vt-slide-offset: 28px;
+  animation:
+    var(--vt-duration-enter) var(--ease-drawer) both vt-fade,
+    var(--vt-duration-move) var(--ease-drawer) both vt-slide-x;
+}
+
+::view-transition-old(.vt-sidebar-sheet-out) {
+  --vt-slide-offset: 28px;
+  animation:
+    var(--vt-duration-exit) ease-in both vt-fade reverse,
+    var(--vt-duration-exit) var(--ease-drawer) both vt-slide-x reverse;
+}
+
+::view-transition-group(.vt-sidebar-popover) {
+  animation: none;
+  z-index: 120;
+}
+
+::view-transition-old(.vt-sidebar-popover),
+::view-transition-new(.vt-sidebar-popover) {
+  animation: none;
+}
+
+/* Mép cuộn ngang tinh tế cho bảng Markdown trong khung chat hẹp */
+.studymate-scroll-x-fade {
+  scrollbar-gutter: stable;
+  overscroll-behavior-x: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
