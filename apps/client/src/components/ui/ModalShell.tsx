@@ -64,8 +64,17 @@ export function ModalShell({
   const isClient = useIsClient();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const disableDismissRef = useRef(disableDismiss);
+  const initialFocusRefRef = useRef(initialFocusRef);
   const fallbackTitleId = useId();
   const resolvedLabelledBy = labelledBy || fallbackTitleId;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    disableDismissRef.current = disableDismiss;
+    initialFocusRefRef.current = initialFocusRef;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,17 +83,18 @@ export function ModalShell({
 
     // Đặt focus ban đầu vào phần tử chỉ định hoặc khung dialog mà không tự mở bàn phím ảo trên mobile
     const focusTimer = window.requestAnimationFrame(() => {
-      if (initialFocusRef?.current) {
-        initialFocusRef.current.focus();
+      const targetFocus = initialFocusRefRef.current?.current;
+      if (targetFocus) {
+        targetFocus.focus();
       } else {
         dialogRef.current?.focus();
       }
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !disableDismiss) {
+      if (event.key === "Escape" && !disableDismissRef.current) {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -121,7 +131,7 @@ export function ModalShell({
       window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus?.();
     };
-  }, [isOpen, disableDismiss, initialFocusRef, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || !isClient) return null;
 

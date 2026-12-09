@@ -62,7 +62,8 @@ function WorkspaceDialog({
   onCreate,
 }: WorkspaceDialogProps) {
   const isEditMode = mode === "edit";
-  const [name, setName] = useState(isEditMode && initialData ? initialData.name : "");
+  const initialName = isEditMode && initialData ? initialData.name : "";
+  const [name, setName] = useState(initialName);
   const [selectedColor, setSelectedColor] = useState(
     isEditMode && initialData?.color ? initialData.color : "#4F46E5"
   );
@@ -81,7 +82,7 @@ function WorkspaceDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = name.trim();
+    const trimmedName = (nameInputRef.current?.value ?? "").trim();
     if (!trimmedName) {
       setError("Vui lòng nhập tên cho không gian học tập");
       nameInputRef.current?.focus();
@@ -170,7 +171,7 @@ function WorkspaceDialog({
             type="text"
             autoComplete="off"
             disabled={isSubmitting}
-            value={name}
+            defaultValue={initialName}
             onChange={(e) => {
               setName(e.target.value);
               if (error) setError("");
