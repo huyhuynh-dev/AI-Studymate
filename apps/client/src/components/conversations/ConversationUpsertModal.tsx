@@ -1,14 +1,173 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, BookOpen, Sparkles } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { BookOpen, Loader2, Sparkles } from "lucide-react";
+import { ModalFooter, ModalHeader, ModalShell } from "@/components/ui/ModalShell";
 
 export interface ConversationUpsertModalProps {
   isOpen: boolean;
   mode: "create" | "edit";
   initialTitle?: string;
   onClose: () => void;
-  onSubmit?: (title: string) => void;
+  onSubmit?: (title: string) => Promise<void> | void;
+}
+
+interface ConversationDialogProps {
+  mode: "create" | "edit";
+  initialTitle: string;
+  onClose: () => void;
+  onSubmit?: (title: string) => Promise<void> | void;
+}
+
+function ConversationDialog({
+  mode,
+  initialTitle,
+  onClose,
+  onSubmit,
+}: ConversationDialogProps) {
+  const [title, setTitle] = useState(initialTitle);
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const isCreate = mode === "create";
+  const isFinePointer =
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: fine)").matches;
+
+  const handleClose = () => {
+    if (isSubmitting) return;
+    onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setError("Vui lòng nhập tên phiên học");
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (trimmed.length > 255) {
+      setError("Tên phiên học không được vượt quá 255 ký tự");
+      inputRef.current?.focus();
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setError("");
+      await onSubmit?.(trimmed);
+      onClose();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể lưu phiên học. Vui lòng thử lại."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <ModalShell
+      isOpen
+      onClose={handleClose}
+      role="dialog"
+      size="md"
+      disableDismiss={isSubmitting}
+      initialFocusRef={isFinePointer ? inputRef : undefined}
+      labelledBy="conversation-dialog-title"
+    >
+      <ModalHeader
+        titleId="conversation-dialog-title"
+        title={isCreate ? "Tạo phiên học mới" : "Chỉnh sửa phiên học"}
+        subtitle={
+          isCreate
+            ? "Nhập chủ đề hoặc nội dung bạn muốn học cùng AI"
+            : "Cập nhật tiêu đề phiên học của bạn"
+        }
+        icon={
+          isCreate ? (
+            <Sparkles className="w-5 h-5 stroke-[1.8]" />
+          ) : (
+            <BookOpen className="w-5 h-5 stroke-[1.8]" />
+          )
+        }
+        onClose={handleClose}
+        closeDisabled={isSubmitting}
+      />
+
+      <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="session-title"
+            className="block text-[11px] font-semibold font-heading text-[#5E5C6E] dark:text-[#9DA3AF] uppercase tracking-wider"
+          >
+            Tên phiên học <span className="text-[#BA1A1A] dark:text-[#F87171]">*</span>
+          </label>
+          <input
+            ref={inputRef}
+            id="session-title"
+            name="sessionTitle"
+            type="text"
+            maxLength={255}
+            autoComplete="off"
+            disabled={isSubmitting}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (error) setError("");
+            }}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "session-title-error" : undefined}
+            placeholder="Ví dụ: Ôn tập Cấu trúc Dữ liệu, Luyện thi IELTS…"
+            className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-[#0B1C30] dark:text-white placeholder-[#5E5C6E] dark:placeholder-[#9DA3AF] outline-none transition-[border-color,background-color,box-shadow] duration-150 motion-reduce:transition-none disabled:opacity-60 ${
+              error
+                ? "border-[#BA1A1A] bg-rose-50/20 focus:border-[#BA1A1A] focus:ring-3 focus:ring-[#BA1A1A]/15"
+                : "border-[#C7C4D8] dark:border-white/[0.12] bg-[#F8F9FF] dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06] focus:bg-white dark:focus:bg-[#090B10] focus:border-[#4F46E5] focus:ring-3 focus:ring-[#4F46E5]/15"
+            }`}
+          />
+          {error ? (
+            <p
+              id="session-title-error"
+              role="alert"
+              className="text-xs text-[#BA1A1A] dark:text-[#F87171]"
+            >
+              {error}
+            </p>
+          ) : null}
+        </div>
+
+        <ModalFooter>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleClose}
+            className="min-h-11 sm:min-h-9 rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer disabled:opacity-50"
+          >
+            Hủy
+          </button>
+          <button
+            type="submit"
+            disabled={!title.trim() || isSubmitting}
+            className="inline-flex min-h-11 sm:min-h-9 items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#3525CD] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#4F46E5]/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] transition-[background-color,transform] duration-150 motion-reduce:transition-none cursor-pointer"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                <span>{isCreate ? "Đang tạo…" : "Đang lưu…"}</span>
+              </>
+            ) : (
+              <span>{isCreate ? "Tạo phiên học" : "Lưu thay đổi"}</span>
+            )}
+          </button>
+        </ModalFooter>
+      </form>
+    </ModalShell>
+  );
 }
 
 export default function ConversationUpsertModal({
@@ -18,111 +177,15 @@ export default function ConversationUpsertModal({
   onClose,
   onSubmit,
 }: ConversationUpsertModalProps) {
-  const [title, setTitle] = useState(initialTitle);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTitle(initialTitle);
-  }, [initialTitle, isOpen]);
-
   if (!isOpen) return null;
 
-  const isCreate = mode === "create";
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    onSubmit?.(title.trim());
-    onClose();
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-      {/* Apple Translucent Dimming Backdrop */}
-      <div
-        className="fixed inset-0 bg-[#0B1C30]/40 backdrop-blur-md transition-opacity duration-200"
-        aria-hidden="true"
-        onClick={onClose}
-      />
-
-      {/* Modal Dialog Surface */}
-      <div
-        className="relative w-full max-w-md transform rounded-[22px] bg-white dark:bg-[#12151C] p-6 shadow-2xl transition-all border border-[#E5EEFF] dark:border-white/[0.12] z-10 select-none"
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#E5EEFF] dark:border-white/[0.08]">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#EEF2FF] dark:bg-white/[0.06] text-[#4F46E5] dark:text-[#818CF8] shrink-0">
-              {isCreate ? (
-                <Sparkles className="w-5 h-5 stroke-[1.8]" />
-              ) : (
-                <BookOpen className="w-5 h-5 stroke-[1.8]" />
-              )}
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-[#0B1C30] dark:text-[#EFF0F6] leading-tight">
-                {isCreate ? "Tạo phiên học mới" : "Chỉnh sửa phiên học"}
-              </h2>
-              <p className="text-xs text-[#777587] dark:text-neutral-400 mt-0.5">
-                {isCreate
-                  ? "Nhập chủ đề hoặc nội dung bạn muốn học cùng AI"
-                  : "Cập nhật tiêu đề phiên học của bạn"}
-              </p>
-            </div>
-          </div>
-
-          {/* Close button */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F8F9FF] dark:bg-white/[0.08] text-[#777587] hover:text-[#0B1C30] dark:hover:text-white transition-colors cursor-pointer"
-            aria-label="Đóng"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="session-title"
-              className="block text-[11px] font-semibold text-[#777587] dark:text-neutral-400 uppercase tracking-wider"
-            >
-              Tên phiên học <span className="text-[#BA1A1A]">*</span>
-            </label>
-            <input
-              id="session-title"
-              type="text"
-              autoFocus
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Ôn tập Cấu trúc Dữ liệu, Luyện thi IELTS..."
-              className="w-full rounded-xl border border-[#C7C4D8] dark:border-white/[0.1] bg-[#F8F9FF] dark:bg-white/[0.03] px-3.5 py-2.5 text-sm text-[#0B1C30] dark:text-white placeholder-[#777587] outline-none hover:bg-white focus:bg-white dark:focus:bg-black focus:border-[#4F46E5] focus:ring-3 focus:ring-[#4F46E5]/15 transition-all"
-            />
-          </div>
-
-          {/* Modal Footer */}
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[#E5EEFF] dark:border-white/[0.08]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl px-4 py-2 text-xs font-semibold text-[#464555] dark:text-neutral-300 bg-[#F8F9FF] dark:bg-white/[0.06] hover:bg-[#E5EEFF] dark:hover:bg-white/[0.1] active:scale-98 transition-all cursor-pointer"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              disabled={!title.trim()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] hover:bg-[#3525CD] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#4F46E5]/20 disabled:opacity-40 disabled:cursor-not-allowed active:scale-98 transition-all cursor-pointer"
-            >
-              {isCreate ? "Tạo phiên học" : "Lưu thay đổi"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <ConversationDialog
+      key={`${mode}-${initialTitle}`}
+      mode={mode}
+      initialTitle={initialTitle}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }

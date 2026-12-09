@@ -25,10 +25,10 @@ export interface ConversationHeaderRoutesProps {
 export default function ConversationHeaderRoutes({
     onBack,
     backHref,
-    subjectName = "Cấu Trúc Dữ Liệu",
+    subjectName = "",
     subjectHref,
-    sessionTitle = "Phiên học mới",
-    badgeText = "Phiên mới",
+    sessionTitle = "",
+    badgeText,
     className = "",
 }: ConversationHeaderRoutesProps) {
     const router = useRouter();
@@ -52,9 +52,9 @@ export default function ConversationHeaderRoutes({
                 type="button"
                 onClick={handleBack}
                 aria-label="Quay lại"
-                className="group inline-flex items-center gap-1.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 backdrop-blur-md px-3 py-1.5 text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300 shadow-2xs transition-all duration-200 hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-95 cursor-pointer"
+                className="group inline-flex min-h-9 items-center gap-1.5 rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#12151C]/80 backdrop-blur-md px-3 py-1.5 text-xs sm:text-sm font-medium text-neutral-700 dark:text-neutral-300 shadow-2xs transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-neutral-100/80 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
             >
-                <ChevronLeft className="h-4 w-4 text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-200 transition-colors" />
+                <ChevronLeft aria-hidden="true" className="h-4 w-4 text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-200 transition-colors" />
                 <span>Quay lại</span>
             </button>
 
@@ -65,7 +65,7 @@ export default function ConversationHeaderRoutes({
             {subjectHref ? (
                 <Link
                     href={subjectHref}
-                    className="font-medium text-neutral-600 dark:text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors truncate max-w-[140px] sm:max-w-[200px]"
+                    className="rounded-md font-medium text-neutral-600 dark:text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors truncate max-w-[140px] sm:max-w-[200px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
                 >
                     {subjectName}
                 </Link>
@@ -86,7 +86,7 @@ export default function ConversationHeaderRoutes({
             {/* Huy hiệu trạng thái Apple Capsule Pill */}
             {badgeText && (
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
                     <span>{badgeText}</span>
                 </div>
             )}

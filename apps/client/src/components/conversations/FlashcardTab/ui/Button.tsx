@@ -18,8 +18,8 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-xs",
-  md: "h-9 px-4 text-[13px]",
+  sm: "h-10 sm:h-8.5 px-3.5 text-xs",
+  md: "h-10 sm:h-9 px-4 text-[13px]",
   lg: "h-11 px-6 text-sm",
 };
 
@@ -46,7 +46,7 @@ export function Button({
       type={type}
       style={{ ...SQUIRCLE, ...style }}
       className={cx(
-        "inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 disabled:pointer-events-none disabled:opacity-40",
+        "inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40",
         SPRING,
         SIZES[size],
         VARIANTS[variant],

@@ -1,6 +1,14 @@
 export type SummaryScope = 'conversation' | 'document' | 'section';
 export type SummaryMode = 'key_takeaways' | 'study_guide' | 'qa_style';
 export type SummaryLength = 'short' | 'standard' | 'detailed';
+export type SummarySource = 'manual' | 'ai';
+
+export interface SummarySourceMeta {
+  scope?: SummaryScope;
+  mode?: SummaryMode;
+  length?: SummaryLength;
+  documentNames?: string[];
+}
 
 export interface SummaryBlock {
   id: string;
@@ -24,6 +32,8 @@ export interface SummaryItem {
   id: string;
   conversationId: string;
   documentId: string | null;
+  source: SummarySource;
+  sourceMeta?: SummarySourceMeta | null;
   title: string;
   contentJson: unknown[];
   pdfStorageKey: string | null;

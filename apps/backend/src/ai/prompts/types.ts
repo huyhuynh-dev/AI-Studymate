@@ -1,6 +1,7 @@
 import type { AvailableDocumentItem } from '../../documents/services/retrieval.service.js';
 import type { BloomDistribution } from '../../common/types/bloom.types.js';
 import type { ActiveWordDocumentPromptContext } from './templates/superdoc-agent.prompt.js';
+import type { ResolvedWorkspaceContext } from './workspace-context.types.js';
 import type {
   BudgetDoc,
   GenerateFlashcardsRequest,
@@ -54,6 +55,7 @@ export interface PromptPayloadMap {
     availableDocuments?: AvailableDocumentItem[];
     attachedDocumentIds?: string[];
     activeWordDocument?: ActiveWordDocumentPromptContext;
+    workspaceContext?: ResolvedWorkspaceContext;
   };
   AUTO_HEADER: {
     firstMessageSnippet: string;
@@ -71,6 +73,17 @@ export interface PromptPayloadMap {
   QUERY_DECOMPOSE: {
     semanticQuery: string;
     keywords: string[];
+  };
+  CHAT_COMPACTION: {
+    transcriptToCompact: string;
+    previousSummary?: string;
+    maxSummaryChars?: number;
+  };
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    userQuery: string;
+    searchScope: 'auto' | 'academic' | 'web';
+    languagePreference?: 'auto' | 'vi' | 'en';
+    existingDomains?: string[];
   };
 }
 

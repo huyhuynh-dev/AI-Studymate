@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { applyAdminAuthCookies } from '@/lib/auth-cookies';
+import { verifyAdminCsrfRequest } from '@/lib/csrf-guard';
 
 const BACKEND_URL =
   process.env.BACKEND_URL ||
@@ -42,6 +44,9 @@ async function safeParseJson<T>(res: Response): Promise<T | null> {
 }
 
 export async function POST(request: Request) {
+  const csrfError = verifyAdminCsrfRequest(request);
+  if (csrfError) return csrfError;
+
   try {
     const body = (await request.json().catch(() => null)) as {
       email?: string;
@@ -63,11 +68,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const forwardedFor = request.headers.get('x-forwarded-for');
+    const realIp = request.headers.get('x-real-ip');
+    const clientIpHeader = forwardedFor || realIp;
+    const userAgent = request.headers.get('user-agent');
+
     // 1. Xác thực thông tin đăng nhập qua Backend
     const signInRes = await fetch(`${BACKEND_URL}/auth/sign-in`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(clientIpHeader ? { 'X-Forwarded-For': clientIpHeader } : {}),
+        ...(userAgent ? { 'User-Agent': userAgent } : {}),
+      },
+      body: JSON.stringify({ email, password, rememberMe }),
       cache: 'no-store',
     });
 
@@ -165,23 +179,11 @@ export async function POST(request: Request) {
       },
     });
 
-    const isProduction = process.env.NODE_ENV === 'production';
-
-    response.cookies.set('admin_access_token', accessToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60, // 1 giờ
-    });
-
-    response.cookies.set('admin_refresh_token', refreshToken, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7,
-    });
+    applyAdminAuthCookies(
+      response,
+      { access_token: accessToken, refresh_token: refreshToken },
+      { rememberMe },
+    );
 
     return response;
   } catch (error: unknown) {

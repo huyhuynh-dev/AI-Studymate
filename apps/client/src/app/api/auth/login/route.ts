@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import axios from 'axios';
+import { applyAuthCookies } from '@/lib/auth-cookies';
+import { verifyCsrfRequest } from '@/lib/csrf-guard';
 
 const BACKEND_URL =
   process.env.BACKEND_URL ||
@@ -12,6 +14,9 @@ interface SignInBackendResponse {
 }
 
 export async function POST(request: Request) {
+  const csrfError = verifyCsrfRequest(request);
+  if (csrfError) return csrfError;
+
   try {
     const body = await request.json();
     const { email, password, rememberMe } = body;
@@ -24,13 +29,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const forwardedFor = request.headers.get('x-forwarded-for');
+    const realIp = request.headers.get('x-real-ip');
+    const clientIpHeader = forwardedFor || realIp;
+    const userAgent = request.headers.get('user-agent');
+
     // Call Backend sign-in endpoint
     const backendResponse = await axios.post<SignInBackendResponse>(
       `${BACKEND_URL}/auth/sign-in`,
-      { email, password },
+      { email, password, rememberMe: Boolean(rememberMe) },
       {
         headers: {
           'Content-Type': 'application/json',
+          ...(clientIpHeader ? { 'X-Forwarded-For': clientIpHeader } : {}),
+          ...(userAgent ? { 'User-Agent': userAgent } : {}),
         },
       }
     );
@@ -50,30 +62,11 @@ export async function POST(request: Request) {
       message: 'Đăng nhập thành công',
     });
 
-    const isProduction = process.env.NODE_ENV === 'production';
-
-    // Set HttpOnly Secure Cookies
-    // access_token: short/medium term (e.g. 1 day = 86400 seconds)
-    response.cookies.set('access_token', access_token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60, // 1 hour
-    });
-
-    // refresh_token: long term (30 days if rememberMe, otherwise 7 days)
-    const refreshMaxAge = rememberMe
-      ? 60 * 60 * 24 * 30 // 30 days
-      : 60 * 60 * 24 * 7; // 7 days
-
-    response.cookies.set('refresh_token', refresh_token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: refreshMaxAge,
-    });
+    applyAuthCookies(
+      response,
+      { access_token, refresh_token },
+      { rememberMe: Boolean(rememberMe) }
+    );
 
     return response;
   } catch (error: any) {
@@ -101,7 +94,10 @@ export async function POST(request: Request) {
 
     let errorMessage = 'Đăng nhập thất bại. Vui lòng thử lại sau.';
 
-    if (backendData?.message) {
+    if (statusCode === 429 && !backendData?.message) {
+      errorMessage =
+        'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.';
+    } else if (backendData?.message) {
       if (Array.isArray(backendData.message)) {
         errorMessage = backendData.message.join(', ');
       } else if (typeof backendData.message === 'string') {

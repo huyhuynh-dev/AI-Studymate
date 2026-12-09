@@ -1,5 +1,21 @@
 export type DocumentStatus = 'pending' | 'processing' | 'done' | 'failed';
 
+export type DocumentSourceType = 'upload' | 'google_docs' | 'web_url';
+
+export interface WebSourceDocumentMeta {
+  domain?: string;
+  title?: string;
+  favicon?: string | null;
+  publishedDate?: string | null;
+  credibilityTier?: 1 | 2 | 3;
+  credibilityScore?: number;
+  extractorUsed?: string;
+  sourceProvider?: 'tavily' | 'arxiv' | 'semantic_scholar' | 'openalex' | 'direct';
+  arxivId?: string | null;
+  doi?: string | null;
+  cachedFromGlobal?: boolean;
+}
+
 export interface DocumentItem {
   id: string;
   conversation_id: string;
@@ -13,6 +29,10 @@ export interface DocumentItem {
   raw_text?: string | null;
   page_count?: number | null;
   doc_metadata?: Record<string, unknown> | null;
+  source_type?: DocumentSourceType;
+  source_url?: string | null;
+  canonical_url?: string | null;
+  source_meta?: WebSourceDocumentMeta | null;
   processing_error?: string | null;
   uploaded_at: string;
   ocr_status: DocumentStatus;
@@ -106,4 +126,8 @@ export interface DocumentPreviewData {
   processingError: string | null;
   updatedAt: string;
   readOnlyReason: string | null;
+}
+
+export interface RenameDocumentRequest {
+  fileName: string;
 }

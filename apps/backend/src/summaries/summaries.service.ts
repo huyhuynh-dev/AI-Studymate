@@ -248,12 +248,32 @@ export class SummariesService {
             ...(dto.modelName ? { modelName: dto.modelName } : {}),
         });
 
+        const documentNames = Array.from(
+            new Set(
+                documentTexts
+                    .map((d) => d.fileName?.trim())
+                    .filter(
+                        (name): name is string =>
+                            Boolean(name && name !== 'Đoạn trích người dùng chỉ định'),
+                    ),
+            ),
+        );
+
+        const sourceMeta: Prisma.InputJsonValue = {
+            scope: dto.scope,
+            mode: dto.mode,
+            length: dto.length,
+            ...(documentNames.length > 0 ? { documentNames } : {}),
+        };
+
         // Lưu bản ghi vào PostgreSQL
         const summary = await this.summariesRepo.createSummary({
             conversation_id: conversationId,
             document_id: targetDocumentId,
+            source: 'ai',
+            source_meta: sourceMeta,
             title: aiResult.title,
-            content_json: aiResult.blocks as any,
+            content_json: aiResult.blocks as unknown as Prisma.InputJsonValue,
         });
 
         return summary;
@@ -275,6 +295,7 @@ export class SummariesService {
         return this.summariesRepo.createSummary({
             conversation_id: conversationId,
             document_id: null,
+            source: 'manual',
             title,
             content_json: contentJson as Prisma.InputJsonValue,
         });

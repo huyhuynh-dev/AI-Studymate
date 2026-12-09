@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
 import { useFocusMode } from "@/components/layout";
+import {
+  DirectionalViewTransition,
+  navigateWithViewTransition,
+} from "@/components/ui/NavTransition";
+import { ToastViewport } from "@/components/ui/Toast";
+import { useToast } from "@/hooks/useToast";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
+import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import { AiGeneratorModal, type AiTarget } from "./ai/AiGeneratorModal";
 import { DeckFormModal } from "./decks/DeckFormModal";
 import { DecksEmptyState } from "./decks/DecksEmptyState";
@@ -23,6 +29,8 @@ export interface FlashcardsTabProps {
   initialDeckId?: string;
   /** Nonce kích hoạt mở lại bộ thẻ khi nhấn nhiều lần */
   openNonce?: number;
+  /** Callback báo cáo ID bộ thẻ đang mở chi tiết (hoặc null khi ở danh sách) */
+  onActiveDeckChange?: (deckId: string | null) => void;
   documents?: AiDocument[];
   onUploadDocument?: () => void;
   /** Phiên học đã có tài liệu nguồn chưa (quyết định nút AI ở Empty State) */
@@ -39,6 +47,7 @@ export default function FlashcardsTab({
   conversationId,
   initialDeckId,
   openNonce,
+  onActiveDeckChange,
   documents,
   onUploadDocument,
   hasDocuments = true,
@@ -47,22 +56,12 @@ export default function FlashcardsTab({
   const { decks, isLoading: isDecksLoading, createDeck, updateDeck, deleteDeck, refreshDecks } = useDecks(conversationId);
   const [view, setView] = useState<View>({ name: "decks" });
   const [pendingDeckId, setPendingDeckId] = useState<string | null>(null);
-  const [handledRequestKey, setHandledRequestKey] = useState<string | null>(null);
-
-  const currentRequestKey = initialDeckId
-    ? `${initialDeckId}:${openNonce ?? ""}`
-    : null;
-  if (currentRequestKey && currentRequestKey !== handledRequestKey && initialDeckId) {
-    setHandledRequestKey(currentRequestKey);
-    setPendingDeckId(initialDeckId);
-    setView({ name: "detail", deckId: initialDeckId });
-  }
   const [deckForm, setDeckForm] = useState<{ open: boolean; deck: Deck | null }>({ open: false, deck: null });
   const [deckToDelete, setDeckToDelete] = useState<Deck | null>(null);
   const [cardEditor, setCardEditor] = useState<{ open: boolean; card: Flashcard | null; deckId: string }>({ open: false, card: null, deckId: "" });
   const [cardToDelete, setCardToDelete] = useState<Flashcard | null>(null);
   const [ai, setAi] = useState<AiTarget | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, show: showToast, dismiss: dismissToast, pause: pauseToast, resume: resumeToast } = useToast({ duration: 3200 });
 
   const activeDeckId = view.name !== "decks" ? view.deckId : undefined;
   const {
@@ -74,10 +73,12 @@ export default function FlashcardsTab({
     refreshCards,
   } = useFlashcards(activeDeckId);
 
-  const notify = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3200);
-  }, []);
+  const notify = useCallback(
+    (msg: string) => {
+      showToast("success", msg);
+    },
+    [showToast],
+  );
 
   const statsByDeck = useMemo(() => {
     const map: Record<string, DeckStats> = {};
@@ -99,7 +100,65 @@ export default function FlashcardsTab({
 
   const { setFocusMode } = useFocusMode();
   const { sidePanelTarget } = useCitationNavigation();
+  const workspaceStore = useWorkspaceContextStore();
   const activeDeck = view.name !== "decks" ? decks.find((d) => d.id === view.deckId) : undefined;
+  const activeDeckStats = activeDeck
+    ? statsByDeck[activeDeck.id] || activeDeck.stats
+    : undefined;
+
+  // Đồng bộ trạng thái Tab Flashcard vào Context Engine Store
+  useEffect(() => {
+    if (!workspaceStore) return;
+    workspaceStore.setTabSlice("flashcard", {
+      viewMode: view.name,
+      totalDecksCount: decks.length,
+      activeDeck: activeDeck
+        ? {
+            deckId: activeDeck.id,
+            deckName: activeDeck.name,
+            totalCards: activeDeckStats?.total ?? deckCards.length,
+            dueToday: activeDeckStats?.dueToday ?? 0,
+          }
+        : null,
+      studyState:
+        view.name === "study"
+          ? {
+              mode: view.mode,
+              progress: 0,
+              remaining: deckCards.length,
+              isCardRevealed: false,
+            }
+          : null,
+    });
+  }, [
+    workspaceStore,
+    view,
+    decks.length,
+    activeDeck,
+    activeDeckStats?.total,
+    activeDeckStats?.dueToday,
+    deckCards.length,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      workspaceStore?.clearTabSlice("flashcard");
+    };
+  }, [workspaceStore]);
+
+  // Báo cáo ID bộ thẻ đang mở để lưu trạng thái xuyên thiết bị (tránh ghi đè lúc đang tải initialDeckId)
+  useEffect(() => {
+    if (isDecksLoading || pendingDeckId) return;
+    if (view.name === "detail" || view.name === "study") {
+      if (activeDeck) {
+        onActiveDeckChange?.(activeDeck.id);
+      } else {
+        onActiveDeckChange?.(null);
+      }
+    } else {
+      onActiveDeckChange?.(null);
+    }
+  }, [view, activeDeck, isDecksLoading, pendingDeckId, onActiveDeckChange]);
 
   // Đồng bộ Focus Mode: Tự động ẩn thanh tab & header khi vào Chế độ học (study)
   useEffect(() => {
@@ -116,7 +175,9 @@ export default function FlashcardsTab({
       if (e.key === "Escape" && !sidePanelTarget && view.name === "study" && activeDeck) {
         setFocusMode(false);
         refreshDecks();
-        setView({ name: "detail", deckId: activeDeck.id });
+        navigateWithViewTransition("back", () =>
+          setView({ name: "detail", deckId: activeDeck.id }),
+        );
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -163,7 +224,10 @@ export default function FlashcardsTab({
 
   /* ---------- handlers ---------- */
   const openAi = (target: AiTarget) => (hasDocuments ? setAi(target) : onUploadDocument?.());
-  const startStudy = (deckId: string, mode: "due" | "extra") => setView({ name: "study", deckId, mode, nonce: Date.now() });
+  const startStudy = (deckId: string, mode: "due" | "extra") =>
+    navigateWithViewTransition("forward", () =>
+      setView({ name: "study", deckId, mode, nonce: Date.now() }),
+    );
   const smartStudy = (deckId: string) => {
     const deckStats = statsByDeck[deckId];
     const mode = deckStats && deckStats.dueToday > 0 ? "due" : "extra";
@@ -254,7 +318,9 @@ export default function FlashcardsTab({
         onExit={() => {
           setFocusMode(false);
           refreshDecks();
-          setView({ name: "detail", deckId: activeDeck.id });
+          navigateWithViewTransition("back", () =>
+            setView({ name: "detail", deckId: activeDeck.id }),
+          );
         }}
         onStudyExtra={() => startStudy(activeDeck.id, "extra")}
       />
@@ -275,7 +341,7 @@ export default function FlashcardsTab({
         stats={statsByDeck[activeDeck.id] || activeDeck.stats || fallbackStats}
         onBack={() => {
           refreshDecks();
-          setView({ name: "decks" });
+          navigateWithViewTransition("back", () => setView({ name: "decks" }));
         }}
         onEditDeck={() => setDeckForm({ open: true, deck: activeDeck })}
         onStudy={() => smartStudy(activeDeck.id)}
@@ -290,7 +356,7 @@ export default function FlashcardsTab({
     (view.name === "detail" && !activeDeck && pendingDeckId === view.deckId)
   ) {
     content = (
-      <div className="flex flex-col gap-6 animate-pulse">
+      <div className="flex flex-col gap-6 animate-pulse motion-reduce:animate-none">
         <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-4">
           <div className="h-7 w-36 rounded-xl bg-neutral-200/70 dark:bg-white/[0.06]" />
           <div className="flex gap-2">
@@ -333,7 +399,11 @@ export default function FlashcardsTab({
       <DecksView
         decks={decks}
         statsByDeck={statsByDeck}
-        onOpen={(deckId) => setView({ name: "detail", deckId })}
+        onOpen={(deckId) =>
+          navigateWithViewTransition("forward", () =>
+            setView({ name: "detail", deckId }),
+          )
+        }
         onStudy={smartStudy}
         onCreate={() => setDeckForm({ open: true, deck: null })}
         onCreateAi={() => openAi({ kind: "new" })}
@@ -344,11 +414,13 @@ export default function FlashcardsTab({
   }
 
   return (
-    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col", className)}>
+    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6", className)}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div key={view.name} className="flex flex-1 flex-col animate-in fade-in duration-200">
-          {content}
-        </div>
+        <DirectionalViewTransition key={view.name}>
+          <div className="flex min-h-0 flex-1 flex-col">
+            {content}
+          </div>
+        </DirectionalViewTransition>
       </div>
 
       <DeckFormModal open={deckForm.open} deck={deckForm.deck} onClose={() => setDeckForm({ open: false, deck: null })} onSubmit={submitDeck} />
@@ -372,15 +444,12 @@ export default function FlashcardsTab({
         onClose={() => setCardToDelete(null)}
       />
 
-      {toast && (
-        <div
-          role="status"
-          className="apple-liquid-glass pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[110] mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full px-5 py-3 text-[14px] font-semibold text-neutral-900 dark:text-white shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200"
-        >
-          <Check className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
-          {toast}
-        </div>
-      )}
+      <ToastViewport
+        toast={toast}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </div>
   );
 }

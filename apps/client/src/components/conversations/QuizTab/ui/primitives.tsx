@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  forwardRef, useEffect, useRef, useState,
+  forwardRef, useEffect, useId, useRef, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       className={cx(
-        "apple-spring inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl font-semibold tracking-[-0.01em] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40",
+        "apple-spring inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold tracking-[-0.01em] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40",
         FOCUS, VARIANT[variant], SIZE[size], block && "w-full", className,
       )}
       {...rest}
@@ -68,7 +68,7 @@ export const IconButton = forwardRef<
       aria-label={label}
       title={label}
       className={cx(
-        "apple-spring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9",
+        "apple-spring inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 sm:h-9 sm:w-9",
         tone === "danger"
           ? "text-[var(--on-surface-variant)] hover:bg-[var(--qz-danger-soft)] hover:text-[var(--qz-danger)]"
           : "text-[var(--on-surface-variant)] hover:bg-[var(--qz-fill)] hover:text-foreground",
@@ -264,22 +264,71 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 }
 
 /* ------------------------------ Modal ------------------------------ */
+const QZ_FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not(:disabled)",
+  "input:not(:disabled)",
+  "select:not(:disabled)",
+  "textarea:not(:disabled)",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
 export function Modal({ open, onClose, title, description, children, footer, size = "md", dismissable = true }: {
   open: boolean; onClose: () => void; title: string; description?: string;
   children: ReactNode; footer?: ReactNode; size?: "sm" | "md" | "lg"; dismissable?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descId = useId();
 
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => dismissable && e.key === "Escape" && onClose();
+    const focusTimer = window.requestAnimationFrame(() => panel.current?.focus());
+
+    const onKey = (e: KeyboardEvent) => {
+      if (dismissable && e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+
+      if (e.key === "Tab" && panel.current) {
+        const focusable = Array.from(
+          panel.current.querySelectorAll<HTMLElement>(QZ_FOCUSABLE_SELECTOR),
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+        if (focusable.length === 0) {
+          e.preventDefault();
+          panel.current.focus();
+          return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !panel.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !panel.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
     document.addEventListener("keydown", onKey);
-    panel.current?.focus();
     return () => {
+      window.cancelAnimationFrame(focusTimer);
       document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
+      previousFocusRef.current?.focus?.();
     };
   }, [open, onClose, dismissable]);
 
@@ -287,31 +336,32 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   const width = size === "sm" ? "sm:max-w-[420px]" : size === "lg" ? "sm:max-w-[680px]" : "sm:max-w-[540px]";
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6">
-      <div className="qz-anim-fade absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={dismissable ? onClose : undefined} aria-hidden />
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6 overscroll-contain">
+      <div className="qz-anim-fade absolute inset-0 bg-black/45" onClick={dismissable ? onClose : undefined} aria-hidden />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
+        aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cx(
-          "qz-anim-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--qz-elevated)] shadow-[var(--qz-shadow-float)] outline-none sm:max-h-[86dvh] sm:rounded-[24px]",
+          "qz-anim-sheet relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] border border-[var(--border-subtle)] bg-[var(--qz-elevated)] shadow-[var(--qz-shadow-float)] outline-none overscroll-contain sm:max-h-[86dvh] sm:rounded-[24px]",
           width,
         )}
       >
         <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
           <div className="min-w-0">
-            <h2 className="text-[20px] font-semibold leading-7 tracking-[-0.015em] text-foreground">{title}</h2>
-            {description && <p className="mt-1 text-[14px] leading-5 text-[var(--on-surface-variant)]">{description}</p>}
+            <h2 id={titleId} className="text-[20px] font-semibold leading-7 tracking-[-0.015em] text-foreground">{title}</h2>
+            {description && <p id={descId} className="mt-1 text-[14px] leading-5 text-[var(--on-surface-variant)]">{description}</p>}
           </div>
           {dismissable && (
             <IconButton label="Đóng" onClick={onClose} className="-mr-2 -mt-1">
-              <X className="h-5 w-5" />
+              <X aria-hidden="true" className="h-5 w-5" />
             </IconButton>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">{children}</div>
         {footer && (
           <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-subtle)] px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:justify-end">
             {footer}

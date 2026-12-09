@@ -338,7 +338,7 @@ interface PendingResolveEntry {
  * Tạo hàm resolveFileUrl cho BlockNote có cache 50 phút và gom batch các URI phát sinh cùng lúc.
  */
 export function createBatchedMediaUrlResolver(
-  summaryId: string,
+  summaryIdOrGetter: string | (() => string),
 ): (url: string) => Promise<string> {
   let pendingEntries = new Map<string, PendingResolveEntry[]>();
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -351,8 +351,24 @@ export function createBatchedMediaUrlResolver(
     const uris = Array.from(batch.keys());
     if (uris.length === 0) return;
 
+    const resolvedSummaryId =
+      typeof summaryIdOrGetter === 'function'
+        ? summaryIdOrGetter()
+        : summaryIdOrGetter;
+    if (!resolvedSummaryId || resolvedSummaryId === '__draft__') {
+      for (const waiters of batch.values()) {
+        for (const waiter of waiters) {
+          waiter.resolve('');
+        }
+      }
+      return;
+    }
+
     try {
-      const response = await summariesApi.resolveMediaUrls(summaryId, uris);
+      const response = await summariesApi.resolveMediaUrls(
+        resolvedSummaryId,
+        uris,
+      );
       const ttlMs = Math.min(
         CACHE_TTL_FALLBACK_MS,
         Math.max(60_000, (response.expiresIn - 300) * 1000),

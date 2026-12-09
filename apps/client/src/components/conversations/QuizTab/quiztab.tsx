@@ -10,8 +10,14 @@
 
 import "./quiztab.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "lucide-react";
 import { useFocusMode } from "@/components/layout";
+import {
+  DirectionalViewTransition,
+  navigateWithViewTransition,
+} from "@/components/ui/NavTransition";
+import { ToastViewport } from "@/components/ui/Toast";
+import { useToast } from "@/hooks/useToast";
+import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { DeckOption, DocumentOption, FlashcardTarget, Quiz, QuizAttempt, QuizCreateMode, QuizDraft, TestSetup, EvaluationStatus } from "./types";
 import type { QuizApi } from "./data/quizApi";
 import { createMockQuizApi } from "./data/mockApi";
@@ -41,6 +47,8 @@ export interface QuizTabProps {
   initialQuizId?: string;
   /** Nonce kích hoạt mở lại đề khi nhấn nhiều lần */
   openNonce?: number;
+  /** Callback báo cáo ID đề kiểm tra đang mở (hoặc null khi ở danh sách/tạo đề) */
+  onActiveQuizChange?: (quizId: string | null) => void;
   /** Yêu cầu mở nhanh chế độ tạo đề đặc trị từ Analytics hoặc TOC Heatmap PDF */
   targetedRequest?: TargetedQuizRequest | null;
   /** Các bộ Flashcard của không gian học tập (dùng cho "Tạo từ Flashcard" và "Chuyển câu sai thành Flashcard") */
@@ -66,41 +74,43 @@ type View =
   | { name: "grading"; quizId: string; attemptId: string }
   | { name: "result"; quizId: string; attemptId: string };
 
-export function QuizTab({ conversationId, initialQuizId, openNonce, targetedRequest, decks = [], documents = MOCK_DOCUMENTS, api, className, hasDocuments = true, onUploadDocument, onFlashcardsCreated }: QuizTabProps) {
+export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuizChange, targetedRequest, decks = [], documents = MOCK_DOCUMENTS, api, className, hasDocuments = true, onUploadDocument, onFlashcardsCreated }: QuizTabProps) {
   const resolvedApi = useMemo(() => api ?? createMockQuizApi(conversationId), [api, conversationId]);
   const store = useQuizStore(resolvedApi, conversationId);
 
   const [view, setView] = useState<View>({ name: "list" });
   const [pendingQuizId, setPendingQuizId] = useState<string | null>(null);
-  const [handledRequestKey, setHandledRequestKey] = useState<string | null>(null);
-  const [handledTargetedNonce, setHandledTargetedNonce] = useState<number | null>(null);
+  const handledTargetedNonceRef = useRef<number | null>(null);
   const [activeTargetedMeta, setActiveTargetedMeta] = useState<Omit<TargetedQuizRequest, "nonce"> | null>(null);
   const [createSource, setCreateSource] = useState<QuizCreateMode | null>(null);
   const [setup, setSetup] = useState<{ quizId: string; retryIds?: string[] } | null>(null);
   const [deleting, setDeleting] = useState<Quiz | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, show: showToast, dismiss: dismissToast, pause: pauseToast, resume: resumeToast } = useToast({ duration: 3200 });
   const scroller = useRef<HTMLDivElement>(null);
   const { setFocusMode } = useFocusMode();
-
-  const currentRequestKey = initialQuizId ? `${initialQuizId}:${openNonce ?? ""}` : null;
-  if (currentRequestKey && currentRequestKey !== handledRequestKey && initialQuizId) {
-    setHandledRequestKey(currentRequestKey);
-    setPendingQuizId(initialQuizId);
-    setView({ name: "detail", quizId: initialQuizId });
-  }
-
-  if (targetedRequest && targetedRequest.nonce !== handledTargetedNonce) {
-    setHandledTargetedNonce(targetedRequest.nonce);
-    setActiveTargetedMeta({
-      chunkIds: targetedRequest.chunkIds,
-      sectionTitle: targetedRequest.sectionTitle,
-      bloomPreset: targetedRequest.bloomPreset,
-    });
-    setCreateSource("targeted");
-    setView({ name: "list" });
-  }
+  const workspaceStore = useWorkspaceContextStore();
 
   const reloadQuizzes = store.reload;
+
+  // Mở nhanh modal tạo đề đặc trị từ Analytics hoặc TOC Heatmap PDF (an toàn React 19, không setState trong render)
+  useEffect(() => {
+    if (!targetedRequest || targetedRequest.nonce === handledTargetedNonceRef.current) return;
+    handledTargetedNonceRef.current = targetedRequest.nonce;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setActiveTargetedMeta({
+        chunkIds: targetedRequest.chunkIds,
+        sectionTitle: targetedRequest.sectionTitle,
+        bloomPreset: targetedRequest.bloomPreset,
+      });
+      setCreateSource("targeted");
+      setView({ name: "list" });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetedRequest]);
 
   // Đồng bộ dữ liệu khi điều hướng từ Badge đề kiểm tra AI ở khung Chatbox bên phải
   useEffect(() => {
@@ -141,16 +151,29 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, targetedRequ
     return () => setFocusMode(false);
   }, [isFocus, setFocusMode]);
 
-  const notify = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3200);
-  }, []);
+  const notify = useCallback(
+    (msg: string) => {
+      showToast("success", msg);
+    },
+    [showToast],
+  );
 
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [view.name]);
 
   const quizOf = (id: string) => store.quizzes.find((q) => q.id === id) ?? null;
   const attemptOf = (quizId: string, id: string): QuizAttempt | null => (store.attempts[quizId] ?? []).find((a) => a.id === id) ?? null;
-  const go = (v: View) => setView(v);
+  const VIEW_DEPTH: Record<View["name"], number> = {
+    list: 0,
+    builder: 1,
+    detail: 1,
+    taking: 2,
+    grading: 2,
+    result: 2,
+  };
+  const go = (v: View) => {
+    const direction = VIEW_DEPTH[v.name] >= VIEW_DEPTH[view.name] ? "forward" : "back";
+    navigateWithViewTransition(direction, () => setView(v));
+  };
 
   const openCreate = (s: QuizCreateMode) => {
     setActiveTargetedMeta(null);
@@ -188,6 +211,50 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, targetedRequ
   let content: React.ReactNode;
   const quizId = "quizId" in view ? view.quizId : null;
   const quiz = quizId ? quizOf(quizId) : null;
+  const viewAttemptId = "attemptId" in view ? view.attemptId : null;
+
+  // Đồng bộ trạng thái Tab Trắc nghiệm vào Context Engine Store
+  useEffect(() => {
+    if (!workspaceStore) return;
+    workspaceStore.setTabSlice("quiz", {
+      viewMode: view.name,
+      totalQuizzesCount: store.quizzes.length,
+      activeQuiz: quiz ? { quizId: quiz.id, title: quiz.title } : null,
+      activeAttempt: viewAttemptId
+        ? {
+            attemptId: viewAttemptId,
+          }
+        : null,
+    });
+  }, [
+    workspaceStore,
+    view.name,
+    store.quizzes.length,
+    quiz,
+    viewAttemptId,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      workspaceStore?.clearTabSlice("quiz");
+    };
+  }, [workspaceStore]);
+
+  // Báo cáo ID đề đang xem để lưu trạng thái xuyên thiết bị (luôn khôi phục về detail, không auto-resume taking)
+  useEffect(() => {
+    if (store.loading || pendingQuizId) return;
+    if (
+      (view.name === "detail" ||
+        view.name === "taking" ||
+        view.name === "grading" ||
+        view.name === "result") &&
+      quiz
+    ) {
+      onActiveQuizChange?.(quiz.id);
+    } else {
+      onActiveQuizChange?.(null);
+    }
+  }, [view.name, quiz, store.loading, pendingQuizId, onActiveQuizChange]);
 
   if (view.name === "list") {
     content = (
@@ -216,7 +283,7 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, targetedRequ
   } else if (!quiz) {
     if (view.name === "detail" && (store.loading || pendingQuizId === view.quizId)) {
       content = (
-        <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Đang tải bài kiểm tra">
+        <div className="space-y-4 animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Đang tải bài kiểm tra">
           <div className="h-8 w-40 rounded-xl bg-[var(--qz-fill)]" />
           <div className="h-44 rounded-[24px] bg-[var(--qz-fill)]" />
           <div className="h-64 rounded-[24px] bg-[var(--qz-fill)]" />
@@ -286,13 +353,15 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, targetedRequ
   const setupQuiz = setup ? quizOf(setup.quizId) : null;
 
   return (
-    <div ref={scroller} className={cx("qz-root h-full min-h-0 overflow-y-auto text-foreground", className)}>
-      <div className={cx("mx-auto w-full max-w-[1200px] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6", isFocus ? "pt-0" : "pt-6")}>{content}</div>
+    <div ref={scroller} className={cx("qz-root h-full min-h-0 overflow-y-auto overscroll-y-contain text-foreground", className)}>
+      <DirectionalViewTransition key={view.name}>
+        <div className={cx("mx-auto w-full max-w-[1400px] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6", isFocus ? "pt-0" : "pt-4 sm:pt-6")}>{content}</div>
+      </DirectionalViewTransition>
 
       {createSource && (
         <CreateQuizDialog
           open
-          key={`${createSource}:${handledTargetedNonce ?? 0}`}
+          key={`${createSource}:${targetedRequest?.nonce ?? 0}`}
           initialSource={createSource}
           decks={decks}
           documents={documents}
@@ -334,11 +403,12 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, targetedRequ
         <p className="text-[14px] text-[var(--on-surface-variant)]">Hành động này không thể hoàn tác.</p>
       </Modal>
 
-      {toast && (
-        <div role="status" className="qz-anim-pop apple-liquid-glass pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[110] mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full px-5 py-3 text-[14px] font-semibold shadow-[var(--qz-shadow-float)]">
-          <Check className="h-4 w-4 shrink-0 text-[var(--qz-success)]" aria-hidden />{toast}
-        </div>
-      )}
+      <ToastViewport
+        toast={toast}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </div>
   );
 }

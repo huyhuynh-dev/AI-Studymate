@@ -26,6 +26,8 @@ export interface StructuredSourceCanvasProps {
   language: DocumentEditorLanguage;
   readOnly?: boolean;
   compactReaderMode?: boolean;
+  findToggleSignal?: number;
+  onStatsChange?: (stats: { words: number; chars: number }) => void;
   citationTarget?: EditorCitationTarget | null;
   scrollToCitationNonce?: number;
   onCitationResolved?: (resolution: StructuredCitationResolution | null) => void;
@@ -107,6 +109,8 @@ export function StructuredSourceCanvas({
   language,
   readOnly = false,
   compactReaderMode = false,
+  findToggleSignal = 0,
+  onStatsChange,
   citationTarget,
   scrollToCitationNonce = 0,
   onCitationResolved,
@@ -116,7 +120,9 @@ export function StructuredSourceCanvas({
   const gutterRef = useRef<HTMLDivElement>(null);
   const csvContainerRef = useRef<HTMLDivElement>(null);
   const onCitationResolvedRef = useRef(onCitationResolved);
+  const onStatsChangeRef = useRef(onStatsChange);
   const lastAutoScrollKeyRef = useRef<string | null>(null);
+  const prevFindSignalRef = useRef(findToggleSignal);
 
   const [csvViewMode, setCsvViewMode] = useState<'source' | 'table'>('source');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -126,7 +132,20 @@ export function StructuredSourceCanvas({
 
   useEffect(() => {
     onCitationResolvedRef.current = onCitationResolved;
+    onStatsChangeRef.current = onStatsChange;
   });
+
+  useEffect(() => {
+    if (findToggleSignal === prevFindSignalRef.current) return;
+    prevFindSignalRef.current = findToggleSignal;
+    setIsSearchOpen((prev) => !prev);
+  }, [findToggleSignal]);
+
+  useEffect(() => {
+    const plain = value.trim();
+    const words = plain ? plain.split(/\s+/).length : 0;
+    onStatsChangeRef.current?.({ words, chars: value.length });
+  }, [value]);
 
   const lines = useMemo(() => value.replace(/\r\n/g, '\n').split('\n'), [value]);
   const jsonError = useMemo(
@@ -293,9 +312,9 @@ export function StructuredSourceCanvas({
 
   return (
     <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-      {/* Toolbar phụ trợ cho Structured Markup */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#131722] px-3 py-2">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Toolbar phụ trợ cho Structured Markup — 1 hàng cuộn ngang */}
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-black/[0.06] dark:border-white/[0.08] bg-neutral-50/90 dark:bg-[#131722] px-3 py-1 backdrop-blur-md">
+        <div className="flex shrink-0 items-center gap-2">
           {language === 'json' && (
             <>
               <div
@@ -323,7 +342,7 @@ export function StructuredSourceCanvas({
                   type="button"
                   onClick={handlePrettyPrintJson}
                   disabled={Boolean(jsonError)}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/[0.12] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
                   <span>Định dạng đẹp (Prettify)</span>
@@ -337,7 +356,7 @@ export function StructuredSourceCanvas({
               <button
                 type="button"
                 onClick={() => setCsvViewMode('source')}
-                className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`inline-flex h-6.5 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   csvViewMode === 'source'
                     ? 'bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                     : 'text-neutral-500 dark:text-neutral-400'
@@ -349,7 +368,7 @@ export function StructuredSourceCanvas({
               <button
                 type="button"
                 onClick={() => setCsvViewMode('table')}
-                className={`inline-flex h-6 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                className={`inline-flex h-6.5 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                   csvViewMode === 'table'
                     ? 'bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 shadow-2xs'
                     : 'text-neutral-500 dark:text-neutral-400'
@@ -365,7 +384,7 @@ export function StructuredSourceCanvas({
             type="button"
             onClick={() => setIsSearchOpen((prev) => !prev)}
             title="Tìm kiếm & Thay thế (Ctrl+F)"
-            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex h-7.5 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
               isSearchOpen
                 ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                 : 'border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.12]'
@@ -376,7 +395,7 @@ export function StructuredSourceCanvas({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+        <div className="flex shrink-0 items-center gap-2 text-[11px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
           <span>{lines.length.toLocaleString()} dòng</span>
           <span>•</span>
           <span>{value.length.toLocaleString()} ký tự</span>
@@ -402,15 +421,19 @@ export function StructuredSourceCanvas({
               if (e.key === 'Enter') {
                 e.preventDefault();
                 handleFindNext();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsSearchOpen(false);
               }
             }}
-            placeholder="Tìm chuỗi..."
-            className="h-7 w-40 sm:w-52 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+            placeholder="Tìm chuỗi…"
+            className="h-7 w-40 sm:w-52 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
           />
           <button
             type="button"
             onClick={handleFindNext}
-            className="h-7 rounded-lg bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 cursor-pointer"
+            className="h-7 rounded-lg bg-indigo-500/10 px-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             Tìm tiếp
           </button>
@@ -420,13 +443,20 @@ export function StructuredSourceCanvas({
                 type="text"
                 value={replaceQuery}
                 onChange={(e) => setReplaceQuery(e.target.value)}
-                placeholder="Thay bằng..."
-                className="h-7 w-36 sm:w-44 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsSearchOpen(false);
+                  }
+                }}
+                placeholder="Thay bằng…"
+                className="h-7 w-36 sm:w-44 rounded-lg border border-black/[0.1] dark:border-white/[0.12] bg-neutral-50 dark:bg-white/[0.04] px-2.5 text-xs text-neutral-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
               />
               <button
                 type="button"
                 onClick={handleReplaceAll}
-                className="h-7 rounded-lg bg-neutral-100 dark:bg-white/[0.08] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/[0.14] cursor-pointer"
+                className="h-7 rounded-lg bg-neutral-100 dark:bg-white/[0.08] px-2.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
                 Thay tất cả
               </button>
@@ -436,7 +466,7 @@ export function StructuredSourceCanvas({
             type="button"
             onClick={() => setIsSearchOpen(false)}
             aria-label="Đóng thanh tìm kiếm"
-            className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+            className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -479,7 +509,7 @@ export function StructuredSourceCanvas({
                     {csvRows[0].map((cell, cIdx) => (
                       <th
                         key={`h-${cIdx}`}
-                        className="border-b border-r last:border-r-0 border-black/[0.06] dark:border-white/[0.08] px-3 py-2"
+                        className="max-w-[260px] [overflow-wrap:anywhere] border-b border-r last:border-r-0 border-black/[0.06] dark:border-white/[0.08] px-3 py-2"
                       >
                         {cell}
                       </th>
@@ -512,7 +542,7 @@ export function StructuredSourceCanvas({
                         {csvRows[0].map((_, cIdx) => (
                           <td
                             key={`c-${rIdx}-${cIdx}`}
-                            className="border-b border-r last:border-r-0 border-black/[0.05] dark:border-white/[0.06] px-3 py-2 text-neutral-700 dark:text-neutral-300"
+                            className="max-w-[260px] [overflow-wrap:anywhere] border-b border-r last:border-r-0 border-black/[0.05] dark:border-white/[0.06] px-3 py-2 text-neutral-700 dark:text-neutral-300"
                           >
                             {row[cIdx] ?? ''}
                           </td>
@@ -581,7 +611,7 @@ export function StructuredSourceCanvas({
               onKeyDown={handleKeyDown}
               spellCheck={false}
               aria-label={`Trình soạn thảo mã nguồn ${language.toUpperCase()}`}
-              className="relative z-10 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent p-4 font-mono text-[13px] leading-6 text-neutral-900 dark:text-neutral-100 outline-none selection:bg-indigo-500/20"
+              className="relative z-10 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent p-4 pb-20 font-mono text-[13px] leading-6 text-neutral-900 dark:text-neutral-100 outline-none selection:bg-indigo-500/20"
             />
           </div>
         </div>

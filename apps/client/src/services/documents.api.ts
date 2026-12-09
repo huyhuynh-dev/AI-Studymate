@@ -10,6 +10,7 @@ import type {
   InitUploadRequest,
   InitUploadResponse,
   OverwriteVersionRequest,
+  RenameDocumentRequest,
   UpdateDocumentContentRequest,
   UpdateDocumentContentResponse,
 } from '@/types';
@@ -84,6 +85,10 @@ function mapDocumentItem(raw: DocumentItem): DocumentItem {
     indexed_version: Number(raw.indexed_version ?? 0),
     sync_error: raw.sync_error ?? null,
     processing_error: raw.processing_error ?? null,
+    source_type: raw.source_type ?? 'upload',
+    source_url: raw.source_url ?? null,
+    canonical_url: raw.canonical_url ?? null,
+    source_meta: raw.source_meta ?? null,
     uploaded_at: normalizeIsoDate(raw.uploaded_at),
     created_at: normalizeIsoDate(raw.created_at),
     updated_at: normalizeIsoDate(raw.updated_at),
@@ -304,6 +309,17 @@ export const documentsApi = {
     return mapDocumentItem(res.data);
   },
 
+  rename: async (
+    documentId: string,
+    payload: RenameDocumentRequest,
+  ): Promise<DocumentItem> => {
+    const res = await axiosClient.patch<DocumentItem>(
+      `/documents/${documentId}`,
+      payload,
+    );
+    return mapDocumentItem(res.data);
+  },
+
   delete: async (documentId: string): Promise<{ success: boolean; message: string }> => {
     const res = await axiosClient.delete<{ success: boolean; message: string }>(
       `/documents/${documentId}`,
@@ -350,7 +366,62 @@ export const documentsApi = {
     );
     return res.data;
   },
+
+  createCollaborationSession: async (
+    documentId: string,
+  ): Promise<CollaborationSessionResponse> => {
+    const res = await axiosClient.post<CollaborationSessionResponse>(
+      `/documents/${documentId}/collaboration-session`,
+      {},
+    );
+    return {
+      ...res.data,
+      collaborationUrl: resolveClientCollaborationUrl(
+        res.data.collaborationUrl,
+      ),
+    };
+  },
+
+  refreshCollaborationToken: async (
+    documentId: string,
+  ): Promise<{ token: string; expiresAt: string }> => {
+    const res = await axiosClient.post<{ token: string; expiresAt: string }>(
+      `/documents/${documentId}/collaboration-token`,
+      {},
+    );
+    return res.data;
+  },
 };
+
+export interface CollaborationSessionResponse {
+  enabled: boolean;
+  documentId: string;
+  collaborationUrl: string;
+  token: string;
+  expiresAt: string;
+  contentVersion: number;
+  hasUnsavedRoomEdits: boolean;
+}
+
+function resolveClientCollaborationUrl(serverUrl: string): string {
+  const envOverride = process.env.NEXT_PUBLIC_COLLABORATION_WS_URL?.trim();
+  if (envOverride) {
+    return envOverride.replace(/\/+$/, '');
+  }
+  if (!serverUrl) return '';
+  if (typeof window !== 'undefined') {
+    try {
+      const parsed = new URL(serverUrl);
+      if (parsed.hostname === '127.0.0.1' || parsed.hostname === '0.0.0.0') {
+        parsed.hostname = window.location.hostname;
+        return parsed.toString().replace(/\/+$/, '');
+      }
+    } catch {
+      return serverUrl;
+    }
+  }
+  return serverUrl;
+}
 
 export interface StageAgentSnapshotResponse {
   staged: true;

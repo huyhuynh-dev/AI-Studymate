@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { BarChart3, PlayingCards, FileQuestion, NotebookPen } from "lucide-react";
 
 export type TabKey = "documents" | "summary" | "flashcard" | "quiz" | "analytics";
@@ -114,10 +114,15 @@ export default function ConversationHeaderTabs({
   className = "",
 }: ConversationHeaderTabsProps) {
   const [internalActiveTab, setInternalActiveTab] = useState<TabKey>("documents");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const currentTab = controlledActiveTab ?? internalActiveTab;
+  const activeIndex = Math.max(
+    0,
+    tabs.findIndex((t) => t.id === currentTab),
+  );
 
-  const handleTabClick = (tabId: TabKey, disabled?: boolean) => {
+  const activateTab = (tabId: TabKey, disabled?: boolean) => {
     if (disabled) return;
     if (controlledActiveTab === undefined) {
       setInternalActiveTab(tabId);
@@ -125,36 +130,95 @@ export default function ConversationHeaderTabs({
     onTabChange?.(tabId);
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const enabledIndices = tabs
+      .map((t, i) => (t.disabled ? -1 : i))
+      .filter((i) => i >= 0);
+    if (enabledIndices.length === 0) return;
+
+    const currentEnabledPos = enabledIndices.indexOf(index);
+    let nextIndex: number | null = null;
+
+    if (event.key === "ArrowRight") {
+      const nextPos = (currentEnabledPos + 1) % enabledIndices.length;
+      nextIndex = enabledIndices[nextPos];
+    } else if (event.key === "ArrowLeft") {
+      const prevPos =
+        (currentEnabledPos - 1 + enabledIndices.length) % enabledIndices.length;
+      nextIndex = enabledIndices[prevPos];
+    } else if (event.key === "Home") {
+      nextIndex = enabledIndices[0];
+    } else if (event.key === "End") {
+      nextIndex = enabledIndices[enabledIndices.length - 1];
+    }
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const targetTab = tabs[nextIndex];
+      tabRefs.current[nextIndex]?.focus();
+      activateTab(targetTab.id, targetTab.disabled);
+    }
+  };
+
   return (
     <nav
-      className={`w-full bg-black/[0.04] dark:bg-white/[0.06] p-1 rounded-2xl border border-black/[0.04] dark:border-white/[0.06] select-none ${className}`}
-      aria-label="Conversation Segmented Tabs"
+      className={`w-full bg-black/[0.045] dark:bg-white/[0.06] p-1 rounded-2xl border border-black/[0.04] dark:border-white/[0.06] select-none ${className}`}
+      aria-label="Điều hướng nội dung phiên học"
     >
-      <div className="flex items-center gap-1 w-full">
-        {tabs.map((tab) => {
+      <div
+        role="tablist"
+        aria-label="Các mục học tập trong phiên"
+        className="relative grid w-full gap-1"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(1, tabs.length)}, minmax(0, 1fr))`,
+        }}
+      >
+        {/* Apple Segmented Control Sliding Pill — chỉ animate transform trên compositor */}
+        {tabs.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 rounded-xl bg-white dark:bg-[#1E2330] border border-black/[0.04] dark:border-white/[0.08] shadow-xs transition-transform duration-200 ease-[var(--ease-apple)] motion-reduce:transition-none"
+            style={{
+              width: `calc((100% - ${(tabs.length - 1) * 4}px) / ${tabs.length})`,
+              transform: `translateX(calc(${activeIndex} * (100% + 4px)))`,
+            }}
+          />
+        )}
+
+        {tabs.map((tab, index) => {
           const isActive = currentTab === tab.id;
           const Icon = tab.icon;
 
           return (
             <button
               key={tab.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              id={`conversation-tab-${tab.id}`}
               type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-controls={`conversation-tabpanel-${tab.id}`}
+              tabIndex={isActive ? 0 : -1}
               disabled={tab.disabled}
-              onClick={() => handleTabClick(tab.id, tab.disabled)}
+              onClick={() => activateTab(tab.id, tab.disabled)}
+              onKeyDown={(e) => handleKeyDown(e, index)}
               title={tab.tooltip || tab.label}
-              className={`group relative flex-1 min-w-0 flex items-center justify-center gap-1.5 sm:gap-2 py-2 px-1.5 sm:px-3 text-xs sm:text-[13.5px] font-heading font-medium rounded-xl transition-all duration-200 cursor-pointer ${
+              className={`group relative z-10 min-w-0 flex min-h-10 sm:min-h-9 items-center justify-center gap-1.5 sm:gap-2 py-2 px-1.5 sm:px-3 text-xs sm:text-[13.5px] font-heading rounded-xl transition-[color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 tab.disabled
                   ? "opacity-40 pointer-events-none"
                   : isActive
-                    ? "bg-white dark:bg-[#1E2330] text-[#4F46E5] dark:text-[#818CF8] font-semibold shadow-xs"
-                    : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+                    ? "text-[#4F46E5] dark:text-[#A5B4FC] font-semibold"
+                    : "text-[#5E5C6E] dark:text-[#9DA3AF] font-medium hover:text-[#0B1C30] dark:hover:text-white"
               }`}
             >
               {/* Tab Icon */}
               <Icon
-                className={`h-4 w-4 shrink-0 transition-colors ${
+                aria-hidden="true"
+                className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
                   isActive
-                    ? "text-[#4F46E5] dark:text-[#818CF8]"
+                    ? "text-[#4F46E5] dark:text-[#A5B4FC]"
                     : "text-neutral-400 dark:text-neutral-500 group-hover:text-neutral-600 dark:group-hover:text-neutral-300"
                 }`}
               />

@@ -6,11 +6,23 @@ export interface DoclingVlmApiConfig {
   prompt?: string;
 }
 
+export interface DoclingConvertOptions {
+  doOcr?: boolean;
+  doPictureDescription?: boolean;
+  doPictureClassification?: boolean;
+  includeImages?: boolean;
+  doChartExtraction?: boolean;
+}
+
 export interface BuildDoclingConvertPayloadParams {
   fileName: string;
   base64String: string;
   ocrLang?: string[];
   vlmApi?: DoclingVlmApiConfig | null;
+  doOcr?: boolean;
+  doPictureDescription?: boolean;
+  doPictureClassification?: boolean;
+  includeImages?: boolean;
   doChartExtraction?: boolean;
   pictureAreaThreshold?: number;
 }
@@ -52,12 +64,14 @@ export function buildDoclingConvertPayload(
   const hasVlmApi = Boolean(
     params.vlmApi?.url?.trim() && params.vlmApi?.apiKey?.trim(),
   );
+  const shouldEnablePictureDescription =
+    params.doPictureDescription ?? hasVlmApi;
 
   const options: Record<string, unknown> = {
     from_formats: [...SUPPORTED_DOCLING_CONVERT_FORMATS],
     to_formats: ['md', 'json'],
     image_export_mode: 'embedded',
-    do_ocr: true,
+    do_ocr: params.doOcr ?? true,
     force_ocr: false,
     ocr_lang: params.ocrLang ?? ['vi', 'en'],
     pdf_backend: 'dlparse_v4',
@@ -76,7 +90,7 @@ export function buildDoclingConvertPayload(
       max_level: 6,
       bookmark_match_threshold: 0.8,
     },
-    include_images: true,
+    include_images: params.includeImages ?? true,
     include_page_images: false,
     images_scale: 2.0,
     md_page_break_placeholder: '<!-- page-break -->',
@@ -84,15 +98,15 @@ export function buildDoclingConvertPayload(
     table_structure_preset: 'tableformer_v1_accurate',
     do_code_enrichment: true,
     do_formula_enrichment: true,
-    do_picture_classification: true,
+    do_picture_classification: params.doPictureClassification ?? true,
     picture_classification_preset: 'document_figure_classifier_v2',
     do_chart_extraction: params.doChartExtraction ?? false,
-    do_picture_description: hasVlmApi,
+    do_picture_description: shouldEnablePictureDescription && hasVlmApi,
     picture_description_area_threshold:
       params.pictureAreaThreshold ?? DEFAULT_PICTURE_DESCRIPTION_AREA_THRESHOLD,
   };
 
-  if (hasVlmApi && params.vlmApi) {
+  if (shouldEnablePictureDescription && hasVlmApi && params.vlmApi) {
     const rawVlmTimeout = params.vlmApi.timeoutSec ?? 60;
     const safeVlmTimeout = Math.min(Math.max(rawVlmTimeout, 15), 90);
 

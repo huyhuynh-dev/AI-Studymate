@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, ChevronDown, Clock, Lock, Pencil, Play, Trash2, Trophy } from "lucide-react";
+import { ChevronDown, ChevronLeft, Clock, Lock, Pencil, Play, Trash2, Trophy } from "lucide-react";
 import type { Quiz, QuizAttempt } from "../types";
 import { Badge, Button, Card } from "../ui/primitives";
 import { BloomBadge, SourceBadge, TypeBadge } from "../ui/badges";
@@ -23,10 +23,10 @@ export function QuizOverviewView({ quiz, attempts, onBack, onEdit, onDelete, onS
   return (
     <div className="mx-auto max-w-[960px]">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <Button variant="tertiary" size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={onBack}>Danh sách đề</Button>
-        <div className="flex items-center">
-          <Button variant="tertiary" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={onEdit}><span className="hidden sm:inline">Chỉnh sửa câu hỏi</span><span className="sm:hidden">Sửa</span></Button>
-          <Button variant="danger" size="sm" icon={<Trash2 className="h-4 w-4" />} onClick={onDelete}><span className="hidden sm:inline">Xóa đề</span><span className="sm:hidden">Xóa</span></Button>
+        <Button variant="secondary" size="sm" icon={<ChevronLeft aria-hidden="true" className="h-4 w-4" />} onClick={onBack}>Danh sách đề</Button>
+        <div className="flex items-center gap-1">
+          <Button variant="tertiary" size="sm" icon={<Pencil aria-hidden="true" className="h-4 w-4" />} onClick={onEdit}><span className="hidden sm:inline">Chỉnh sửa câu hỏi</span><span className="sm:hidden">Sửa</span></Button>
+          <Button variant="danger" size="sm" icon={<Trash2 aria-hidden="true" className="h-4 w-4" />} onClick={onDelete}><span className="hidden sm:inline">Xóa đề</span><span className="sm:hidden">Xóa</span></Button>
         </div>
       </div>
 
@@ -34,7 +34,7 @@ export function QuizOverviewView({ quiz, attempts, onBack, onEdit, onDelete, onS
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <SourceBadge quiz={quiz} />
-            <h1 className="mt-3 text-[28px] font-semibold leading-9 tracking-[-0.025em] sm:text-[32px] sm:leading-10">{quiz.title}</h1>
+            <h2 className="mt-3 text-[24px] sm:text-[28px] font-semibold leading-8 sm:leading-9 tracking-[-0.025em] text-balance">{quiz.title}</h2>
             {quiz.description && <p className="mt-2 max-w-[560px] text-[15px] leading-6 text-[var(--on-surface-variant)]">{quiz.description}</p>}
             <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
               {[

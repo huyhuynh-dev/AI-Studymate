@@ -129,17 +129,25 @@ describe('DocumentsService', () => {
     );
   });
 
-  it('getDocumentContent trả về nội dung UTF-8 đầy đủ khi tệp <= 2MB và chuyển sang readOnly khi > 2MB', async () => {
+  it('getDocumentContent trả về nội dung UTF-8 đầy đủ khi tệp <= 10MB (bao gồm tệp 3MB) và chuyển sang readOnly khi > 10MB', async () => {
     const normalRes = await service.getDocumentContent('user-1', 'doc-1');
     expect(normalRes.readOnly).toBe(false);
     expect(normalRes.isTruncated).toBe(false);
     expect(normalRes.content).toBe('# Xin chào\nNội dung');
+
+    const threeMbBuf = Buffer.alloc(3 * 1024 * 1024, 'b');
+    storageService.getObjectBuffer.mockResolvedValueOnce(threeMbBuf);
+    const mediumRes = await service.getDocumentContent('user-1', 'doc-1');
+    expect(mediumRes.readOnly).toBe(false);
+    expect(mediumRes.isTruncated).toBe(false);
+    expect(mediumRes.content.length).toBe(threeMbBuf.length);
 
     const oversizedBuf = Buffer.alloc(MAX_EDITABLE_TEXT_BYTES + 1024, 'a');
     storageService.getObjectBuffer.mockResolvedValueOnce(oversizedBuf);
     const largeRes = await service.getDocumentContent('user-1', 'doc-1');
     expect(largeRes.readOnly).toBe(true);
     expect(largeRes.isTruncated).toBe(true);
+    expect(largeRes.readOnlyReason).toContain('10 MB');
     expect(largeRes.content.length).toBeLessThan(oversizedBuf.length);
   });
 
@@ -374,5 +382,41 @@ describe('DocumentsService', () => {
     expect(preview.fileName).toBe('tai-lieu.odt');
     expect(preview.rawText).toContain('Nội dung trích xuất bởi Docling');
     expect(preview.readOnlyReason).toContain('.odt');
+  });
+
+  it('renameDocument: cập nhật file_name và tự động bảo toàn phần mở rộng tệp gốc', async () => {
+    documentsRepo.getDocumentById.mockResolvedValueOnce({
+      ...baseDoc,
+      file_name: 'Chuong_1_Cu.pdf',
+      mime_type: 'application/pdf',
+    });
+
+    const renamed = await service.renameDocument('user-1', 'doc-1', {
+      fileName: '  Chuong 1 - Moi  ',
+    });
+
+    expect(documentsRepo.updateDocument).toHaveBeenCalledWith('doc-1', 'user-1', {
+      file_name: 'Chuong 1 - Moi.pdf',
+    });
+    expect(renamed.file_name).toBe('Chuong 1 - Moi.pdf');
+  });
+
+  it('renameDocument: từ chối tên rỗng hoặc chứa ký tự đường dẫn', async () => {
+    documentsRepo.getDocumentById.mockResolvedValue({
+      ...baseDoc,
+      file_name: 'Chuong_1.pdf',
+    });
+
+    await expect(
+      service.renameDocument('user-1', 'doc-1', { fileName: '   ' }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.renameDocument('user-1', 'doc-1', { fileName: '../hack.pdf' }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.renameDocument('user-1', 'doc-1', { fileName: '.pdf' }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

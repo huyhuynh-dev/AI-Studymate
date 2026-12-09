@@ -543,3 +543,75 @@ export function alignChunksToSourceText(
 
   return chunks.map((_, idx) => alignedByArrayPos.get(idx) ?? chunks[idx]);
 }
+
+export interface WebHtmlSourceMetadata {
+  isWebHtml: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
+}
+
+const DIRECT_DOWNLOAD_EXTENSION_REGEX =
+  /\.(?:md|markdown|txt|pdf|docx?|pptx?|xlsx?)$/i;
+
+function extractDomainFromWebUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl) return undefined;
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./i, '');
+  } catch {
+    return undefined;
+  }
+}
+
+export function resolveWebHtmlSourceMetadata(params: {
+  sourceType?: string | null;
+  mimeType?: string | null;
+  sourceUrl?: string | null;
+  canonicalUrl?: string | null;
+  sourceMeta?: unknown;
+}): WebHtmlSourceMetadata {
+  const resolvedUrl = params.canonicalUrl || params.sourceUrl || undefined;
+  if (params.sourceType !== 'web_url' || !resolvedUrl) {
+    return { isWebHtml: false };
+  }
+
+  const meta =
+    params.sourceMeta &&
+    typeof params.sourceMeta === 'object' &&
+    !Array.isArray(params.sourceMeta)
+      ? (params.sourceMeta as Record<string, unknown>)
+      : null;
+
+  const extractorUsed =
+    meta && typeof meta.extractorUsed === 'string'
+      ? meta.extractorUsed
+      : undefined;
+  const mime = (params.mimeType || '').split(';')[0].trim().toLowerCase();
+
+  let pathname = resolvedUrl;
+  try {
+    pathname = new URL(resolvedUrl).pathname;
+  } catch {
+    pathname = resolvedUrl.split(/[?#]/)[0] ?? '';
+  }
+
+  const isWebHtml =
+    (mime === 'text/markdown' || mime === 'text/html') &&
+    extractorUsed !== 'direct_markdown' &&
+    !DIRECT_DOWNLOAD_EXTENSION_REGEX.test(pathname);
+
+  if (!isWebHtml) {
+    return { isWebHtml: false };
+  }
+
+  const metaDomain =
+    meta && typeof meta.domain === 'string' && meta.domain.trim()
+      ? meta.domain.trim()
+      : undefined;
+  const sourceDomain = metaDomain ?? extractDomainFromWebUrl(resolvedUrl);
+
+  return {
+    isWebHtml: true,
+    sourceUrl: resolvedUrl,
+    ...(sourceDomain ? { sourceDomain } : {}),
+  };
+}

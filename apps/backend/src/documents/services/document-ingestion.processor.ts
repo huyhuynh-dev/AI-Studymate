@@ -55,6 +55,7 @@ const PRESERVED_SOURCE_METADATA_KEYS = [
   'source_type',
   'source_url',
   'google_doc_id',
+  'web_source_meta',
 ] as const;
 
 @Injectable()
@@ -609,18 +610,22 @@ export class DocumentIngestionProcessor
       ? this.doclingService.extractTocFromMarkdown(chunkInputMarkdown)
       : [];
 
-    const docMetadata: Record<string, unknown> = {
-      toc,
-      processing_time: 0,
-      total_tables: 0,
-      total_pictures: 0,
-    };
+    const mergedDocMetadata = this.mergeDocumentMetadata(
+      doc.doc_metadata,
+      {
+        toc,
+        processing_time: 0,
+        total_tables: 0,
+        total_pictures: 0,
+      },
+      {},
+    );
 
     await this.documentsRepo.updateDocumentById(doc.id, {
       file_hash: fileHash,
       raw_text: extractedRawText,
       page_count: 1,
-      doc_metadata: docMetadata as Prisma.InputJsonValue,
+      doc_metadata: mergedDocMetadata as Prisma.InputJsonValue,
       ocr_status: 'done',
       embed_status: chunkInputMarkdown.length > 0 ? 'processing' : 'done',
       processing_error: null,

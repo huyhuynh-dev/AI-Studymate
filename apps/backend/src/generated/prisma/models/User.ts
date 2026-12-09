@@ -28,10 +28,12 @@ export type AggregateUser = {
 
 export type UserAvgAggregateOutputType = {
   daily_goal_minutes: number | null
+  token_version: number | null
 }
 
 export type UserSumAggregateOutputType = {
   daily_goal_minutes: number | null
+  token_version: number | null
 }
 
 export type UserMinAggregateOutputType = {
@@ -49,6 +51,7 @@ export type UserMinAggregateOutputType = {
   provider: string | null
   provider_id: string | null
   refresh_token: string | null
+  token_version: number | null
 }
 
 export type UserMaxAggregateOutputType = {
@@ -66,6 +69,7 @@ export type UserMaxAggregateOutputType = {
   provider: string | null
   provider_id: string | null
   refresh_token: string | null
+  token_version: number | null
 }
 
 export type UserCountAggregateOutputType = {
@@ -83,16 +87,20 @@ export type UserCountAggregateOutputType = {
   provider: number
   provider_id: number
   refresh_token: number
+  token_version: number
+  preferences: number
   _all: number
 }
 
 
 export type UserAvgAggregateInputType = {
   daily_goal_minutes?: true
+  token_version?: true
 }
 
 export type UserSumAggregateInputType = {
   daily_goal_minutes?: true
+  token_version?: true
 }
 
 export type UserMinAggregateInputType = {
@@ -110,6 +118,7 @@ export type UserMinAggregateInputType = {
   provider?: true
   provider_id?: true
   refresh_token?: true
+  token_version?: true
 }
 
 export type UserMaxAggregateInputType = {
@@ -127,6 +136,7 @@ export type UserMaxAggregateInputType = {
   provider?: true
   provider_id?: true
   refresh_token?: true
+  token_version?: true
 }
 
 export type UserCountAggregateInputType = {
@@ -144,6 +154,8 @@ export type UserCountAggregateInputType = {
   provider?: true
   provider_id?: true
   refresh_token?: true
+  token_version?: true
+  preferences?: true
   _all?: true
 }
 
@@ -248,6 +260,8 @@ export type UserGroupByOutputType = {
   provider: string | null
   provider_id: string | null
   refresh_token: string | null
+  token_version: number
+  preferences: runtime.JsonValue
   _count: UserCountAggregateOutputType | null
   _avg: UserAvgAggregateOutputType | null
   _sum: UserSumAggregateOutputType | null
@@ -288,6 +302,9 @@ export type UserWhereInput = {
   provider?: Prisma.StringNullableFilter<"User"> | string | null
   provider_id?: Prisma.StringNullableFilter<"User"> | string | null
   refresh_token?: Prisma.StringNullableFilter<"User"> | string | null
+  token_version?: Prisma.IntFilter<"User"> | number
+  preferences?: Prisma.JsonFilter<"User">
+  user_sessions?: Prisma.UserSessionListRelationFilter
   subjects?: Prisma.SubjectListRelationFilter
   conversations?: Prisma.ConversationListRelationFilter
   documents?: Prisma.DocumentListRelationFilter
@@ -296,6 +313,10 @@ export type UserWhereInput = {
   quizzes?: Prisma.QuizListRelationFilter
   quiz_attempts?: Prisma.QuizAttemptListRelationFilter
   ai_usage_logs?: Prisma.AiUsageLogListRelationFilter
+  agent_action_logs?: Prisma.AgentActionLogListRelationFilter
+  agent_jobs?: Prisma.AgentBackgroundJobListRelationFilter
+  agent_traces?: Prisma.AgentTraceListRelationFilter
+  workspace_state?: Prisma.XOR<Prisma.UserWorkspaceStateNullableScalarRelationFilter, Prisma.UserWorkspaceStateWhereInput> | null
 }
 
 export type UserOrderByWithRelationInput = {
@@ -313,6 +334,9 @@ export type UserOrderByWithRelationInput = {
   provider?: Prisma.SortOrderInput | Prisma.SortOrder
   provider_id?: Prisma.SortOrderInput | Prisma.SortOrder
   refresh_token?: Prisma.SortOrderInput | Prisma.SortOrder
+  token_version?: Prisma.SortOrder
+  preferences?: Prisma.SortOrder
+  user_sessions?: Prisma.UserSessionOrderByRelationAggregateInput
   subjects?: Prisma.SubjectOrderByRelationAggregateInput
   conversations?: Prisma.ConversationOrderByRelationAggregateInput
   documents?: Prisma.DocumentOrderByRelationAggregateInput
@@ -321,6 +345,10 @@ export type UserOrderByWithRelationInput = {
   quizzes?: Prisma.QuizOrderByRelationAggregateInput
   quiz_attempts?: Prisma.QuizAttemptOrderByRelationAggregateInput
   ai_usage_logs?: Prisma.AiUsageLogOrderByRelationAggregateInput
+  agent_action_logs?: Prisma.AgentActionLogOrderByRelationAggregateInput
+  agent_jobs?: Prisma.AgentBackgroundJobOrderByRelationAggregateInput
+  agent_traces?: Prisma.AgentTraceOrderByRelationAggregateInput
+  workspace_state?: Prisma.UserWorkspaceStateOrderByWithRelationInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -341,6 +369,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   provider?: Prisma.StringNullableFilter<"User"> | string | null
   provider_id?: Prisma.StringNullableFilter<"User"> | string | null
   refresh_token?: Prisma.StringNullableFilter<"User"> | string | null
+  token_version?: Prisma.IntFilter<"User"> | number
+  preferences?: Prisma.JsonFilter<"User">
+  user_sessions?: Prisma.UserSessionListRelationFilter
   subjects?: Prisma.SubjectListRelationFilter
   conversations?: Prisma.ConversationListRelationFilter
   documents?: Prisma.DocumentListRelationFilter
@@ -349,6 +380,10 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   quizzes?: Prisma.QuizListRelationFilter
   quiz_attempts?: Prisma.QuizAttemptListRelationFilter
   ai_usage_logs?: Prisma.AiUsageLogListRelationFilter
+  agent_action_logs?: Prisma.AgentActionLogListRelationFilter
+  agent_jobs?: Prisma.AgentBackgroundJobListRelationFilter
+  agent_traces?: Prisma.AgentTraceListRelationFilter
+  workspace_state?: Prisma.XOR<Prisma.UserWorkspaceStateNullableScalarRelationFilter, Prisma.UserWorkspaceStateWhereInput> | null
 }, "id" | "email">
 
 export type UserOrderByWithAggregationInput = {
@@ -366,6 +401,8 @@ export type UserOrderByWithAggregationInput = {
   provider?: Prisma.SortOrderInput | Prisma.SortOrder
   provider_id?: Prisma.SortOrderInput | Prisma.SortOrder
   refresh_token?: Prisma.SortOrderInput | Prisma.SortOrder
+  token_version?: Prisma.SortOrder
+  preferences?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
   _avg?: Prisma.UserAvgOrderByAggregateInput
   _max?: Prisma.UserMaxOrderByAggregateInput
@@ -391,6 +428,8 @@ export type UserScalarWhereWithAggregatesInput = {
   provider?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   provider_id?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   refresh_token?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  token_version?: Prisma.IntWithAggregatesFilter<"User"> | number
+  preferences?: Prisma.JsonWithAggregatesFilter<"User">
 }
 
 export type UserCreateInput = {
@@ -408,6 +447,9 @@ export type UserCreateInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
@@ -416,6 +458,10 @@ export type UserCreateInput = {
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -433,6 +479,9 @@ export type UserUncheckedCreateInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
@@ -441,6 +490,10 @@ export type UserUncheckedCreateInput = {
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -458,6 +511,9 @@ export type UserUpdateInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
@@ -466,6 +522,10 @@ export type UserUpdateInput = {
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -483,6 +543,9 @@ export type UserUncheckedUpdateInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
@@ -491,6 +554,10 @@ export type UserUncheckedUpdateInput = {
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -508,6 +575,8 @@ export type UserCreateManyInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
 
 export type UserUpdateManyMutationInput = {
@@ -525,6 +594,8 @@ export type UserUpdateManyMutationInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
 
 export type UserUncheckedUpdateManyInput = {
@@ -542,6 +613,8 @@ export type UserUncheckedUpdateManyInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
 
 export type UserCountOrderByAggregateInput = {
@@ -559,10 +632,13 @@ export type UserCountOrderByAggregateInput = {
   provider?: Prisma.SortOrder
   provider_id?: Prisma.SortOrder
   refresh_token?: Prisma.SortOrder
+  token_version?: Prisma.SortOrder
+  preferences?: Prisma.SortOrder
 }
 
 export type UserAvgOrderByAggregateInput = {
   daily_goal_minutes?: Prisma.SortOrder
+  token_version?: Prisma.SortOrder
 }
 
 export type UserMaxOrderByAggregateInput = {
@@ -580,6 +656,7 @@ export type UserMaxOrderByAggregateInput = {
   provider?: Prisma.SortOrder
   provider_id?: Prisma.SortOrder
   refresh_token?: Prisma.SortOrder
+  token_version?: Prisma.SortOrder
 }
 
 export type UserMinOrderByAggregateInput = {
@@ -597,10 +674,12 @@ export type UserMinOrderByAggregateInput = {
   provider?: Prisma.SortOrder
   provider_id?: Prisma.SortOrder
   refresh_token?: Prisma.SortOrder
+  token_version?: Prisma.SortOrder
 }
 
 export type UserSumOrderByAggregateInput = {
   daily_goal_minutes?: Prisma.SortOrder
+  token_version?: Prisma.SortOrder
 }
 
 export type UserScalarRelationFilter = {
@@ -751,6 +830,78 @@ export type UserUpdateOneWithoutAi_usage_logsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAi_usage_logsInput, Prisma.UserUpdateWithoutAi_usage_logsInput>, Prisma.UserUncheckedUpdateWithoutAi_usage_logsInput>
 }
 
+export type UserCreateNestedOneWithoutUser_sessionsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutUser_sessionsInput, Prisma.UserUncheckedCreateWithoutUser_sessionsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutUser_sessionsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutUser_sessionsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutUser_sessionsInput, Prisma.UserUncheckedCreateWithoutUser_sessionsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutUser_sessionsInput
+  upsert?: Prisma.UserUpsertWithoutUser_sessionsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutUser_sessionsInput, Prisma.UserUpdateWithoutUser_sessionsInput>, Prisma.UserUncheckedUpdateWithoutUser_sessionsInput>
+}
+
+export type UserCreateNestedOneWithoutAgent_action_logsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutAgent_action_logsInput, Prisma.UserUncheckedCreateWithoutAgent_action_logsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutAgent_action_logsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutAgent_action_logsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutAgent_action_logsInput, Prisma.UserUncheckedCreateWithoutAgent_action_logsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutAgent_action_logsInput
+  upsert?: Prisma.UserUpsertWithoutAgent_action_logsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAgent_action_logsInput, Prisma.UserUpdateWithoutAgent_action_logsInput>, Prisma.UserUncheckedUpdateWithoutAgent_action_logsInput>
+}
+
+export type UserCreateNestedOneWithoutAgent_jobsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutAgent_jobsInput, Prisma.UserUncheckedCreateWithoutAgent_jobsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutAgent_jobsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutAgent_jobsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutAgent_jobsInput, Prisma.UserUncheckedCreateWithoutAgent_jobsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutAgent_jobsInput
+  upsert?: Prisma.UserUpsertWithoutAgent_jobsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAgent_jobsInput, Prisma.UserUpdateWithoutAgent_jobsInput>, Prisma.UserUncheckedUpdateWithoutAgent_jobsInput>
+}
+
+export type UserCreateNestedOneWithoutAgent_tracesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutAgent_tracesInput, Prisma.UserUncheckedCreateWithoutAgent_tracesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutAgent_tracesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneWithoutAgent_tracesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutAgent_tracesInput, Prisma.UserUncheckedCreateWithoutAgent_tracesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutAgent_tracesInput
+  upsert?: Prisma.UserUpsertWithoutAgent_tracesInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAgent_tracesInput, Prisma.UserUpdateWithoutAgent_tracesInput>, Prisma.UserUncheckedUpdateWithoutAgent_tracesInput>
+}
+
+export type UserCreateNestedOneWithoutWorkspace_stateInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutWorkspace_stateInput, Prisma.UserUncheckedCreateWithoutWorkspace_stateInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutWorkspace_stateInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutWorkspace_stateNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutWorkspace_stateInput, Prisma.UserUncheckedCreateWithoutWorkspace_stateInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutWorkspace_stateInput
+  upsert?: Prisma.UserUpsertWithoutWorkspace_stateInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutWorkspace_stateInput, Prisma.UserUpdateWithoutWorkspace_stateInput>, Prisma.UserUncheckedUpdateWithoutWorkspace_stateInput>
+}
+
 export type UserCreateWithoutSubjectsInput = {
   id?: string
   email: string
@@ -766,6 +917,9 @@ export type UserCreateWithoutSubjectsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
@@ -773,6 +927,10 @@ export type UserCreateWithoutSubjectsInput = {
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSubjectsInput = {
@@ -790,6 +948,9 @@ export type UserUncheckedCreateWithoutSubjectsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
@@ -797,6 +958,10 @@ export type UserUncheckedCreateWithoutSubjectsInput = {
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSubjectsInput = {
@@ -830,6 +995,9 @@ export type UserUpdateWithoutSubjectsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
@@ -837,6 +1005,10 @@ export type UserUpdateWithoutSubjectsInput = {
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSubjectsInput = {
@@ -854,6 +1026,9 @@ export type UserUncheckedUpdateWithoutSubjectsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
@@ -861,6 +1036,10 @@ export type UserUncheckedUpdateWithoutSubjectsInput = {
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutConversationsInput = {
@@ -878,6 +1057,9 @@ export type UserCreateWithoutConversationsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
@@ -885,6 +1067,10 @@ export type UserCreateWithoutConversationsInput = {
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutConversationsInput = {
@@ -902,6 +1088,9 @@ export type UserUncheckedCreateWithoutConversationsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
@@ -909,6 +1098,10 @@ export type UserUncheckedCreateWithoutConversationsInput = {
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutConversationsInput = {
@@ -942,6 +1135,9 @@ export type UserUpdateWithoutConversationsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
@@ -949,6 +1145,10 @@ export type UserUpdateWithoutConversationsInput = {
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutConversationsInput = {
@@ -966,6 +1166,9 @@ export type UserUncheckedUpdateWithoutConversationsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
@@ -973,6 +1176,10 @@ export type UserUncheckedUpdateWithoutConversationsInput = {
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutFlashcard_decksInput = {
@@ -990,6 +1197,9 @@ export type UserCreateWithoutFlashcard_decksInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
@@ -997,6 +1207,10 @@ export type UserCreateWithoutFlashcard_decksInput = {
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutFlashcard_decksInput = {
@@ -1014,6 +1228,9 @@ export type UserUncheckedCreateWithoutFlashcard_decksInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
@@ -1021,6 +1238,10 @@ export type UserUncheckedCreateWithoutFlashcard_decksInput = {
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutFlashcard_decksInput = {
@@ -1054,6 +1275,9 @@ export type UserUpdateWithoutFlashcard_decksInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
@@ -1061,6 +1285,10 @@ export type UserUpdateWithoutFlashcard_decksInput = {
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutFlashcard_decksInput = {
@@ -1078,6 +1306,9 @@ export type UserUncheckedUpdateWithoutFlashcard_decksInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
@@ -1085,6 +1316,10 @@ export type UserUncheckedUpdateWithoutFlashcard_decksInput = {
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutFlashcard_reviewsInput = {
@@ -1102,6 +1337,9 @@ export type UserCreateWithoutFlashcard_reviewsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
@@ -1109,6 +1347,10 @@ export type UserCreateWithoutFlashcard_reviewsInput = {
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutFlashcard_reviewsInput = {
@@ -1126,6 +1368,9 @@ export type UserUncheckedCreateWithoutFlashcard_reviewsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
@@ -1133,6 +1378,10 @@ export type UserUncheckedCreateWithoutFlashcard_reviewsInput = {
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutFlashcard_reviewsInput = {
@@ -1166,6 +1415,9 @@ export type UserUpdateWithoutFlashcard_reviewsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
@@ -1173,6 +1425,10 @@ export type UserUpdateWithoutFlashcard_reviewsInput = {
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutFlashcard_reviewsInput = {
@@ -1190,6 +1446,9 @@ export type UserUncheckedUpdateWithoutFlashcard_reviewsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
@@ -1197,6 +1456,10 @@ export type UserUncheckedUpdateWithoutFlashcard_reviewsInput = {
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutQuizzesInput = {
@@ -1214,6 +1477,9 @@ export type UserCreateWithoutQuizzesInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
@@ -1221,6 +1487,10 @@ export type UserCreateWithoutQuizzesInput = {
   flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutQuizzesInput = {
@@ -1238,6 +1508,9 @@ export type UserUncheckedCreateWithoutQuizzesInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
@@ -1245,6 +1518,10 @@ export type UserUncheckedCreateWithoutQuizzesInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutQuizzesInput = {
@@ -1278,6 +1555,9 @@ export type UserUpdateWithoutQuizzesInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
@@ -1285,6 +1565,10 @@ export type UserUpdateWithoutQuizzesInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutQuizzesInput = {
@@ -1302,6 +1586,9 @@ export type UserUncheckedUpdateWithoutQuizzesInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
@@ -1309,6 +1596,10 @@ export type UserUncheckedUpdateWithoutQuizzesInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutQuiz_attemptsInput = {
@@ -1326,6 +1617,9 @@ export type UserCreateWithoutQuiz_attemptsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
@@ -1333,6 +1627,10 @@ export type UserCreateWithoutQuiz_attemptsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutQuiz_attemptsInput = {
@@ -1350,6 +1648,9 @@ export type UserUncheckedCreateWithoutQuiz_attemptsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
@@ -1357,6 +1658,10 @@ export type UserUncheckedCreateWithoutQuiz_attemptsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutQuiz_attemptsInput = {
@@ -1390,6 +1695,9 @@ export type UserUpdateWithoutQuiz_attemptsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
@@ -1397,6 +1705,10 @@ export type UserUpdateWithoutQuiz_attemptsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutQuiz_attemptsInput = {
@@ -1414,6 +1726,9 @@ export type UserUncheckedUpdateWithoutQuiz_attemptsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
@@ -1421,6 +1736,10 @@ export type UserUncheckedUpdateWithoutQuiz_attemptsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutDocumentsInput = {
@@ -1438,6 +1757,9 @@ export type UserCreateWithoutDocumentsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
@@ -1445,6 +1767,10 @@ export type UserCreateWithoutDocumentsInput = {
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutDocumentsInput = {
@@ -1462,6 +1788,9 @@ export type UserUncheckedCreateWithoutDocumentsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
@@ -1469,6 +1798,10 @@ export type UserUncheckedCreateWithoutDocumentsInput = {
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutDocumentsInput = {
@@ -1502,6 +1835,9 @@ export type UserUpdateWithoutDocumentsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
@@ -1509,6 +1845,10 @@ export type UserUpdateWithoutDocumentsInput = {
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutDocumentsInput = {
@@ -1526,6 +1866,9 @@ export type UserUncheckedUpdateWithoutDocumentsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
@@ -1533,6 +1876,10 @@ export type UserUncheckedUpdateWithoutDocumentsInput = {
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAi_usage_logsInput = {
@@ -1550,6 +1897,9 @@ export type UserCreateWithoutAi_usage_logsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
@@ -1557,6 +1907,10 @@ export type UserCreateWithoutAi_usage_logsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAi_usage_logsInput = {
@@ -1574,6 +1928,9 @@ export type UserUncheckedCreateWithoutAi_usage_logsInput = {
   provider?: string | null
   provider_id?: string | null
   refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
   subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
   conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
@@ -1581,6 +1938,10 @@ export type UserUncheckedCreateWithoutAi_usage_logsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAi_usage_logsInput = {
@@ -1614,6 +1975,9 @@ export type UserUpdateWithoutAi_usage_logsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
@@ -1621,6 +1985,10 @@ export type UserUpdateWithoutAi_usage_logsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAi_usage_logsInput = {
@@ -1638,6 +2006,9 @@ export type UserUncheckedUpdateWithoutAi_usage_logsInput = {
   provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
   subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
   conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
@@ -1645,6 +2016,710 @@ export type UserUncheckedUpdateWithoutAi_usage_logsInput = {
   flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
   quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
+}
+
+export type UserCreateWithoutUser_sessionsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutUser_sessionsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutUser_sessionsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutUser_sessionsInput, Prisma.UserUncheckedCreateWithoutUser_sessionsInput>
+}
+
+export type UserUpsertWithoutUser_sessionsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutUser_sessionsInput, Prisma.UserUncheckedUpdateWithoutUser_sessionsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutUser_sessionsInput, Prisma.UserUncheckedCreateWithoutUser_sessionsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutUser_sessionsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutUser_sessionsInput, Prisma.UserUncheckedUpdateWithoutUser_sessionsInput>
+}
+
+export type UserUpdateWithoutUser_sessionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutUser_sessionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
+}
+
+export type UserCreateWithoutAgent_action_logsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutAgent_action_logsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutAgent_action_logsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutAgent_action_logsInput, Prisma.UserUncheckedCreateWithoutAgent_action_logsInput>
+}
+
+export type UserUpsertWithoutAgent_action_logsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutAgent_action_logsInput, Prisma.UserUncheckedUpdateWithoutAgent_action_logsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutAgent_action_logsInput, Prisma.UserUncheckedCreateWithoutAgent_action_logsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutAgent_action_logsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutAgent_action_logsInput, Prisma.UserUncheckedUpdateWithoutAgent_action_logsInput>
+}
+
+export type UserUpdateWithoutAgent_action_logsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutAgent_action_logsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
+}
+
+export type UserCreateWithoutAgent_jobsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutAgent_jobsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutAgent_jobsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutAgent_jobsInput, Prisma.UserUncheckedCreateWithoutAgent_jobsInput>
+}
+
+export type UserUpsertWithoutAgent_jobsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutAgent_jobsInput, Prisma.UserUncheckedUpdateWithoutAgent_jobsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutAgent_jobsInput, Prisma.UserUncheckedCreateWithoutAgent_jobsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutAgent_jobsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutAgent_jobsInput, Prisma.UserUncheckedUpdateWithoutAgent_jobsInput>
+}
+
+export type UserUpdateWithoutAgent_jobsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutAgent_jobsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
+}
+
+export type UserCreateWithoutAgent_tracesInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutAgent_tracesInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutAgent_tracesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutAgent_tracesInput, Prisma.UserUncheckedCreateWithoutAgent_tracesInput>
+}
+
+export type UserUpsertWithoutAgent_tracesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutAgent_tracesInput, Prisma.UserUncheckedUpdateWithoutAgent_tracesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutAgent_tracesInput, Prisma.UserUncheckedCreateWithoutAgent_tracesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutAgent_tracesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutAgent_tracesInput, Prisma.UserUncheckedUpdateWithoutAgent_tracesInput>
+}
+
+export type UserUpdateWithoutAgent_tracesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutAgent_tracesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
+}
+
+export type UserCreateWithoutWorkspace_stateInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutWorkspace_stateInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutWorkspace_stateInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutWorkspace_stateInput, Prisma.UserUncheckedCreateWithoutWorkspace_stateInput>
+}
+
+export type UserUpsertWithoutWorkspace_stateInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutWorkspace_stateInput, Prisma.UserUncheckedUpdateWithoutWorkspace_stateInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutWorkspace_stateInput, Prisma.UserUncheckedCreateWithoutWorkspace_stateInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutWorkspace_stateInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutWorkspace_stateInput, Prisma.UserUncheckedUpdateWithoutWorkspace_stateInput>
+}
+
+export type UserUpdateWithoutWorkspace_stateInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutWorkspace_stateInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
 }
 
 
@@ -1653,6 +2728,7 @@ export type UserUncheckedUpdateWithoutAi_usage_logsInput = {
  */
 
 export type UserCountOutputType = {
+  user_sessions: number
   subjects: number
   conversations: number
   documents: number
@@ -1661,9 +2737,13 @@ export type UserCountOutputType = {
   quizzes: number
   quiz_attempts: number
   ai_usage_logs: number
+  agent_action_logs: number
+  agent_jobs: number
+  agent_traces: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  user_sessions?: boolean | UserCountOutputTypeCountUser_sessionsArgs
   subjects?: boolean | UserCountOutputTypeCountSubjectsArgs
   conversations?: boolean | UserCountOutputTypeCountConversationsArgs
   documents?: boolean | UserCountOutputTypeCountDocumentsArgs
@@ -1672,6 +2752,9 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   quizzes?: boolean | UserCountOutputTypeCountQuizzesArgs
   quiz_attempts?: boolean | UserCountOutputTypeCountQuiz_attemptsArgs
   ai_usage_logs?: boolean | UserCountOutputTypeCountAi_usage_logsArgs
+  agent_action_logs?: boolean | UserCountOutputTypeCountAgent_action_logsArgs
+  agent_jobs?: boolean | UserCountOutputTypeCountAgent_jobsArgs
+  agent_traces?: boolean | UserCountOutputTypeCountAgent_tracesArgs
 }
 
 /**
@@ -1682,6 +2765,13 @@ export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensi
    * Select specific fields to fetch from the UserCountOutputType
    */
   select?: Prisma.UserCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountUser_sessionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.UserSessionWhereInput
 }
 
 /**
@@ -1740,6 +2830,27 @@ export type UserCountOutputTypeCountAi_usage_logsArgs<ExtArgs extends runtime.Ty
   where?: Prisma.AiUsageLogWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountAgent_action_logsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentActionLogWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountAgent_jobsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentBackgroundJobWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountAgent_tracesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentTraceWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1756,6 +2867,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   provider?: boolean
   provider_id?: boolean
   refresh_token?: boolean
+  token_version?: boolean
+  preferences?: boolean
+  user_sessions?: boolean | Prisma.User$user_sessionsArgs<ExtArgs>
   subjects?: boolean | Prisma.User$subjectsArgs<ExtArgs>
   conversations?: boolean | Prisma.User$conversationsArgs<ExtArgs>
   documents?: boolean | Prisma.User$documentsArgs<ExtArgs>
@@ -1764,6 +2878,10 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   quizzes?: boolean | Prisma.User$quizzesArgs<ExtArgs>
   quiz_attempts?: boolean | Prisma.User$quiz_attemptsArgs<ExtArgs>
   ai_usage_logs?: boolean | Prisma.User$ai_usage_logsArgs<ExtArgs>
+  agent_action_logs?: boolean | Prisma.User$agent_action_logsArgs<ExtArgs>
+  agent_jobs?: boolean | Prisma.User$agent_jobsArgs<ExtArgs>
+  agent_traces?: boolean | Prisma.User$agent_tracesArgs<ExtArgs>
+  workspace_state?: boolean | Prisma.User$workspace_stateArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -1782,6 +2900,8 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   provider?: boolean
   provider_id?: boolean
   refresh_token?: boolean
+  token_version?: boolean
+  preferences?: boolean
 }, ExtArgs["result"]["user"]>
 
 export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1799,6 +2919,8 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   provider?: boolean
   provider_id?: boolean
   refresh_token?: boolean
+  token_version?: boolean
+  preferences?: boolean
 }, ExtArgs["result"]["user"]>
 
 export type UserSelectScalar = {
@@ -1816,10 +2938,13 @@ export type UserSelectScalar = {
   provider?: boolean
   provider_id?: boolean
   refresh_token?: boolean
+  token_version?: boolean
+  preferences?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "password_hash" | "name" | "avatar_url" | "role" | "is_active" | "is_verified" | "daily_goal_minutes" | "created_at" | "updated_at" | "provider" | "provider_id" | "refresh_token", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "password_hash" | "name" | "avatar_url" | "role" | "is_active" | "is_verified" | "daily_goal_minutes" | "created_at" | "updated_at" | "provider" | "provider_id" | "refresh_token" | "token_version" | "preferences", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  user_sessions?: boolean | Prisma.User$user_sessionsArgs<ExtArgs>
   subjects?: boolean | Prisma.User$subjectsArgs<ExtArgs>
   conversations?: boolean | Prisma.User$conversationsArgs<ExtArgs>
   documents?: boolean | Prisma.User$documentsArgs<ExtArgs>
@@ -1828,6 +2953,10 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   quizzes?: boolean | Prisma.User$quizzesArgs<ExtArgs>
   quiz_attempts?: boolean | Prisma.User$quiz_attemptsArgs<ExtArgs>
   ai_usage_logs?: boolean | Prisma.User$ai_usage_logsArgs<ExtArgs>
+  agent_action_logs?: boolean | Prisma.User$agent_action_logsArgs<ExtArgs>
+  agent_jobs?: boolean | Prisma.User$agent_jobsArgs<ExtArgs>
+  agent_traces?: boolean | Prisma.User$agent_tracesArgs<ExtArgs>
+  workspace_state?: boolean | Prisma.User$workspace_stateArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1836,6 +2965,7 @@ export type UserIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
 export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "User"
   objects: {
+    user_sessions: Prisma.$UserSessionPayload<ExtArgs>[]
     subjects: Prisma.$SubjectPayload<ExtArgs>[]
     conversations: Prisma.$ConversationPayload<ExtArgs>[]
     documents: Prisma.$DocumentPayload<ExtArgs>[]
@@ -1844,6 +2974,10 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     quizzes: Prisma.$QuizPayload<ExtArgs>[]
     quiz_attempts: Prisma.$QuizAttemptPayload<ExtArgs>[]
     ai_usage_logs: Prisma.$AiUsageLogPayload<ExtArgs>[]
+    agent_action_logs: Prisma.$AgentActionLogPayload<ExtArgs>[]
+    agent_jobs: Prisma.$AgentBackgroundJobPayload<ExtArgs>[]
+    agent_traces: Prisma.$AgentTracePayload<ExtArgs>[]
+    workspace_state: Prisma.$UserWorkspaceStatePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1860,6 +2994,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     provider: string | null
     provider_id: string | null
     refresh_token: string | null
+    token_version: number
+    preferences: runtime.JsonValue
   }, ExtArgs["result"]["user"]>
   composites: {}
 }
@@ -2254,6 +3390,7 @@ readonly fields: UserFieldRefs;
  */
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  user_sessions<T extends Prisma.User$user_sessionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$user_sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserSessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   subjects<T extends Prisma.User$subjectsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$subjectsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SubjectPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   conversations<T extends Prisma.User$conversationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$conversationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConversationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   documents<T extends Prisma.User$documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DocumentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2262,6 +3399,10 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   quizzes<T extends Prisma.User$quizzesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$quizzesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$QuizPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   quiz_attempts<T extends Prisma.User$quiz_attemptsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$quiz_attemptsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$QuizAttemptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   ai_usage_logs<T extends Prisma.User$ai_usage_logsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$ai_usage_logsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AiUsageLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  agent_action_logs<T extends Prisma.User$agent_action_logsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$agent_action_logsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentActionLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  agent_jobs<T extends Prisma.User$agent_jobsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$agent_jobsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentBackgroundJobPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  agent_traces<T extends Prisma.User$agent_tracesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$agent_tracesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentTracePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  workspace_state<T extends Prisma.User$workspace_stateArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$workspace_stateArgs<ExtArgs>>): Prisma.Prisma__UserWorkspaceStateClient<runtime.Types.Result.GetResult<Prisma.$UserWorkspaceStatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2305,6 +3446,8 @@ export interface UserFieldRefs {
   readonly provider: Prisma.FieldRef<"User", 'String'>
   readonly provider_id: Prisma.FieldRef<"User", 'String'>
   readonly refresh_token: Prisma.FieldRef<"User", 'String'>
+  readonly token_version: Prisma.FieldRef<"User", 'Int'>
+  readonly preferences: Prisma.FieldRef<"User", 'Json'>
 }
     
 
@@ -2698,6 +3841,30 @@ export type UserDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
 }
 
 /**
+ * User.user_sessions
+ */
+export type User$user_sessionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the UserSession
+   */
+  select?: Prisma.UserSessionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the UserSession
+   */
+  omit?: Prisma.UserSessionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserSessionInclude<ExtArgs> | null
+  where?: Prisma.UserSessionWhereInput
+  orderBy?: Prisma.UserSessionOrderByWithRelationInput | Prisma.UserSessionOrderByWithRelationInput[]
+  cursor?: Prisma.UserSessionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.UserSessionScalarFieldEnum | Prisma.UserSessionScalarFieldEnum[]
+}
+
+/**
  * User.subjects
  */
 export type User$subjectsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2887,6 +4054,97 @@ export type User$ai_usage_logsArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.AiUsageLogScalarFieldEnum | Prisma.AiUsageLogScalarFieldEnum[]
+}
+
+/**
+ * User.agent_action_logs
+ */
+export type User$agent_action_logsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentActionLog
+   */
+  select?: Prisma.AgentActionLogSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentActionLog
+   */
+  omit?: Prisma.AgentActionLogOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentActionLogInclude<ExtArgs> | null
+  where?: Prisma.AgentActionLogWhereInput
+  orderBy?: Prisma.AgentActionLogOrderByWithRelationInput | Prisma.AgentActionLogOrderByWithRelationInput[]
+  cursor?: Prisma.AgentActionLogWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentActionLogScalarFieldEnum | Prisma.AgentActionLogScalarFieldEnum[]
+}
+
+/**
+ * User.agent_jobs
+ */
+export type User$agent_jobsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentBackgroundJob
+   */
+  select?: Prisma.AgentBackgroundJobSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentBackgroundJob
+   */
+  omit?: Prisma.AgentBackgroundJobOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentBackgroundJobInclude<ExtArgs> | null
+  where?: Prisma.AgentBackgroundJobWhereInput
+  orderBy?: Prisma.AgentBackgroundJobOrderByWithRelationInput | Prisma.AgentBackgroundJobOrderByWithRelationInput[]
+  cursor?: Prisma.AgentBackgroundJobWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentBackgroundJobScalarFieldEnum | Prisma.AgentBackgroundJobScalarFieldEnum[]
+}
+
+/**
+ * User.agent_traces
+ */
+export type User$agent_tracesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentTrace
+   */
+  select?: Prisma.AgentTraceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentTrace
+   */
+  omit?: Prisma.AgentTraceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentTraceInclude<ExtArgs> | null
+  where?: Prisma.AgentTraceWhereInput
+  orderBy?: Prisma.AgentTraceOrderByWithRelationInput | Prisma.AgentTraceOrderByWithRelationInput[]
+  cursor?: Prisma.AgentTraceWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentTraceScalarFieldEnum | Prisma.AgentTraceScalarFieldEnum[]
+}
+
+/**
+ * User.workspace_state
+ */
+export type User$workspace_stateArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the UserWorkspaceState
+   */
+  select?: Prisma.UserWorkspaceStateSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the UserWorkspaceState
+   */
+  omit?: Prisma.UserWorkspaceStateOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserWorkspaceStateInclude<ExtArgs> | null
+  where?: Prisma.UserWorkspaceStateWhereInput
 }
 
 /**

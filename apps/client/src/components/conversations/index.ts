@@ -19,6 +19,9 @@ export * from "./ConversationHeaderRoutes";
 export { default as ConversationHeaderTabs } from "./ConversationHeaderTabs";
 export * from "./ConversationHeaderTabs";
 
+export { default as ConversationTabHeader } from "./ConversationTabHeader";
+export * from "./ConversationTabHeader";
+
 export { default as DocumentsTab } from "./DocumentsTab/DocumentsTab";
 export * from "./DocumentsTab/DocumentsTab";
 

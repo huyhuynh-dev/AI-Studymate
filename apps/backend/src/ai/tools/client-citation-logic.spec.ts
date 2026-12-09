@@ -43,6 +43,9 @@ type DocumentCitationItem = {
   fileName: string;
   pageNumbers: number[];
   headings: string[];
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   rrfScore?: number;
   rerankScore?: number | null;
   rrfRank?: number | null;
@@ -322,6 +325,65 @@ describe('Phase 2 Client Logic Verification', () => {
         rrfRank: 4,
         vectorRank: 2,
         keywordRank: 1,
+      });
+
+      const extractedWebHtml = extractCitationsMap({
+        id: 'msg-web-html',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-searchDocumentChunks',
+            output: {
+              chunks: [
+                {
+                  citationId: 'c1',
+                  id: 'chk-html-1',
+                  documentId: 'doc-html-1',
+                  fileName: 'React Hooks Guide.md',
+                  isWebHtml: true,
+                  sourceUrl: 'https://react.dev/reference/react/hooks',
+                  sourceDomain: 'react.dev',
+                  pageNumbers: [1],
+                  headings: ['useEffect'],
+                  content: 'Synchronize with external systems.',
+                },
+              ],
+            },
+          },
+          {
+            type: 'tool-getDocumentSectionOrPages',
+            output: {
+              documentId: 'doc-html-2',
+              fileName: 'Prompt Guide.md',
+              isWebHtml: true,
+              sourceUrl: 'https://www.promptingguide.ai/techniques/rag',
+              sourceDomain: 'promptingguide.ai',
+              chunks: [
+                {
+                  citationId: 'c2',
+                  chunkId: 'chk-html-2',
+                  chunkIndex: 0,
+                  pageNumbers: [1],
+                  headings: ['RAG'],
+                  isWebHtml: true,
+                  sourceUrl: 'https://www.promptingguide.ai/techniques/rag',
+                  sourceDomain: 'promptingguide.ai',
+                  content: 'Retrieval Augmented Generation.',
+                },
+              ],
+            },
+          },
+        ],
+      } as never);
+      expect(extractedWebHtml.get('c1')).toMatchObject({
+        isWebHtml: true,
+        sourceUrl: 'https://react.dev/reference/react/hooks',
+        sourceDomain: 'react.dev',
+      });
+      expect(extractedWebHtml.get('c2')).toMatchObject({
+        isWebHtml: true,
+        sourceUrl: 'https://www.promptingguide.ai/techniques/rag',
+        sourceDomain: 'promptingguide.ai',
       });
     });
   });

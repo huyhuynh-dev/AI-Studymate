@@ -75,7 +75,7 @@ function summarizeChange(item: TrackChangesItem): {
   };
 }
 
-export function WordAiReviewBanner({
+export const WordAiReviewBanner = React.memo(function WordAiReviewBanner({
   documentId,
   forceExpandSignal = 0,
   onDecisionSettled,
@@ -203,7 +203,7 @@ export function WordAiReviewBanner({
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 shrink-0">
             {isApplyingSnapshot ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             ) : (
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             )}
@@ -211,7 +211,7 @@ export function WordAiReviewBanner({
 
           {isApplyingSnapshot ? (
             <span className="text-[12.5px] font-medium text-indigo-700 dark:text-indigo-200">
-              Đang đồng bộ đề xuất từ AI Agent lên trình soạn thảo...
+              Đang đồng bộ đề xuất từ AI Agent lên trình soạn thảo…
             </span>
           ) : hasTrackedChanges ? (
             <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -271,10 +271,10 @@ export function WordAiReviewBanner({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => void handleBulkDecision("rejectAll")}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-white/90 dark:bg-white/[0.05] px-2.5 py-1 text-[11.5px] font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-white/90 dark:bg-white/[0.05] px-2.5 py-1 text-[11.5px] font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 disabled:opacity-50 transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
                 {busyKey === "rejectAll" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
@@ -285,10 +285,10 @@ export function WordAiReviewBanner({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => void handleBulkDecision("acceptAll")}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11.5px] font-medium shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[11.5px] font-medium shadow-xs disabled:opacity-50 transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
               >
                 {busyKey === "acceptAll" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
                   <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
@@ -359,10 +359,10 @@ export function WordAiReviewBanner({
                     disabled={busyKey !== null}
                     onClick={() => void handleSingleDecision(item, "reject")}
                     title="Từ chối đề xuất này"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-black/[0.08] dark:border-white/[0.12] text-neutral-500 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-black/[0.08] dark:border-white/[0.12] text-neutral-500 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                   >
                     {isItemRejecting ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     ) : (
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
@@ -372,10 +372,10 @@ export function WordAiReviewBanner({
                     disabled={busyKey !== null}
                     onClick={() => void handleSingleDecision(item, "accept")}
                     title="Chấp nhận đề xuất này"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white disabled:opacity-50 transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
                   >
                     {isItemAccepting ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     ) : (
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
@@ -388,4 +388,4 @@ export function WordAiReviewBanner({
       )}
     </div>
   );
-}
+});

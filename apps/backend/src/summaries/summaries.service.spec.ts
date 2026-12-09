@@ -91,7 +91,19 @@ describe('SummariesService', () => {
       expect(result).toBeDefined();
       expect(result.id).toBe('sum-1');
       expect(aiService.generateSummary).toHaveBeenCalled();
-      expect(summariesRepo.createSummary).toHaveBeenCalled();
+      expect(summariesRepo.createSummary).toHaveBeenCalledWith({
+        conversation_id: conversationId,
+        document_id: null,
+        source: 'ai',
+        source_meta: {
+          scope: SummaryScope.CONVERSATION,
+          mode: SummaryMode.STUDY_GUIDE,
+          length: SummaryLength.STANDARD,
+          documentNames: ['test.pdf'],
+        },
+        title: 'Tóm tắt bài học',
+        content_json: [{ type: 'heading', props: { level: 1 }, content: [{ type: 'text', text: 'Tóm tắt' }] }],
+      });
     });
 
     it('nên báo lỗi BadRequestException nếu cuộc trò chuyện chưa có tài liệu nào OCR xong', async () => {
@@ -228,6 +240,7 @@ describe('SummariesService', () => {
       expect(summariesRepo.createSummary).toHaveBeenCalledWith({
         conversation_id: conversationId,
         document_id: null,
+        source: 'manual',
         title: '',
         content_json: [],
       });
@@ -253,6 +266,7 @@ describe('SummariesService', () => {
       expect(summariesRepo.createSummary).toHaveBeenCalledWith({
         conversation_id: conversationId,
         document_id: null,
+        source: 'manual',
         title: 'Ghi chú chương 1',
         content_json: blocks,
       });

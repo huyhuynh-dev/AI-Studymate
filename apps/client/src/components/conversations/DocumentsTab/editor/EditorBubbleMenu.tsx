@@ -46,7 +46,7 @@ function FormatButton({
       title={title}
       aria-label={title}
       aria-pressed={active}
-      className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition-all active:scale-95 cursor-pointer ${
+      className={`flex h-7.5 w-7.5 items-center justify-center rounded-lg border text-xs transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none active:scale-95 cursor-pointer ${
         active
           ? 'border-indigo-500/35 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 shadow-2xs'
           : 'border-transparent text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/[0.08] hover:text-neutral-900 dark:hover:text-white'
@@ -251,7 +251,7 @@ export function EditorBubbleMenu({
     >
       <div
         ref={menuContainerRef}
-        className="rounded-2xl border border-black/[0.08] dark:border-white/[0.14] bg-white/95 dark:bg-[#181C26]/95 shadow-2xl backdrop-blur-xl transition-all duration-150"
+        className="apple-liquid-glass rounded-2xl shadow-2xl transition-[opacity,transform] duration-150 motion-reduce:transition-none"
       >
         {!isAskAiOpen ? (
           <div className="flex items-center gap-0.5 px-1.5 py-1">
@@ -260,7 +260,7 @@ export function EditorBubbleMenu({
               onMouseDown={(e) => e.preventDefault()}
               onClick={handleOpenAskAi}
               data-bubble-ask-ai="true"
-              className="inline-flex h-7 items-center gap-1.5 rounded-xl bg-indigo-500/12 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors hover:bg-indigo-600 hover:text-white active:scale-[0.97] cursor-pointer"
+              className="inline-flex h-7.5 items-center gap-1.5 rounded-xl bg-indigo-500/12 px-2.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-[background-color,color,transform] duration-150 motion-reduce:transition-none hover:bg-indigo-600 hover:text-white active:scale-[0.97] cursor-pointer"
             >
               <img
                 src="/studymate_simple.svg"

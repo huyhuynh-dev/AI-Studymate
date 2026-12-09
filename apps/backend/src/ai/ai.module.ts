@@ -12,6 +12,9 @@ import { FlashcardAiService } from './flashcard-ai.service.js';
 import { PromptRegistryService } from './prompts/prompt-registry.service.js';
 import { ToolRegistryService } from './tools/tool-registry.service.js';
 import { AiTelemetryService } from './telemetry/ai-telemetry.service.js';
+import { AgentTelemetryService } from './telemetry/agent-telemetry.service.js';
+import { ChatCompactionService } from './chat-compaction.service.js';
+import { TranscriptionAiService } from './transcription-ai.service.js';
 
 @Module({
   imports: [PrismaModule],
@@ -20,28 +23,34 @@ import { AiTelemetryService } from './telemetry/ai-telemetry.service.js';
     PromptRegistryService,
     ToolRegistryService,
     AiTelemetryService,
+    AgentTelemetryService,
     AiService,
     EmbeddingService,
     VisionService,
     SummaryService,
     BlocknoteService,
+    ChatCompactionService,
     ChatAgentAiService,
     QuizAiService,
     FlashcardAiService,
+    TranscriptionAiService,
   ],
   exports: [
     AiModelFactory,
     PromptRegistryService,
     ToolRegistryService,
     AiTelemetryService,
+    AgentTelemetryService,
     AiService,
     EmbeddingService,
     VisionService,
     SummaryService,
     BlocknoteService,
+    ChatCompactionService,
     ChatAgentAiService,
     QuizAiService,
     FlashcardAiService,
+    TranscriptionAiService,
   ],
 })
 export class AiModule {}

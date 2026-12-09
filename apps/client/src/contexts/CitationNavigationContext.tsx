@@ -154,6 +154,11 @@ export function CitationNavigationProvider({ children }: { children: React.React
         pageNo?: number;
       };
 
+      if (docItem.isWebHtml && docItem.sourceUrl) {
+        navigateToWebCitation(docItem.sourceUrl);
+        return;
+      }
+
       const pageNo =
         docItem.pageNo ??
         (Array.isArray(docItem.pageNumbers) && docItem.pageNumbers.length > 0

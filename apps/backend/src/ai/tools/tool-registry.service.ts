@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { tool } from 'ai';
 import { toolDefinitionsToToolSet } from '@blocknote/xl-ai/server';
+import { canonicalizeUrl } from '../../web-sources/helpers/canonical-url.helper.js';
 import type {
   ChatAgentToolName,
   ChatSessionToolCallbacks,
@@ -11,6 +12,8 @@ import type {
 } from './types.js';
 import {
   createAskUserQuestionTool,
+  createSearchWorkspaceResourcesTool,
+  searchWorkspaceResourcesInputSchema,
 } from './definitions/common/index.js';
 import {
   createSearchDocumentChunksTool,
@@ -24,14 +27,20 @@ import {
 import {
   createCreateDocumentSummaryTool,
   createDocumentSummaryInputSchema,
+  createGetNoteContentTool,
+  getNoteContentInputSchema,
 } from './definitions/summaries/index.js';
 import {
   createCreateFlashcardsTool,
   createFlashcardsInputSchema,
+  createGetDeckCardsTool,
+  getDeckCardsInputSchema,
 } from './definitions/flashcards/index.js';
 import {
   createCreateQuizTool,
   createQuizInputSchema,
+  createGetQuizContentTool,
+  getQuizContentInputSchema,
 } from './definitions/quiz/index.js';
 import {
   createSearchInternetTool,
@@ -51,6 +60,18 @@ import {
   createSuperDocApiCallTool,
   superdocApiCallInputSchema,
 } from './definitions/superdoc/index.js';
+import {
+  createManageEditableDocumentTool,
+  createManageFlashcardsTool,
+  createManageNotesTool,
+  createManageQuizTool,
+  createManageWorkspaceAndJobsTool,
+  manageEditableDocumentInputSchema,
+  manageFlashcardsInputSchema,
+  manageNotesInputSchema,
+  manageQuizInputSchema,
+  manageWorkspaceAndJobsInputSchema,
+} from './definitions/mutations/index.js';
 
 export class ChatSessionToolTracker implements ToolCallTracker {
   private readonly collectedChunkIds = new Set<string>();
@@ -123,8 +144,9 @@ export class ChatSessionToolTracker implements ToolCallTracker {
     webSource: Omit<WebCitationItem, 'citationId' | 'sourceType'>,
   ): string {
     const rawUrl = (webSource.url || '').trim();
-    // Chuẩn hóa URL để so sánh khử trùng lặp (bỏ trailing slash, chuyển chữ thường)
-    const normalizedUrl = rawUrl.replace(/\/+$/, '').toLowerCase();
+    // Dùng chuẩn hóa canonicalUrl thống nhất (bỏ www., trailing slash, utm_*, fbclid, gclid...) để gộp citation [wX]
+    const normalizedUrl =
+      canonicalizeUrl(rawUrl) ?? rawUrl.replace(/\/+$/, '').toLowerCase();
     const existing = this.webCitationsByUrl.get(normalizedUrl);
     if (existing) {
       // Cập nhật tiêu đề chi tiết hơn nếu có (ví dụ từ bước extract)
@@ -235,6 +257,22 @@ export class ToolRegistryService {
         description: 'Khởi tạo bài kiểm tra Quiz từ tài liệu học tập hoặc bộ thẻ Flashcard',
         inputSchema: createQuizInputSchema,
       }),
+      getNoteContent: tool({
+        description: 'Đọc nội dung chi tiết và mục lục của một Ghi chú / Tóm tắt',
+        inputSchema: getNoteContentInputSchema,
+      }),
+      getQuizContent: tool({
+        description: 'Đọc nội dung câu hỏi và kết quả lượt làm bài của một Quiz',
+        inputSchema: getQuizContentInputSchema,
+      }),
+      getDeckCards: tool({
+        description: 'Đọc danh sách thẻ ghi nhớ trong một bộ Flashcard Deck',
+        inputSchema: getDeckCardsInputSchema,
+      }),
+      searchWorkspaceResources: tool({
+        description: 'Tìm kiếm tài nguyên học tập (tài liệu, ghi chú, bộ thẻ, quiz, phiên học) trong workspace',
+        inputSchema: searchWorkspaceResourcesInputSchema,
+      }),
       searchInternet: tool({
         description: 'Tìm kiếm thông tin trên Internet qua Tavily Search API',
         inputSchema: searchInternetInputSchema,
@@ -266,6 +304,31 @@ export class ToolRegistryService {
       superdoc_api_call: tool({
         description: 'Thực thi các lệnh Document API cấp thấp trên tài liệu Word',
         inputSchema: superdocApiCallInputSchema,
+      }),
+      manageNotes: tool({
+        description:
+          'Tạo, đổi tên, chỉnh sửa section, viết lại hoặc xóa Notes/Summaries',
+        inputSchema: manageNotesInputSchema,
+      }),
+      manageFlashcards: tool({
+        description:
+          'Quản lý Flashcard Decks, thêm/sửa/xóa/di chuyển và gộp thẻ trùng lặp',
+        inputSchema: manageFlashcardsInputSchema,
+      }),
+      manageQuiz: tool({
+        description:
+          'Cập nhật đề kiểm tra Quiz và thêm/sửa/xóa câu hỏi kiểm tra',
+        inputSchema: manageQuizInputSchema,
+      }),
+      manageEditableDocument: tool({
+        description:
+          'Đọc, chỉnh sửa và chuyển đổi tài liệu văn bản (.md, .txt, ...)',
+        inputSchema: manageEditableDocumentInputSchema,
+      }),
+      manageWorkspaceAndJobs: tool({
+        description:
+          'Điều hướng giao diện, cập nhật cài đặt, hoàn tác hành động và quản lý tác vụ nền',
+        inputSchema: manageWorkspaceAndJobsInputSchema,
       }),
     };
   }
@@ -329,6 +392,34 @@ export class ToolRegistryService {
       );
     }
 
+    if (callbacks?.onGetNoteContent) {
+      tools.getNoteContent = createGetNoteContentTool(
+        callbacks.onGetNoteContent,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onGetQuizContent) {
+      tools.getQuizContent = createGetQuizContentTool(
+        callbacks.onGetQuizContent,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onGetDeckCards) {
+      tools.getDeckCards = createGetDeckCardsTool(
+        callbacks.onGetDeckCards,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onSearchWorkspaceResources) {
+      tools.searchWorkspaceResources = createSearchWorkspaceResourcesTool(
+        callbacks.onSearchWorkspaceResources,
+        tracker,
+      );
+    }
+
     if (callbacks?.onSearchInternet) {
       tools.searchInternet = createSearchInternetTool(
         callbacks.onSearchInternet,
@@ -376,6 +467,7 @@ export class ToolRegistryService {
         {
           documentId: callbacks.superdocToolkitMeta?.documentId,
           fileName: callbacks.superdocToolkitMeta?.fileName,
+          liveHandlers: callbacks.superdocStreamTextLiveHandlers,
         },
       );
     }
@@ -406,6 +498,41 @@ export class ToolRegistryService {
       );
     }
 
+    if (callbacks?.onManageNotes) {
+      tools.manageNotes = createManageNotesTool(
+        callbacks.onManageNotes,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onManageFlashcards) {
+      tools.manageFlashcards = createManageFlashcardsTool(
+        callbacks.onManageFlashcards,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onManageQuiz) {
+      tools.manageQuiz = createManageQuizTool(
+        callbacks.onManageQuiz,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onManageEditableDocument) {
+      tools.manageEditableDocument = createManageEditableDocumentTool(
+        callbacks.onManageEditableDocument,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onManageWorkspaceAndJobs) {
+      tools.manageWorkspaceAndJobs = createManageWorkspaceAndJobsTool(
+        callbacks.onManageWorkspaceAndJobs,
+        tracker,
+      );
+    }
+
     return {
       tools,
       tracker,
@@ -422,12 +549,31 @@ export class ToolRegistryService {
   ): any[] {
     const parts: any[] = [];
 
-    // Tập hợp các toolCallId đã có tool-result trong responseMessages
+    // Tập hợp các toolCallId đã có tool-result, tool-approval-request, hoặc tool-output-denied trong responseMessages
     const completedToolResultsByCallId = new Map<string, unknown>();
+    const approvalRequestsByCallId = new Map<
+      string,
+      { id: string; signature?: string }
+    >();
+    const deniedToolCallIds = new Set<string>();
+
     for (const msg of responseMessages) {
-      if (msg?.role === 'tool' && Array.isArray(msg.content)) {
+      if (msg?.role === 'assistant' && Array.isArray(msg.content)) {
         for (const item of msg.content) {
-          if (item?.type === 'tool-result' && item.toolCallId) {
+          if (item?.type === 'tool-approval-request' && item.toolCallId) {
+            approvalRequestsByCallId.set(item.toolCallId, {
+              id: String(item.approvalId ?? item.toolCallId),
+              ...(typeof item.signature === 'string'
+                ? { signature: item.signature }
+                : {}),
+            });
+          }
+        }
+      } else if (msg?.role === 'tool' && Array.isArray(msg.content)) {
+        for (const item of msg.content) {
+          if (item?.type === 'tool-output-denied' && item.toolCallId) {
+            deniedToolCallIds.add(item.toolCallId);
+          } else if (item?.type === 'tool-result' && item.toolCallId) {
             completedToolResultsByCallId.set(
               item.toolCallId,
               item.output ?? item.result,
@@ -457,11 +603,15 @@ export class ToolRegistryService {
           const toolName = (contentPart.toolName ||
             'searchDocumentChunks') as ChatAgentToolName;
           const toolCallId = contentPart.toolCallId;
+          const hasResult =
+            Boolean(toolCallId) && completedToolResultsByCallId.has(toolCallId);
+          const approvalReq = toolCallId
+            ? approvalRequestsByCallId.get(toolCallId)
+            : undefined;
+          const isDenied = Boolean(toolCallId) && deniedToolCallIds.has(toolCallId);
 
           // Client-Side Tool: askUserQuestion (khi dừng chờ người dùng trả lời thì chưa có kết quả)
           if (toolName === 'askUserQuestion') {
-            const hasResult =
-              toolCallId && completedToolResultsByCallId.has(toolCallId);
             parts.push({
               type: 'tool-askUserQuestion',
               toolCallId,
@@ -470,6 +620,28 @@ export class ToolRegistryService {
               ...(hasResult
                 ? { output: completedToolResultsByCallId.get(toolCallId) }
                 : {}),
+            });
+            continue;
+          }
+
+          if (isDenied && !hasResult) {
+            parts.push({
+              type: `tool-${toolName}`,
+              toolCallId,
+              state: 'output-denied',
+              input: contentPart.input,
+              ...(approvalReq ? { approval: approvalReq } : {}),
+            });
+            continue;
+          }
+
+          if (approvalReq && !hasResult) {
+            parts.push({
+              type: `tool-${toolName}`,
+              toolCallId,
+              state: 'approval-requested',
+              input: contentPart.input,
+              approval: approvalReq,
             });
             continue;
           }

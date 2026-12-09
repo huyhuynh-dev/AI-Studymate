@@ -413,7 +413,13 @@ export const ModelName = {
   ChatSession: 'ChatSession',
   Message: 'Message',
   Summary: 'Summary',
-  AiUsageLog: 'AiUsageLog'
+  AiUsageLog: 'AiUsageLog',
+  UserSession: 'UserSession',
+  AgentActionLog: 'AgentActionLog',
+  AgentBackgroundJob: 'AgentBackgroundJob',
+  AgentTrace: 'AgentTrace',
+  UserWorkspaceState: 'UserWorkspaceState',
+  WebSourceCache: 'WebSourceCache'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -429,7 +435,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog"
+    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState" | "webSourceCache"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1691,6 +1697,450 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    UserSession: {
+      payload: Prisma.$UserSessionPayload<ExtArgs>
+      fields: Prisma.UserSessionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserSessionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserSessionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>
+        }
+        findFirst: {
+          args: Prisma.UserSessionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserSessionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>
+        }
+        findMany: {
+          args: Prisma.UserSessionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>[]
+        }
+        create: {
+          args: Prisma.UserSessionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>
+        }
+        createMany: {
+          args: Prisma.UserSessionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserSessionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>[]
+        }
+        delete: {
+          args: Prisma.UserSessionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>
+        }
+        update: {
+          args: Prisma.UserSessionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>
+        }
+        deleteMany: {
+          args: Prisma.UserSessionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserSessionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserSessionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>[]
+        }
+        upsert: {
+          args: Prisma.UserSessionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserSessionPayload>
+        }
+        aggregate: {
+          args: Prisma.UserSessionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserSession>
+        }
+        groupBy: {
+          args: Prisma.UserSessionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserSessionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserSessionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserSessionCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentActionLog: {
+      payload: Prisma.$AgentActionLogPayload<ExtArgs>
+      fields: Prisma.AgentActionLogFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentActionLogFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentActionLogFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentActionLogFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentActionLogFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>
+        }
+        findMany: {
+          args: Prisma.AgentActionLogFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>[]
+        }
+        create: {
+          args: Prisma.AgentActionLogCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>
+        }
+        createMany: {
+          args: Prisma.AgentActionLogCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentActionLogCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentActionLogDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>
+        }
+        update: {
+          args: Prisma.AgentActionLogUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentActionLogDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentActionLogUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentActionLogUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentActionLogUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentActionLogPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentActionLogAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentActionLog>
+        }
+        groupBy: {
+          args: Prisma.AgentActionLogGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentActionLogGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentActionLogCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentActionLogCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentBackgroundJob: {
+      payload: Prisma.$AgentBackgroundJobPayload<ExtArgs>
+      fields: Prisma.AgentBackgroundJobFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentBackgroundJobFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentBackgroundJobFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentBackgroundJobFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentBackgroundJobFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>
+        }
+        findMany: {
+          args: Prisma.AgentBackgroundJobFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>[]
+        }
+        create: {
+          args: Prisma.AgentBackgroundJobCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>
+        }
+        createMany: {
+          args: Prisma.AgentBackgroundJobCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentBackgroundJobCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentBackgroundJobDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>
+        }
+        update: {
+          args: Prisma.AgentBackgroundJobUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentBackgroundJobDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentBackgroundJobUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentBackgroundJobUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentBackgroundJobUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBackgroundJobPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentBackgroundJobAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentBackgroundJob>
+        }
+        groupBy: {
+          args: Prisma.AgentBackgroundJobGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentBackgroundJobGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentBackgroundJobCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentBackgroundJobCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentTrace: {
+      payload: Prisma.$AgentTracePayload<ExtArgs>
+      fields: Prisma.AgentTraceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentTraceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentTraceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>
+        }
+        findFirst: {
+          args: Prisma.AgentTraceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentTraceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>
+        }
+        findMany: {
+          args: Prisma.AgentTraceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>[]
+        }
+        create: {
+          args: Prisma.AgentTraceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>
+        }
+        createMany: {
+          args: Prisma.AgentTraceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentTraceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>[]
+        }
+        delete: {
+          args: Prisma.AgentTraceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>
+        }
+        update: {
+          args: Prisma.AgentTraceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentTraceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentTraceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentTraceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentTraceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentTracePayload>
+        }
+        aggregate: {
+          args: Prisma.AgentTraceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentTrace>
+        }
+        groupBy: {
+          args: Prisma.AgentTraceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentTraceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentTraceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentTraceCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserWorkspaceState: {
+      payload: Prisma.$UserWorkspaceStatePayload<ExtArgs>
+      fields: Prisma.UserWorkspaceStateFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserWorkspaceStateFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserWorkspaceStateFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>
+        }
+        findFirst: {
+          args: Prisma.UserWorkspaceStateFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserWorkspaceStateFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>
+        }
+        findMany: {
+          args: Prisma.UserWorkspaceStateFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>[]
+        }
+        create: {
+          args: Prisma.UserWorkspaceStateCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>
+        }
+        createMany: {
+          args: Prisma.UserWorkspaceStateCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserWorkspaceStateCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>[]
+        }
+        delete: {
+          args: Prisma.UserWorkspaceStateDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>
+        }
+        update: {
+          args: Prisma.UserWorkspaceStateUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>
+        }
+        deleteMany: {
+          args: Prisma.UserWorkspaceStateDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserWorkspaceStateUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserWorkspaceStateUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>[]
+        }
+        upsert: {
+          args: Prisma.UserWorkspaceStateUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserWorkspaceStatePayload>
+        }
+        aggregate: {
+          args: Prisma.UserWorkspaceStateAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserWorkspaceState>
+        }
+        groupBy: {
+          args: Prisma.UserWorkspaceStateGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserWorkspaceStateGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserWorkspaceStateCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserWorkspaceStateCountAggregateOutputType> | number
+        }
+      }
+    }
+    WebSourceCache: {
+      payload: Prisma.$WebSourceCachePayload<ExtArgs>
+      fields: Prisma.WebSourceCacheFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WebSourceCacheFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WebSourceCacheFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        findFirst: {
+          args: Prisma.WebSourceCacheFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WebSourceCacheFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        findMany: {
+          args: Prisma.WebSourceCacheFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>[]
+        }
+        create: {
+          args: Prisma.WebSourceCacheCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        createMany: {
+          args: Prisma.WebSourceCacheCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WebSourceCacheCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>[]
+        }
+        delete: {
+          args: Prisma.WebSourceCacheDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        update: {
+          args: Prisma.WebSourceCacheUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        deleteMany: {
+          args: Prisma.WebSourceCacheDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WebSourceCacheUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WebSourceCacheUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>[]
+        }
+        upsert: {
+          args: Prisma.WebSourceCacheUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WebSourceCachePayload>
+        }
+        aggregate: {
+          args: Prisma.WebSourceCacheAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWebSourceCache>
+        }
+        groupBy: {
+          args: Prisma.WebSourceCacheGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WebSourceCacheGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WebSourceCacheCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WebSourceCacheCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1744,7 +2194,9 @@ export const UserScalarFieldEnum = {
   updated_at: 'updated_at',
   provider: 'provider',
   provider_id: 'provider_id',
-  refresh_token: 'refresh_token'
+  refresh_token: 'refresh_token',
+  token_version: 'token_version',
+  preferences: 'preferences'
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
@@ -1910,6 +2362,10 @@ export const DocumentScalarFieldEnum = {
   raw_text: 'raw_text',
   page_count: 'page_count',
   doc_metadata: 'doc_metadata',
+  source_type: 'source_type',
+  source_url: 'source_url',
+  canonical_url: 'canonical_url',
+  source_meta: 'source_meta',
   processing_error: 'processing_error',
   uploaded_at: 'uploaded_at',
   ocr_status: 'ocr_status',
@@ -1988,6 +2444,8 @@ export const SummaryScalarFieldEnum = {
   id: 'id',
   conversation_id: 'conversation_id',
   document_id: 'document_id',
+  source: 'source',
+  source_meta: 'source_meta',
   title: 'title',
   content_json: 'content_json',
   pdf_storage_key: 'pdf_storage_key',
@@ -2017,12 +2475,158 @@ export const AiUsageLogScalarFieldEnum = {
 export type AiUsageLogScalarFieldEnum = (typeof AiUsageLogScalarFieldEnum)[keyof typeof AiUsageLogScalarFieldEnum]
 
 
+export const UserSessionScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  refresh_token_hash: 'refresh_token_hash',
+  prev_refresh_token_hash: 'prev_refresh_token_hash',
+  rotated_at: 'rotated_at',
+  remember_me: 'remember_me',
+  expires_at: 'expires_at',
+  revoked_at: 'revoked_at',
+  revoke_reason: 'revoke_reason',
+  user_agent: 'user_agent',
+  ip_address: 'ip_address',
+  last_used_at: 'last_used_at',
+  created_at: 'created_at'
+} as const
+
+export type UserSessionScalarFieldEnum = (typeof UserSessionScalarFieldEnum)[keyof typeof UserSessionScalarFieldEnum]
+
+
+export const AgentActionLogScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  conversation_id: 'conversation_id',
+  chat_session_id: 'chat_session_id',
+  tool_call_id: 'tool_call_id',
+  tool_name: 'tool_name',
+  action_name: 'action_name',
+  risk_tier: 'risk_tier',
+  status: 'status',
+  resource_type: 'resource_type',
+  resource_ids: 'resource_ids',
+  summary_text: 'summary_text',
+  before_state: 'before_state',
+  after_state: 'after_state',
+  undoable: 'undoable',
+  undone_at: 'undone_at',
+  expires_at: 'expires_at',
+  created_at: 'created_at'
+} as const
+
+export type AgentActionLogScalarFieldEnum = (typeof AgentActionLogScalarFieldEnum)[keyof typeof AgentActionLogScalarFieldEnum]
+
+
+export const AgentBackgroundJobScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  conversation_id: 'conversation_id',
+  chat_session_id: 'chat_session_id',
+  job_type: 'job_type',
+  title: 'title',
+  status: 'status',
+  progress_percent: 'progress_percent',
+  total_steps: 'total_steps',
+  completed_steps: 'completed_steps',
+  step_logs: 'step_logs',
+  payload_json: 'payload_json',
+  result_json: 'result_json',
+  error_message: 'error_message',
+  bullmq_job_id: 'bullmq_job_id',
+  started_at: 'started_at',
+  finished_at: 'finished_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type AgentBackgroundJobScalarFieldEnum = (typeof AgentBackgroundJobScalarFieldEnum)[keyof typeof AgentBackgroundJobScalarFieldEnum]
+
+
+export const AgentTraceScalarFieldEnum = {
+  id: 'id',
+  trace_id: 'trace_id',
+  user_id: 'user_id',
+  conversation_id: 'conversation_id',
+  chat_session_id: 'chat_session_id',
+  model_name: 'model_name',
+  prompt_version: 'prompt_version',
+  ui_page_type: 'ui_page_type',
+  step_count: 'step_count',
+  tool_calls_count: 'tool_calls_count',
+  tool_errors_count: 'tool_errors_count',
+  hitl_approvals_count: 'hitl_approvals_count',
+  compacted: 'compacted',
+  input_tokens: 'input_tokens',
+  output_tokens: 'output_tokens',
+  cache_read_tokens: 'cache_read_tokens',
+  estimated_cost_usd: 'estimated_cost_usd',
+  latency_ms: 'latency_ms',
+  status: 'status',
+  spans_json: 'spans_json',
+  created_at: 'created_at'
+} as const
+
+export type AgentTraceScalarFieldEnum = (typeof AgentTraceScalarFieldEnum)[keyof typeof AgentTraceScalarFieldEnum]
+
+
+export const UserWorkspaceStateScalarFieldEnum = {
+  user_id: 'user_id',
+  schema_version: 'schema_version',
+  location_json: 'location_json',
+  location_source_id: 'location_source_id',
+  location_seq: 'location_seq',
+  location_updated_at: 'location_updated_at',
+  layout_json: 'layout_json',
+  layout_source_id: 'layout_source_id',
+  layout_seq: 'layout_seq',
+  layout_updated_at: 'layout_updated_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type UserWorkspaceStateScalarFieldEnum = (typeof UserWorkspaceStateScalarFieldEnum)[keyof typeof UserWorkspaceStateScalarFieldEnum]
+
+
+export const WebSourceCacheScalarFieldEnum = {
+  id: 'id',
+  url_hash: 'url_hash',
+  canonical_url: 'canonical_url',
+  source_url: 'source_url',
+  domain: 'domain',
+  title: 'title',
+  mime_type: 'mime_type',
+  content_format: 'content_format',
+  storage_key: 'storage_key',
+  file_hash: 'file_hash',
+  file_size: 'file_size',
+  page_count: 'page_count',
+  doc_metadata: 'doc_metadata',
+  source_meta: 'source_meta',
+  reference_document_id: 'reference_document_id',
+  fetched_at: 'fetched_at',
+  expires_at: 'expires_at',
+  hit_count: 'hit_count',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WebSourceCacheScalarFieldEnum = (typeof WebSourceCacheScalarFieldEnum)[keyof typeof WebSourceCacheScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const NullableJsonNullValueInput = {
@@ -2033,27 +2637,12 @@ export const NullableJsonNullValueInput = {
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
-export const JsonNullValueInput = {
-  JsonNull: JsonNull
-} as const
-
-export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
-
-
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
 } as const
 
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
-
-
-export const NullsOrder = {
-  first: 'first',
-  last: 'last'
-} as const
-
-export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 
 
 export const JsonNullValueFilter = {
@@ -2063,6 +2652,14 @@ export const JsonNullValueFilter = {
 } as const
 
 export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
+
+
+export const NullsOrder = {
+  first: 'first',
+  last: 'last'
+} as const
+
+export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 
 
 
@@ -2121,20 +2718,6 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
- * Reference to a field of type 'CardTypeEnum'
- */
-export type EnumCardTypeEnumFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CardTypeEnum'>
-    
-
-
-/**
- * Reference to a field of type 'CardTypeEnum[]'
- */
-export type ListEnumCardTypeEnumFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CardTypeEnum[]'>
-    
-
-
-/**
  * Reference to a field of type 'Json'
  */
 export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
@@ -2145,6 +2728,20 @@ export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'J
  * Reference to a field of type 'QueryMode'
  */
 export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+    
+
+
+/**
+ * Reference to a field of type 'CardTypeEnum'
+ */
+export type EnumCardTypeEnumFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CardTypeEnum'>
+    
+
+
+/**
+ * Reference to a field of type 'CardTypeEnum[]'
+ */
+export type ListEnumCardTypeEnumFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CardTypeEnum[]'>
     
 
 
@@ -2257,6 +2854,48 @@ export type EnumChunkTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$Prisma
  * Reference to a field of type 'ChunkType[]'
  */
 export type ListEnumChunkTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ChunkType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentActionRiskTier'
+ */
+export type EnumAgentActionRiskTierFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentActionRiskTier'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentActionRiskTier[]'
+ */
+export type ListEnumAgentActionRiskTierFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentActionRiskTier[]'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentActionStatus'
+ */
+export type EnumAgentActionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentActionStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentActionStatus[]'
+ */
+export type ListEnumAgentActionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentActionStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentBackgroundJobStatus'
+ */
+export type EnumAgentBackgroundJobStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentBackgroundJobStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentBackgroundJobStatus[]'
+ */
+export type ListEnumAgentBackgroundJobStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentBackgroundJobStatus[]'>
     
 
 /**
@@ -2427,6 +3066,12 @@ export type GlobalOmitConfig = {
   message?: Prisma.MessageOmit
   summary?: Prisma.SummaryOmit
   aiUsageLog?: Prisma.AiUsageLogOmit
+  userSession?: Prisma.UserSessionOmit
+  agentActionLog?: Prisma.AgentActionLogOmit
+  agentBackgroundJob?: Prisma.AgentBackgroundJobOmit
+  agentTrace?: Prisma.AgentTraceOmit
+  userWorkspaceState?: Prisma.UserWorkspaceStateOmit
+  webSourceCache?: Prisma.WebSourceCacheOmit
 }
 
 /* Types for Logging */

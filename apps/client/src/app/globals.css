@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   /* EdTech Brand Palette from DESIGN.md */
@@ -6,8 +7,13 @@
   --foreground: #0b1c30;
   --surface-canvas: #f8f9ff;
   --surface-card: #ffffff;
+  --bg-subtle: #f1f4fb;
+  --text-primary: #0b1c30;
+  --text-secondary: #464555;
   --on-surface-variant: #464555;
+  --on-surface-muted: #5e5c6e;
   --border-subtle: #e5eeff;
+  --border-default: rgba(11, 28, 48, 0.09);
   --border-outline: #c7c4d8;
   --brand-primary: #4f46e5;
   --brand-primary-hover: #3525cd;
@@ -15,6 +21,9 @@
   --brand-tertiary: #571ac0;
   --brand-error: #ba1a1a;
   --specular-hairline: rgba(11, 28, 48, 0.06);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
@@ -22,6 +31,12 @@
   --color-foreground: var(--foreground);
   --color-canvas: var(--surface-canvas);
   --color-card: var(--surface-card);
+  --color-surface-card: var(--surface-card);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-default: var(--border-default);
   --color-primary: var(--brand-primary);
   --color-primary-hover: var(--brand-primary-hover);
   --color-secondary: var(--brand-secondary);
@@ -32,14 +47,40 @@
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
+:root.dark {
+  --background: #090b10;
+  --foreground: #eff0f6;
+  --surface-canvas: #090b10;
+  --surface-card: #12151c;
+  --bg-subtle: rgba(255, 255, 255, 0.05);
+  --text-primary: #eff0f6;
+  --text-secondary: #9da3af;
+  --on-surface-variant: #9da3af;
+  --on-surface-muted: #9da3af;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-outline: rgba(255, 255, 255, 0.15);
+  --brand-primary: #6366f1;
+  --brand-primary-hover: #4f46e5;
+  --brand-secondary: #10b981;
+  --brand-tertiary: #8b5cf6;
+  --brand-error: #ef4444;
+  --specular-hairline: rgba(255, 255, 255, 0.08);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --background: #090b10;
     --foreground: #eff0f6;
     --surface-canvas: #090b10;
     --surface-card: #12151c;
+    --bg-subtle: rgba(255, 255, 255, 0.05);
+    --text-primary: #eff0f6;
+    --text-secondary: #9da3af;
     --on-surface-variant: #9da3af;
+    --on-surface-muted: #9da3af;
     --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-default: rgba(255, 255, 255, 0.11);
     --border-outline: rgba(255, 255, 255, 0.15);
     --brand-primary: #6366f1;
     --brand-primary-hover: #4f46e5;
@@ -50,12 +91,32 @@
   }
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tránh zoom ngoài ý muốn trên iOS Safari khi focus ô nhập < 16px trên thiết bị cảm ứng */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* Mặc định toàn bộ thẻ tiêu đề ngữ nghĩa sử dụng Plus Jakarta Sans */
@@ -68,28 +129,116 @@ body {
   h6 {
     font-family: var(--font-heading), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, sans-serif;
   }
+
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  summary {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  summary {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 /* Apple HIG Liquid Glass & Translucent Surfaces */
 .apple-liquid-glass {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.74);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+:root.dark .apple-liquid-glass {
+  background: rgba(22, 25, 34, 0.78);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
-  .apple-liquid-glass {
-    background: rgba(18, 21, 28, 0.8);
+  :root:not(.light) .apple-liquid-glass {
+    background: rgba(22, 25, 34, 0.78);
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-liquid-glass {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :root.dark .apple-liquid-glass {
+    background: #161922;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-liquid-glass {
+    background: #161922;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .apple-liquid-glass {
+    background: #ffffff;
+    border-color: var(--border-control);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :root.dark .apple-liquid-glass {
+    background: #12151c;
+    border-color: var(--border-control);
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-liquid-glass {
+    background: #12151c;
+    border-color: var(--border-control);
   }
 }
 
 /* Apple Spring Physics Transition Utility */
 .apple-spring {
-  transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    opacity 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-spring {
+    transition:
+      opacity 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
 }
 
 /* Hide scrollbar while preserving scrolling */
@@ -113,6 +262,55 @@ body {
 .prose,
 .prose * {
   font-family: var(--font-sans), sans-serif !important;
+}
+
+/* BlockNote editor surface & typography scoped seamlessly to StudyMate Dark/Light theme */
+.bn-container .bn-editor {
+  background: transparent !important;
+  color: var(--text-primary);
+  padding-inline: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .bn-container .bn-editor {
+    padding-inline: 1.5rem;
+  }
+}
+
+:is(.dark, [data-theme="dark"]) .bn-container[data-color-scheme="dark"],
+:is(.dark, [data-theme="dark"]) .bn-container {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--text-primary);
+  --bn-colors-menu-background: #181c27;
+  --bn-colors-menu-text: var(--text-primary);
+  --bn-colors-tooltip-background: #1f2433;
+  --bn-colors-tooltip-text: var(--text-primary);
+  --bn-colors-hovered-background: rgba(255, 255, 255, 0.06);
+  --bn-colors-hovered-text: #ffffff;
+  --bn-colors-selected-background: rgba(99, 102, 241, 0.2);
+  --bn-colors-selected-text: #c7d2fe;
+  --bn-colors-border: rgba(255, 255, 255, 0.09);
+  --bn-colors-side-menu: rgba(255, 255, 255, 0.45);
+  --bn-colors-shadow: rgba(0, 0, 0, 0.52);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .bn-container[data-color-scheme="dark"],
+  :root:not(.light) .bn-container {
+    --bn-colors-editor-background: transparent;
+    --bn-colors-editor-text: var(--text-primary);
+    --bn-colors-menu-background: #181c27;
+    --bn-colors-menu-text: var(--text-primary);
+    --bn-colors-tooltip-background: #1f2433;
+    --bn-colors-tooltip-text: var(--text-primary);
+    --bn-colors-hovered-background: rgba(255, 255, 255, 0.06);
+    --bn-colors-hovered-text: #ffffff;
+    --bn-colors-selected-background: rgba(99, 102, 241, 0.2);
+    --bn-colors-selected-text: #c7d2fe;
+    --bn-colors-border: rgba(255, 255, 255, 0.09);
+    --bn-colors-side-menu: rgba(255, 255, 255, 0.45);
+    --bn-colors-shadow: rgba(0, 0, 0, 0.52);
+  }
 }
 
 /* Bảo đảm tiêu đề trong Markdown Prose và BlockNote sử dụng font-heading */
@@ -161,8 +359,14 @@ samp,
   /* Vùng lõm chứa mockup trong thẻ */
 }
 
+:root.dark {
+  --surface-raised: #1d212b;
+  /* sáng hơn card (#12151c) → Z cao hơn */
+  --surface-well: rgba(255, 255, 255, 0.035);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --surface-raised: #1d212b;
     /* sáng hơn card (#12151c) → Z cao hơn */
     --surface-well: rgba(255, 255, 255, 0.035);
@@ -171,11 +375,167 @@ samp,
 
 @theme inline {
   --color-muted: var(--on-surface-variant);
+  --color-text-muted: var(--on-surface-muted);
   --color-line: var(--border-subtle);
   --color-hairline: var(--specular-hairline);
   --color-raised: var(--surface-raised);
   --color-well: var(--surface-well);
   --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ACTION / CONTROL / STATUS TOKENS
+   Bổ sung cho trang Hồ sơ và các bề mặt cài đặt.
+   Mục tiêu: chữ ≥ 4,5:1 · viền control ≥ 3:1 · focus ring ≥ 3:1 (WCAG 2.2 AA).
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Hành động — luôn đạt ≥ 4,5:1 khi đặt chữ trắng lên trên */
+  --action-primary: #4f46e5;
+  /* 6,25:1 trên nền trắng */
+  --action-primary-hover: #3525cd;
+  --action-danger: #ba1a1a;
+  /* 6,6:1 trên nền trắng */
+  --action-danger-hover: #991b1b;
+  /* Ranh giới control (WCAG 2.2 – 1.4.11) */
+  --border-control: #8b8a9c;
+  /* 3,4:1 trên thẻ trắng */
+  /* Cặp trạng thái: chữ + nền mềm, không dùng màu tuỳ ý tại chỗ */
+  --status-success-fg: #006c49;
+  --status-success-bg: #e6f5ee;
+  --status-warning-fg: #8a4b0f;
+  --status-warning-bg: #fdf1e0;
+  --status-danger-fg: #ba1a1a;
+  --status-danger-bg: #fdecec;
+  --status-info-fg: #4f46e5;
+  --status-info-bg: #eceafd;
+}
+
+:root.dark {
+  --action-primary: #5b54f0;
+  /* 5,33:1 với chữ trắng */
+  --action-primary-hover: #4a43e0;
+  --action-danger: #dc2626;
+  /* 4,84:1 với chữ trắng */
+  --action-danger-hover: #b91c1c;
+  --border-control: rgba(255, 255, 255, 0.34);
+  --status-success-fg: #34d399;
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-warning-fg: #fbbf24;
+  --status-warning-bg: rgba(251, 191, 36, 0.14);
+  --status-danger-fg: #fca5a5;
+  --status-danger-bg: rgba(239, 68, 68, 0.14);
+  --status-info-fg: #a5b4fc;
+  --status-info-bg: rgba(99, 102, 241, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --action-primary: #5b54f0;
+    --action-primary-hover: #4a43e0;
+    --action-danger: #dc2626;
+    --action-danger-hover: #b91c1c;
+    --border-control: rgba(255, 255, 255, 0.34);
+    --status-success-fg: #34d399;
+    --status-success-bg: rgba(16, 185, 129, 0.14);
+    --status-warning-fg: #fbbf24;
+    --status-warning-bg: rgba(251, 191, 36, 0.14);
+    --status-danger-fg: #fca5a5;
+    --status-danger-bg: rgba(239, 68, 68, 0.14);
+    --status-info-fg: #a5b4fc;
+    --status-info-bg: rgba(99, 102, 241, 0.16);
+  }
+}
+
+@theme inline {
+  --color-action: var(--action-primary);
+  --color-action-hover: var(--action-primary-hover);
+  --color-action-danger: var(--action-danger);
+  --color-action-danger-hover: var(--action-danger-hover);
+  --color-control-line: var(--border-control);
+  --color-success: var(--status-success-fg);
+  --color-success-soft: var(--status-success-bg);
+  --color-warning: var(--status-warning-fg);
+  --color-warning-soft: var(--status-warning-bg);
+  --color-danger: var(--status-danger-fg);
+  --color-danger-soft: var(--status-danger-bg);
+  --color-info: var(--status-info-fg);
+  --color-info-soft: var(--status-info-bg);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCROLLBAR — Phong cách Apple (áp dụng cho TOÀN BỘ website)
+   Nguyên tắc: mảnh (10px), thumb bo tròn có khoảng đệm trong suốt, track
+   trong suốt để hoà vào nền, độ tương phản thấp khi nghỉ và đậm dần khi
+   hover/active — giống overlay scrollbar của macOS.
+   `.no-scrollbar` vẫn thắng vì có specificity cao hơn (class + pseudo).
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --scrollbar-size: 10px;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.22);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.36);
+  --scrollbar-thumb-active: rgba(15, 23, 42, 0.5);
+}
+
+:root.dark {
+  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.34);
+  --scrollbar-thumb-active: rgba(255, 255, 255, 0.46);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --scrollbar-thumb: rgba(255, 255, 255, 0.22);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.34);
+    --scrollbar-thumb-active: rgba(255, 255, 255, 0.46);
+  }
+}
+
+/* Chromium / Safari / Edge */
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  /* border trong suốt + background-clip tạo "khe thở" 2px quanh thumb */
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
+  background-clip: content-box;
+  transition: background-color 160ms ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox (chỉ Firefox khớp điều kiện @supports này) */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  /* Giữ nguyên hành vi ẩn hoàn toàn của tiện ích .no-scrollbar */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
 }
 
 html {
@@ -297,47 +657,6 @@ html {
   }
 }
 
-
-/* ───────── React View Transitions ───────── */
-@keyframes vt-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes vt-fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root) {
-  display: none;
-}
-
-::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-old(.vt-fade-out) {
-  animation: 120ms ease-out both vt-fade-out;
-}
-
-::view-transition-new(.vt-fade-in) {
-  animation: 180ms ease-out both vt-fade-in;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-}
-
 /* ───────── Document WYSIWYG Editor (Tiptap Markdown / HTML / Plain Text) ───────── */
 .studymate-doc-editor {
   color: var(--foreground);
@@ -349,6 +668,7 @@ html {
 .studymate-doc-editor .ProseMirror {
   outline: none;
   min-height: 100%;
+  padding-bottom: 5rem;
 }
 
 .studymate-doc-editor .ProseMirror > *:first-child {
@@ -636,9 +956,25 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studymate-doc-editor .studymate-citation-highlight {
+  .studymate-doc-editor .studymate-citation-highlight,
+  [data-active-citation-highlight="true"] {
     animation: none;
   }
+}
+
+@keyframes studymatePdfHighlightPulse {
+  0% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.35), 0 0 18px rgba(245, 158, 11, 0.35);
+    transform: scale(1.015);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0), 0 0 15px rgba(245, 158, 11, 0.25);
+    transform: scale(1);
+  }
+}
+
+[data-active-citation-highlight="true"] {
+  animation: studymatePdfHighlightPulse 1s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 /* Cô lập vùng SuperDoc khỏi typography toàn cục của StudyMate và hỗ trợ Stage + Sticky Ruler */
@@ -690,8 +1026,8 @@ html {
 .studymate-superdoc-host {
   min-height: 100%;
   width: 100%;
-  padding-top: 14px;
-  padding-bottom: 24px;
+  padding-top: 8px;
+  padding-bottom: 72px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -727,4 +1063,264 @@ html {
 .studymate-superdoc-host.studymate-ai-streaming-active .ProseMirror-cursor {
   opacity: 0 !important;
   visibility: hidden !important;
+}
+
+/* Rendering performance cho danh sách thẻ dài (100–1,000+ mục) */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+}
+
+/* ============================================================================
+   React View Transitions (vercel-react-view-transitions)
+   ============================================================================ */
+:root {
+  --vt-duration-exit: 130ms;
+  --vt-duration-enter: 190ms;
+  --vt-duration-move: 260ms;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+/* Live Root: tránh đóng băng nền/sidebar và nhấp nháy backdrop-filter */
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-slide-x {
+  from {
+    translate: var(--vt-slide-offset, 32px);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+::view-transition-old(.vt-fade-out) {
+  animation: var(--vt-duration-exit) ease-in both vt-fade reverse;
+}
+
+::view-transition-new(.vt-fade-in) {
+  animation: var(--vt-duration-enter) var(--ease-out) 40ms both vt-fade;
+}
+
+::view-transition-new(.vt-slide-from-right) {
+  --vt-slide-offset: 36px;
+  animation:
+    var(--vt-duration-enter) var(--ease-out) 30ms both vt-fade,
+    var(--vt-duration-move) var(--ease-out) both vt-slide-x;
+}
+
+::view-transition-old(.vt-slide-to-left) {
+  --vt-slide-offset: -36px;
+  animation:
+    var(--vt-duration-exit) ease-in both vt-fade reverse,
+    var(--vt-duration-move) var(--ease-in-out) both vt-slide-x reverse;
+}
+
+::view-transition-new(.vt-slide-from-left) {
+  --vt-slide-offset: -36px;
+  animation:
+    var(--vt-duration-enter) var(--ease-out) 30ms both vt-fade,
+    var(--vt-duration-move) var(--ease-out) both vt-slide-x;
+}
+
+::view-transition-old(.vt-slide-to-right) {
+  --vt-slide-offset: 36px;
+  animation:
+    var(--vt-duration-exit) ease-in both vt-fade reverse,
+    var(--vt-duration-move) var(--ease-in-out) both vt-slide-x reverse;
+}
+
+::view-transition-group(.vt-tab-pill) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(.vt-tab-pill),
+::view-transition-new(.vt-tab-pill) {
+  animation: none;
+  height: 100%;
+}
+
+/* RightSidebar Mobile Sheet & Panel View Transitions */
+::view-transition-new(.vt-sidebar-sheet-in) {
+  --vt-slide-offset: 28px;
+  animation:
+    var(--vt-duration-enter) var(--ease-drawer) both vt-fade,
+    var(--vt-duration-move) var(--ease-drawer) both vt-slide-x;
+}
+
+::view-transition-old(.vt-sidebar-sheet-out) {
+  --vt-slide-offset: 28px;
+  animation:
+    var(--vt-duration-exit) ease-in both vt-fade reverse,
+    var(--vt-duration-exit) var(--ease-drawer) both vt-slide-x reverse;
+}
+
+::view-transition-group(.vt-sidebar-popover) {
+  animation: none;
+  z-index: 120;
+}
+
+::view-transition-old(.vt-sidebar-popover),
+::view-transition-new(.vt-sidebar-popover) {
+  animation: none;
+}
+
+/* Mép cuộn ngang tinh tế cho bảng Markdown trong khung chat hẹp */
+.studymate-scroll-x-fade {
+  scrollbar-gutter: stable;
+  overscroll-behavior-x: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* ============================================================================
+ * Floating AI Agent Trigger — Apple Liquid Glass Capsule & Concentric Medallion
+ * ============================================================================ */
+.apple-floating-ai-trigger {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(245, 247, 255, 0.82) 100%
+  );
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid rgba(11, 28, 48, 0.09);
+  color: #0b1c30;
+  box-shadow:
+    0 1px 2px rgba(11, 28, 48, 0.06),
+    0 10px 26px -6px rgba(11, 28, 48, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition:
+    transform 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.apple-floating-ai-trigger:hover {
+  border-color: rgba(79, 70, 229, 0.24);
+  box-shadow:
+    0 2px 6px rgba(11, 28, 48, 0.08),
+    0 14px 32px -6px rgba(79, 70, 229, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+:root.dark .apple-floating-ai-trigger {
+  background: linear-gradient(
+    180deg,
+    rgba(34, 39, 56, 0.86) 0%,
+    rgba(21, 25, 37, 0.82) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f3f5fc;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 14px 32px -6px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+:root.dark .apple-floating-ai-trigger:hover {
+  border-color: rgba(129, 140, 248, 0.38);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    0 16px 36px -6px rgba(79, 70, 229, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-floating-ai-trigger {
+    background: linear-gradient(
+      180deg,
+      rgba(34, 39, 56, 0.86) 0%,
+      rgba(21, 25, 37, 0.82) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f3f5fc;
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.4),
+      0 14px 32px -6px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  :root:not(.light) .apple-floating-ai-trigger:hover {
+    border-color: rgba(129, 140, 248, 0.38);
+    box-shadow:
+      0 4px 10px rgba(0, 0, 0, 0.45),
+      0 16px 36px -6px rgba(79, 70, 229, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-floating-ai-trigger {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :root.dark .apple-floating-ai-trigger {
+    background: #161a24;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-floating-ai-trigger {
+    background: #161a24;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .apple-floating-ai-trigger {
+    background: #ffffff;
+    border: 1.5px solid #0b1c30;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :root.dark .apple-floating-ai-trigger {
+    background: #12151c;
+    border: 1.5px solid #eff0f6;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not(.light) .apple-floating-ai-trigger {
+    background: #12151c;
+    border: 1.5px solid #eff0f6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apple-floating-ai-trigger {
+    transform: none !important;
+    transition:
+      opacity 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
 }

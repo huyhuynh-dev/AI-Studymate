@@ -7,6 +7,7 @@ import {
   extractTextAnchorFromChunkMetadata,
   type TextCitationAnchor,
 } from '../../common/types/source-ref.types.js';
+import { resolveWebHtmlSourceMetadata } from '../helpers/text-anchor.helper.js';
 
 export const DEFAULT_TOP_K = 8;
 export const DEFAULT_RRF_POOL_SIZE = 25;
@@ -44,6 +45,9 @@ export interface RetrievedChunk {
   content: string;
   rawContent?: string | null;
   headings: string[];
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   chunkType: string;
   hasImage: boolean;
   hasTable: boolean;
@@ -73,6 +77,9 @@ export interface AvailableDocumentItem {
   fileName: string;
   uploadedAt: Date;
   pageCount?: number | null;
+  sourceType?: string | null;
+  sourceUrl?: string | null;
+  sourceDomain?: string | null;
   toc?: AvailableDocumentTocItem[];
 }
 
@@ -153,6 +160,9 @@ export interface DocumentSectionChunk {
   chunkIndex: number;
   pageNumbers: number[];
   headings: string[];
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   content: string;
   rawContent?: string | null;
   chunkType: string;
@@ -168,6 +178,9 @@ export interface DocumentSectionOrPagesOutput {
   fileName: string;
   pageCount: number;
   isFullDocument: boolean;
+  isWebHtml?: boolean;
+  sourceUrl?: string;
+  sourceDomain?: string;
   totalChunks: number;
   chunks: DocumentSectionChunk[];
   message?: string;
@@ -246,6 +259,9 @@ export class RetrievalService {
         uploaded_at: true,
         page_count: true,
         doc_metadata: true,
+        source_type: true,
+        source_url: true,
+        source_meta: true,
       },
       orderBy: {
         uploaded_at: 'asc',
@@ -276,11 +292,33 @@ export class RetrievalService {
           }));
       }
 
+      const rawMetaDomain =
+        doc.source_meta &&
+        typeof doc.source_meta === 'object' &&
+        !Array.isArray(doc.source_meta) &&
+        typeof (doc.source_meta as Record<string, unknown>).domain === 'string'
+          ? String((doc.source_meta as Record<string, unknown>).domain)
+          : null;
+      let fallbackUrlDomain: string | null = null;
+      if (!rawMetaDomain && doc.source_url) {
+        try {
+          fallbackUrlDomain = new URL(doc.source_url).hostname.replace(
+            /^www\./i,
+            '',
+          );
+        } catch {
+          fallbackUrlDomain = null;
+        }
+      }
+
       return {
         documentId: doc.id,
         fileName: doc.file_name,
         uploadedAt: doc.uploaded_at,
         pageCount: doc.page_count ?? null,
+        sourceType: doc.source_type ?? 'upload',
+        sourceUrl: doc.source_url ?? null,
+        sourceDomain: rawMetaDomain ?? fallbackUrlDomain,
         toc,
       };
     });
@@ -308,6 +346,11 @@ export class RetrievalService {
         id: true,
         file_name: true,
         page_count: true,
+        mime_type: true,
+        source_type: true,
+        source_url: true,
+        canonical_url: true,
+        source_meta: true,
       },
     });
 
@@ -395,6 +438,23 @@ export class RetrievalService {
       take: isFullDocument ? undefined : 20,
     });
 
+    const webMeta = resolveWebHtmlSourceMetadata({
+      sourceType: doc.source_type,
+      mimeType: doc.mime_type,
+      sourceUrl: doc.source_url,
+      canonicalUrl: doc.canonical_url,
+      sourceMeta: doc.source_meta,
+    });
+    const webHtmlFields = webMeta.isWebHtml
+      ? {
+          isWebHtml: true as const,
+          ...(webMeta.sourceUrl ? { sourceUrl: webMeta.sourceUrl } : {}),
+          ...(webMeta.sourceDomain
+            ? { sourceDomain: webMeta.sourceDomain }
+            : {}),
+        }
+      : {};
+
     const mappedChunks: DocumentSectionChunk[] = chunks.map((c) => {
       const textAnchor = extractTextAnchorFromChunkMetadata(c.chunk_metadata);
       return {
@@ -404,6 +464,7 @@ export class RetrievalService {
         chunkIndex: c.chunk_index,
         pageNumbers: c.page_numbers,
         headings: c.headings,
+        ...webHtmlFields,
         content: c.content,
         rawContent: c.raw_content,
         chunkType: String(c.chunk_type),
@@ -426,6 +487,7 @@ export class RetrievalService {
       fileName: doc.file_name,
       pageCount,
       isFullDocument,
+      ...webHtmlFields,
       totalChunks: mappedChunks.length,
       chunks: mappedChunks,
       ...(pageCount > 15 && !isTargetingPages && !isTargetingHeading
@@ -1115,6 +1177,11 @@ export class RetrievalService {
         id: string;
         documentId: string;
         fileName: string;
+        mimeType?: string | null;
+        sourceType?: string | null;
+        sourceUrl?: string | null;
+        canonicalUrl?: string | null;
+        sourceMeta?: unknown;
         chunkIndex: number;
         pageNumbers: number[] | null;
         content: string;
@@ -1135,7 +1202,12 @@ export class RetrievalService {
       allowed_docs AS (
         SELECT
           d."id",
-          d."file_name"
+          d."file_name",
+          d."mime_type",
+          d."source_type",
+          d."source_url",
+          d."canonical_url",
+          d."source_meta"
         FROM "documents" d
         WHERE d."conversation_id" = ${conversationId}::uuid
           AND d."user_id" = ${userId}::uuid
@@ -1174,6 +1246,11 @@ export class RetrievalService {
         dc."id" AS "id",
         dc."document_id" AS "documentId",
         ad."file_name" AS "fileName",
+        ad."mime_type" AS "mimeType",
+        ad."source_type" AS "sourceType",
+        ad."source_url" AS "sourceUrl",
+        ad."canonical_url" AS "canonicalUrl",
+        ad."source_meta" AS "sourceMeta",
         dc."chunk_index" AS "chunkIndex",
         dc."page_numbers" AS "pageNumbers",
         dc."content" AS "content",
@@ -1227,11 +1304,27 @@ export class RetrievalService {
       const textAnchor = extractTextAnchorFromChunkMetadata(
         (row as { chunkMetadata?: unknown }).chunkMetadata,
       );
+      const webMeta = resolveWebHtmlSourceMetadata({
+        sourceType: row.sourceType,
+        mimeType: row.mimeType,
+        sourceUrl: row.sourceUrl,
+        canonicalUrl: row.canonicalUrl,
+        sourceMeta: row.sourceMeta,
+      });
 
       return {
         id: row.id,
         documentId: row.documentId,
         fileName: row.fileName,
+        ...(webMeta.isWebHtml
+          ? {
+              isWebHtml: true,
+              ...(webMeta.sourceUrl ? { sourceUrl: webMeta.sourceUrl } : {}),
+              ...(webMeta.sourceDomain
+                ? { sourceDomain: webMeta.sourceDomain }
+                : {}),
+            }
+          : {}),
         chunkIndex: Number(row.chunkIndex),
         pageNumbers: Array.isArray(row.pageNumbers) ? row.pageNumbers : [],
         content: row.content,

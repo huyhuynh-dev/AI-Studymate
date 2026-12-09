@@ -1,12 +1,16 @@
 import type { ModelProfile } from '../ai-model.factory.js';
 import type { FeatureKey } from '../prompts/types.js';
 
-export type AiFeatureKey = FeatureKey | 'DOCUMENT_RERANK';
+export type AiFeatureKey =
+  | FeatureKey
+  | 'DOCUMENT_RERANK'
+  | 'VOICE_TRANSCRIPTION';
 
 export interface FeatureRuntimeConfig {
   profile: ModelProfile;
   temperature?: number;
   maxRetries?: number;
+  maxOutputTokens?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
 }
 
@@ -62,8 +66,35 @@ export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
     temperature: 0.1,
     maxRetries: 1,
   },
+  CHAT_COMPACTION: {
+    profile: 'FAST',
+    temperature: 0.1,
+    maxRetries: 1,
+    providerOptions: {
+      ollama: { think: false },
+    },
+  },
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    profile: 'FAST',
+    temperature: 0.1,
+    maxRetries: 1,
+    maxOutputTokens: 500,
+    providerOptions: {
+      ollama: { think: false },
+    },
+  },
   DOCUMENT_RERANK: {
     profile: 'RERANK',
     maxRetries: 1,
+  },
+  VOICE_TRANSCRIPTION: {
+    profile: 'TRANSCRIPTION',
+    maxRetries: 1,
+    providerOptions: {
+      openai: {
+        temperature: 0,
+        responseFormat: 'verbose_json',
+      },
+    },
   },
 };

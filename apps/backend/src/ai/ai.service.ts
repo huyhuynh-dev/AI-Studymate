@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import {
   embedMany,
+  experimental_transcribe as transcribe,
   generateText,
   streamText,
   rerank,
@@ -37,6 +38,13 @@ export interface RerankDocumentsParams<
   abortSignal?: AbortSignal;
 }
 
+export interface TranscribeAudioParams {
+  audio: Parameters<typeof transcribe>[0]['audio'];
+  mimeType?: string;
+  language?: string;
+  abortSignal?: AbortSignal;
+}
+
 @Injectable()
 export class AiService {
   constructor(
@@ -70,6 +78,7 @@ export class AiService {
       prompt,
       temperature: config.temperature,
       maxRetries: config.maxRetries,
+      maxOutputTokens: config.maxOutputTokens,
       providerOptions: config.providerOptions,
     };
   }
@@ -109,6 +118,7 @@ export class AiService {
       modelName?: string;
       temperature?: number;
       maxRetries?: number;
+      maxOutputTokens?: number;
       abortSignal?: AbortSignal;
       messages?: NonNullable<Parameters<typeof generateText>[0]['messages']>;
     },
@@ -130,6 +140,9 @@ export class AiService {
     const profile = FEATURE_MAP[feature].profile;
     const modelName = options?.modelName ?? resolveModelName(preparedObj.model, profile);
 
+    const effectiveMaxOutputTokens =
+      options?.maxOutputTokens ?? preparedObj.maxOutputTokens;
+
     try {
       const result = await generateText({
         model: preparedObj.model,
@@ -144,6 +157,9 @@ export class AiService {
         system: preparedObj.system,
         temperature: options?.temperature ?? preparedObj.temperature,
         maxRetries: options?.maxRetries ?? preparedObj.maxRetries,
+        ...(effectiveMaxOutputTokens
+          ? { maxOutputTokens: effectiveMaxOutputTokens }
+          : {}),
         ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
       });
 
@@ -194,12 +210,15 @@ export class AiService {
     options?: {
       modelName?: string;
       temperature?: number;
+      maxOutputTokens?: number;
     },
   ) {
     const prepared = this.prepare(feature, payload, options?.modelName);
     const startedAt = Date.now();
     const profile = FEATURE_MAP[feature].profile;
     const modelName = options?.modelName ?? resolveModelName(prepared.model, profile);
+    const effectiveMaxOutputTokens =
+      options?.maxOutputTokens ?? prepared.maxOutputTokens;
 
     try {
       const result = await generateText({
@@ -207,6 +226,9 @@ export class AiService {
         prompt: prepared.prompt,
         system: prepared.system,
         temperature: options?.temperature ?? prepared.temperature,
+        ...(effectiveMaxOutputTokens
+          ? { maxOutputTokens: effectiveMaxOutputTokens }
+          : {}),
         providerOptions: prepared.providerOptions as any,
       });
 
@@ -343,6 +365,68 @@ export class AiService {
         profile: 'RERANK',
         modelName,
         promptTokens: estimateTokensFromChars(estimatedInputChars),
+        completionTokens: 0,
+        latencyMs: Date.now() - startedAt,
+        status: 'error',
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Chuyển đổi âm thanh thành văn bản qua Vercel AI SDK `transcribe`
+   */
+  async transcribeAudio(params: TranscribeAudioParams) {
+    const config = FEATURE_MAP.VOICE_TRANSCRIPTION;
+    const model = this.aiModelFactory.getTranscriptionModel();
+    const startedAt = Date.now();
+    const modelName = resolveModelName(model, 'groq/whisper-large-v3-turbo');
+
+    const baseOpenAiOptions =
+      config.providerOptions?.openai &&
+      typeof config.providerOptions.openai === 'object'
+        ? config.providerOptions.openai
+        : {};
+    const trimmedLanguage = params.language?.trim();
+    const trimmedMimeType = params.mimeType?.trim();
+    const providerOptions = {
+      ...config.providerOptions,
+      openai: {
+        ...baseOpenAiOptions,
+        ...(trimmedMimeType ? { mediaType: trimmedMimeType } : {}),
+        ...(trimmedLanguage ? { language: trimmedLanguage } : {}),
+      },
+    };
+
+    try {
+      const result = await transcribe({
+        model,
+        audio: params.audio,
+        maxRetries: config.maxRetries ?? 1,
+        abortSignal: params.abortSignal,
+        providerOptions: providerOptions as any,
+      });
+
+      const completionTokens = estimateTokensFromChars(result.text.length);
+      this.aiTelemetry?.recordUsage({
+        featureKey: 'VOICE_TRANSCRIPTION',
+        profile: 'TRANSCRIPTION',
+        modelName,
+        promptTokens: 0,
+        completionTokens,
+        totalTokens: completionTokens,
+        latencyMs: Date.now() - startedAt,
+        status: 'success',
+      });
+
+      return result;
+    } catch (error: unknown) {
+      this.aiTelemetry?.recordUsage({
+        featureKey: 'VOICE_TRANSCRIPTION',
+        profile: 'TRANSCRIPTION',
+        modelName,
+        promptTokens: 0,
         completionTokens: 0,
         latencyMs: Date.now() - startedAt,
         status: 'error',

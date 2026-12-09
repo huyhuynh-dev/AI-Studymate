@@ -17,6 +17,8 @@ import {
   MIN_BLOOM_SAMPLE,
   MIN_RATING_DIST_SAMPLE,
   buildPlainBloomSentence,
+  clampPercent,
+  formatCount,
   formatPercent,
 } from '@/components/analytics/analytics-helpers';
 
@@ -95,7 +97,7 @@ export default function AdvancedAnalyticsSection({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="text-base sm:text-lg font-bold font-heading tracking-tight text-neutral-900 dark:text-[#EFF0F6] leading-[1.2]">
-                Phân bố kho thẻ ({totalCards} thẻ)
+                Phân bố kho thẻ ({formatCount(totalCards)} thẻ)
               </h3>
               <p className="mt-1 text-xs text-neutral-500 dark:text-[#9DA3AF]">
                 Bức tranh tổng thể lượng kiến thức đã thuộc vững so với thẻ mới.
@@ -116,9 +118,9 @@ export default function AdvancedAnalyticsSection({
                   return (
                     <div
                       key={seg.key}
-                      title={`${seg.label}: ${seg.count} thẻ`}
-                      className={`h-full transition-all duration-300 motion-reduce:transition-none ${seg.barClass}`}
-                      style={{ width: `${Math.max(2, pct)}%` }}
+                      title={`${seg.label}: ${formatCount(seg.count)} thẻ`}
+                      className={`h-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${seg.barClass}`}
+                      style={{ width: `${Math.max(2, clampPercent(pct))}%` }}
                     />
                   );
                 })}
@@ -135,7 +137,7 @@ export default function AdvancedAnalyticsSection({
                       <span>{seg.label}</span>
                     </span>
                     <span className="font-bold text-neutral-900 dark:text-[#EFF0F6]">
-                      {seg.count}
+                      {formatCount(seg.count)}
                     </span>
                   </div>
                 ))}
@@ -153,8 +155,8 @@ export default function AdvancedAnalyticsSection({
               </h3>
               <p className="mt-1 text-xs text-neutral-500 dark:text-[#9DA3AF]">
                 {ratingDistribution.total < MIN_RATING_DIST_SAMPLE
-                  ? `Cần ≥ ${MIN_RATING_DIST_SAMPLE} lượt ôn để ổn định (hiện có ${ratingDistribution.total} lượt).`
-                  : `Tổng cộng ${ratingDistribution.total} lượt ôn trong kỳ đã chọn.`}
+                  ? `Cần ≥ ${MIN_RATING_DIST_SAMPLE} lượt ôn để ổn định (hiện có ${formatCount(ratingDistribution.total)} lượt).`
+                  : `Tổng cộng ${formatCount(ratingDistribution.total)} lượt ôn trong kỳ đã chọn.`}
               </p>
             </div>
           </div>
@@ -181,13 +183,13 @@ export default function AdvancedAnalyticsSection({
                         {row.label}
                       </span>
                       <span className="font-semibold text-neutral-900 dark:text-[#EFF0F6]">
-                        {row.count} ({pct}%)
+                        {formatCount(row.count)} ({pct}%)
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.06]">
                       <div
                         className={`h-full rounded-full ${row.barClass}`}
-                        style={{ width: pct === 0 ? '0%' : `${Math.max(4, pct)}%` }}
+                        style={{ width: pct === 0 ? '0%' : `${Math.max(4, clampPercent(pct))}%` }}
                       />
                     </div>
                   </div>
@@ -261,7 +263,7 @@ export default function AdvancedAnalyticsSection({
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-white/[0.06]">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${meta.barClass}`}
+                        className={`h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none ${meta.barClass}`}
                         style={{
                           width:
                             item.totalAnswered === 0 || pct === 0
@@ -289,7 +291,7 @@ export default function AdvancedAnalyticsSection({
           <BentoCard className="p-5 sm:p-6 space-y-3">
             <div>
               <h3 className="text-base sm:text-lg font-bold font-heading tracking-tight text-neutral-900 dark:text-[#EFF0F6] leading-[1.2]">
-                Thẻ hay quên ({leechCards.length})
+                Thẻ hay quên ({formatCount(leechCards.length)})
               </h3>
               <p className="mt-1 text-xs text-neutral-500 dark:text-[#9DA3AF]">
                 Gợi ý: đọc lại đoạn gốc trong tài liệu hoặc tách thẻ thành ý ngắn hơn để dễ nhớ.
@@ -352,7 +354,7 @@ export default function AdvancedAnalyticsSection({
           <BentoCard className="p-5 sm:p-6 space-y-3">
             <div>
               <h3 className="text-base sm:text-lg font-bold font-heading tracking-tight text-neutral-900 dark:text-[#EFF0F6] leading-[1.2]">
-                Ý quan trọng hay bỏ sót khi viết ({missingPointsClusters.length})
+                Ý quan trọng hay bỏ sót khi viết ({formatCount(missingPointsClusters.length)})
               </h3>
               <p className="mt-1 text-xs text-neutral-500 dark:text-[#9DA3AF]">
                 Tổng hợp từ phần chấm bài tự luận để bạn chú ý diễn đạt đủ ý hơn.

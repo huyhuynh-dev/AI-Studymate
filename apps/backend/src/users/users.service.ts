@@ -1,12 +1,16 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   Optional,
+  forwardRef,
 } from '@nestjs/common';
 import bcrypt from 'bcrypt';
+import { AuthSessionService } from '../auth/auth-session.service.js';
+import { assertPasswordNotContainingUserInfo } from '../auth/validators/password-policy.js';
 import {
   UsersRepoService,
   type UserProfileRecord,
@@ -15,6 +19,10 @@ import {
 import { Prisma, User } from '../generated/prisma/client.js';
 import { StorageService } from '../storage/storage.service.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import {
+  normalizeUserPreferences,
+  type UserPreferences,
+} from './user-preferences.types.js';
 import {
   AVATAR_MAX_SIZE_BYTES,
   RequestAvatarUploadDto,
@@ -32,6 +40,7 @@ export interface UserProfileResponse {
   is_active: boolean;
   is_verified: boolean;
   daily_goal_minutes: number;
+  preferences: UserPreferences;
   provider: string | null;
   has_password: boolean;
   created_at: Date;
@@ -46,6 +55,9 @@ export class UsersService {
   constructor(
     private readonly usersRepo: UsersRepoService,
     @Optional() private readonly storageService?: StorageService,
+    @Optional()
+    @Inject(forwardRef(() => AuthSessionService))
+    private readonly authSessionService?: AuthSessionService,
   ) {}
 
   async createUser(data: Prisma.UserCreateInput): Promise<User | null> {
@@ -118,6 +130,7 @@ export class UsersService {
       is_active: record.is_active,
       is_verified: record.is_verified,
       daily_goal_minutes: record.daily_goal_minutes ?? 15,
+      preferences: normalizeUserPreferences(record.preferences),
       provider: record.provider,
       has_password: record.has_password,
       created_at: record.created_at,
@@ -167,7 +180,8 @@ export class UsersService {
     if (
       dto.name === undefined &&
       dto.avatarStorageKey === undefined &&
-      dto.dailyGoalMinutes === undefined
+      dto.dailyGoalMinutes === undefined &&
+      dto.preferences === undefined
     ) {
       throw new BadRequestException('Vui lòng cung cấp thông tin cần cập nhật');
     }
@@ -185,6 +199,20 @@ export class UsersService {
 
     if (dto.dailyGoalMinutes !== undefined) {
       updateData.daily_goal_minutes = dto.dailyGoalMinutes;
+    }
+
+    if (dto.preferences !== undefined) {
+      const currentPrefs = normalizeUserPreferences(existing.preferences);
+      const mergedPrefs: UserPreferences = normalizeUserPreferences({
+        ...currentPrefs,
+        ...(dto.preferences.theme !== undefined
+          ? { theme: dto.preferences.theme }
+          : {}),
+        ...(dto.preferences.aiResponseLanguage !== undefined
+          ? { aiResponseLanguage: dto.preferences.aiResponseLanguage }
+          : {}),
+      });
+      updateData.preferences = mergedPrefs as unknown as Prisma.InputJsonValue;
     }
 
     let previousAvatarKeyToDelete: string | null = null;
@@ -248,6 +276,7 @@ export class UsersService {
   async changePassword(
     userId: string,
     dto: ChangePasswordDto,
+    currentSessionId?: string,
   ): Promise<{ message: string }> {
     const user = await this.usersRepo.findUserById(userId);
     if (!user) {
@@ -274,10 +303,31 @@ export class UsersService {
       }
     }
 
+    assertPasswordNotContainingUserInfo(dto.newPassword, {
+      email: user.email,
+      name: user.name,
+    });
+
     const hashedNewPassword = await bcrypt.hash(dto.newPassword, 10);
     await this.usersRepo.updateUser(userId, {
       password_hash: hashedNewPassword,
+      refresh_token: null,
     });
+
+    if (this.authSessionService) {
+      if (currentSessionId) {
+        await this.authSessionService.revokeOtherUserSessions(
+          userId,
+          currentSessionId,
+          'password_change',
+        );
+      } else {
+        await this.authSessionService.revokeAllUserSessions(
+          userId,
+          'password_change',
+        );
+      }
+    }
 
     return {
       message: user.password_hash

@@ -14,6 +14,8 @@ import { QuizService } from '../quiz/quiz.service.js';
 import { QuestionTypeEnum } from '../generated/prisma/client.js';
 import { TavilyService } from '../search/tavily.service.js';
 import { SuperDocRuntimeService } from '../documents/services/superdoc-runtime.service.js';
+import { WorkspaceContextHydratorService } from './workspace-context-hydrator.service.js';
+import { WorkspaceL2ReadService } from './workspace-l2-read.service.js';
 
 describe('ChatAgentService', () => {
   let service: ChatAgentService;
@@ -55,6 +57,15 @@ describe('ChatAgentService', () => {
     getToolkit: ReturnType<typeof vi.fn>;
     validateToolCallPolicy: ReturnType<typeof vi.fn>;
     runWithDocumentSession: ReturnType<typeof vi.fn>;
+  };
+  let hydratorMock: {
+    hydrate: ReturnType<typeof vi.fn>;
+  };
+  let l2ReadMock: {
+    readNoteContent: ReturnType<typeof vi.fn>;
+    readQuizContent: ReturnType<typeof vi.fn>;
+    readDeckCards: ReturnType<typeof vi.fn>;
+    searchWorkspaceResources: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -300,6 +311,71 @@ describe('ChatAgentService', () => {
         { provide: DocumentsRepoService, useValue: documentsRepoMock },
         { provide: TavilyService, useValue: tavilyMock },
         { provide: SuperDocRuntimeService, useValue: superdocRuntimeMock },
+        {
+          provide: WorkspaceContextHydratorService,
+          useValue: (hydratorMock = {
+            hydrate: vi.fn().mockResolvedValue({
+              location: {
+                pageType: 'conversation',
+                conversationId: 'conv-1',
+                activeTab: 'documents',
+              },
+              inventory: {
+                documentsCount: 1,
+                readyDocumentsCount: 1,
+                notesCount: 0,
+                decksCount: 0,
+                quizzesCount: 0,
+              },
+              guards: {
+                examIntegrityGuard: false,
+                hideFlashcardAnswerGuard: false,
+              },
+            }),
+          }),
+        },
+        {
+          provide: WorkspaceL2ReadService,
+          useValue: (l2ReadMock = {
+            readNoteContent: vi.fn().mockResolvedValue({
+              found: true,
+              summaryId: 'sum-1',
+              title: 'Ghi chú AVL',
+              sectionOutline: [],
+              contentMarkdown: 'Nội dung ghi chú',
+              totalChars: 16,
+              charOffset: 0,
+              truncated: false,
+            }),
+            readQuizContent: vi.fn().mockResolvedValue({
+              found: true,
+              quizId: 'quiz-1',
+              examIntegrityEnforced: false,
+              totalQuestions: 1,
+              filteredCount: 1,
+              returnedCount: 1,
+              offset: 0,
+              hasMore: false,
+              questions: [],
+            }),
+            readDeckCards: vi.fn().mockResolvedValue({
+              found: true,
+              deckId: 'deck-1',
+              totalCards: 0,
+              dueCount: 0,
+              filteredCount: 0,
+              returnedCount: 0,
+              offset: 0,
+              hasMore: false,
+              cards: [],
+            }),
+            searchWorkspaceResources: vi.fn().mockResolvedValue({
+              scope: 'conversation',
+              totalResults: 0,
+              items: [],
+            }),
+          }),
+        },
       ],
     }).compile();
 
@@ -1189,5 +1265,241 @@ describe('ChatAgentService', () => {
     });
     expect(superdocRuntimeMock.runWithDocumentSession).not.toHaveBeenCalled();
     expect(emitted).toHaveLength(0);
+  });
+
+  it('nên hydrate uiContext và truyền workspaceContext sang ChatAgentAiService mà không làm bẩn UIMessage lưu DB', async () => {
+    const incomingMessages = [
+      {
+        id: 'u-ctx-1',
+        role: 'user' as const,
+        parts: [{ type: 'text' as const, text: 'Giải thích trang này giúp mình' }],
+      },
+    ];
+
+    await service.handleChatStream(
+      'user-1',
+      'session-1',
+      incomingMessages,
+      undefined,
+      [],
+      {
+        uiContext: {
+          schemaVersion: 1,
+          location: {
+            pageType: 'conversation',
+            conversationId: 'conv-1',
+            activeTab: 'documents',
+          },
+          documents: {
+            viewMode: 'viewer',
+            filterType: 'all',
+            totalCount: 1,
+            visibleCount: 1,
+            viewingDocument: {
+              documentId: 'doc-attached-1',
+              fileName: 'Giao_trinh_CTDL.pdf',
+              viewerKind: 'pdf',
+              currentPage: 5,
+            },
+          },
+        },
+      },
+    );
+
+    expect(hydratorMock.hydrate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        conversationId: 'conv-1',
+      }),
+    );
+
+    const aiOptions = aiMock.executeChatStream.mock.calls[0]?.[3] as {
+      workspaceContext?: { location?: { activeTab?: string } };
+    };
+    expect(aiOptions.workspaceContext?.location?.activeTab).toBe('documents');
+
+    const savedPayload = repoMock.createMessage.mock.calls[0]?.[0] as {
+      message_json?: { parts?: Array<{ text?: string }> };
+    };
+    expect(savedPayload.message_json?.parts?.[0]?.text).toBe(
+      'Giải thích trang này giúp mình',
+    );
+  });
+
+  it('nối đủ 4 L2 Read Tool callbacks và xác thực documentIds theo catalog trong onSearchDocumentChunks', async () => {
+    await service.handleChatStream(
+      'user-1',
+      'session-1',
+      [
+        {
+          id: 'u-l2-1',
+          role: 'user' as const,
+          parts: [{ type: 'text' as const, text: 'Kiểm tra ghi chú và đề thi' }],
+        },
+      ],
+      undefined,
+      ['doc-attached-1'],
+    );
+
+    const aiOptions = aiMock.executeChatStream.mock.calls[0]?.[3] as {
+      onSearchDocumentChunks?: (input: any) => Promise<unknown>;
+      onGetNoteContent?: (input: any) => Promise<unknown>;
+      onGetQuizContent?: (input: any) => Promise<unknown>;
+      onGetDeckCards?: (input: any) => Promise<unknown>;
+      onSearchWorkspaceResources?: (input: any) => Promise<unknown>;
+    };
+
+    await aiOptions.onGetNoteContent?.({ summaryId: 'sum-1' });
+    await aiOptions.onGetQuizContent?.({ quizId: 'quiz-1' });
+    await aiOptions.onGetDeckCards?.({ deckId: 'deck-1' });
+    await aiOptions.onSearchWorkspaceResources?.({ query: 'AVL' });
+
+    expect(l2ReadMock.readNoteContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        conversationId: 'conv-1',
+      }),
+      { summaryId: 'sum-1' },
+    );
+    expect(l2ReadMock.readQuizContent).toHaveBeenCalledTimes(1);
+    expect(l2ReadMock.readDeckCards).toHaveBeenCalledTimes(1);
+    expect(l2ReadMock.searchWorkspaceResources).toHaveBeenCalledTimes(1);
+
+    // Chỉ giữ ID hợp lệ thuộc catalog (loại bỏ foreign-doc-id)
+    await aiOptions.onSearchDocumentChunks?.({
+      semanticQuery: 'AVL',
+      keywords: ['AVL'],
+      documentIds: ['doc-attached-1', 'foreign-doc-id'],
+    });
+    expect(retrievalMock.searchRelevantChunks).toHaveBeenCalledWith(
+      expect.objectContaining({
+        preferredDocumentIds: ['doc-attached-1'],
+      }),
+    );
+  });
+
+  describe('Phase 3 Clarification Gate, viewingDocumentId Fallback & Anti-Repeat', () => {
+    it('Clarification Gate chặn tạo Flashcards/Quiz/Summary khi có >= 2 tài liệu mơ hồ (0 service calls, 0 sync events)', async () => {
+      retrievalMock.getAvailableDocumentsCatalog.mockResolvedValueOnce([
+        { documentId: 'doc-1', fileName: 'Chuong1.pdf', uploadedAt: new Date() },
+        { documentId: 'doc-2', fileName: 'Chuong2.pdf', uploadedAt: new Date() },
+      ]);
+
+      const streamResult = await service.handleChatStream(
+        'user-1',
+        'session-1',
+        [
+          {
+            id: 'u-ambig-1',
+            role: 'user' as const,
+            parts: [{ type: 'text' as const, text: 'Tạo flashcard giúp mình' }],
+          },
+        ],
+        undefined,
+        [],
+      );
+
+      const syncChannel = (streamResult as { workspaceSyncChannel?: WorkspaceSyncChannel }).workspaceSyncChannel!;
+      const emitted: unknown[] = [];
+      syncChannel.attach((e) => emitted.push(e));
+
+      const aiOptions = aiMock.executeChatStream.mock.calls[0]?.[3] as any;
+      expect(aiOptions.chatSessionId).toBe('session-1');
+
+      const fcBlocked = await aiOptions.onCreateFlashcards({});
+      expect(fcBlocked.status).toBe('needs_clarification');
+      expect(fcBlocked.candidates).toHaveLength(2);
+      expect(flashcardAiManageMock.generateWithAi).not.toHaveBeenCalled();
+
+      const quizBlocked = await aiOptions.onCreateQuiz({});
+      expect(quizBlocked.status).toBe('needs_clarification');
+      expect(quizServiceMock.generateWithAI).not.toHaveBeenCalled();
+
+      const sumBlocked = await aiOptions.onCreateDocumentSummary({ scope: 'conversation' });
+      expect(sumBlocked.status).toBe('needs_clarification');
+      expect(summariesMock.createSummary).not.toHaveBeenCalled();
+
+      expect(emitted).toHaveLength(0);
+    });
+
+    it('viewingDocumentId giải mã tự động nguồn cho onCreateFlashcards & onCreateQuiz khi có >= 2 tài liệu', async () => {
+      retrievalMock.getAvailableDocumentsCatalog.mockResolvedValueOnce([
+        { documentId: 'doc-1', fileName: 'Chuong1.pdf', uploadedAt: new Date() },
+        { documentId: 'doc-2', fileName: 'Chuong2.pdf', uploadedAt: new Date() },
+      ]);
+      hydratorMock.hydrate.mockResolvedValueOnce({
+        location: { pageType: 'conversation', conversationId: 'conv-1', activeTab: 'documents' },
+        inventory: { documentsCount: 2, readyDocumentsCount: 2, notesCount: 0, decksCount: 0, quizzesCount: 0 },
+        documentsView: {
+          viewMode: 'viewer',
+          viewingDocument: { documentId: 'doc-2', fileName: 'Chuong2.pdf', viewerKind: 'pdf', currentPage: 3 },
+        },
+        guards: { examIntegrityGuard: false, hideFlashcardAnswerGuard: false },
+      });
+
+      await service.handleChatStream(
+        'user-1',
+        'session-1',
+        [{ id: 'u-view-1', role: 'user' as const, parts: [{ type: 'text' as const, text: 'Tạo flashcard giúp mình' }] }],
+        undefined,
+        [],
+      );
+
+      const aiOptions = aiMock.executeChatStream.mock.calls[0]?.[3] as any;
+      const fcRes = await aiOptions.onCreateFlashcards({});
+      expect(fcRes.status).toBe('created');
+      expect(fcRes.appliedDefaults).toEqual(['10 thẻ', 'loại Cơ bản & Điền khuyết']);
+      expect(flashcardAiManageMock.generateWithAi).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ documentIds: ['doc-2'], count: 10 }),
+      );
+
+      const quizRes = await aiOptions.onCreateQuiz({});
+      expect(quizRes.status).toBe('created');
+      expect(quizRes.appliedDefaults).toEqual(['10 câu hỏi', 'dạng Trắc nghiệm & Tự luận', 'độ khó Vận dụng']);
+      expect(quizServiceMock.generateWithAI).toHaveBeenCalledWith(
+        'user-1',
+        'conv-1',
+        expect.objectContaining({ documentIds: ['doc-2'], questionCount: 10 }),
+      );
+    });
+
+    it('Anti-Repeat mở khóa Gate khi người dùng bỏ qua askUserQuestion hoặc vừa trả lời trong chuỗi hiện tại', async () => {
+      retrievalMock.getAvailableDocumentsCatalog.mockResolvedValueOnce([
+        { documentId: 'doc-1', fileName: 'Chuong1.pdf', uploadedAt: new Date() },
+        { documentId: 'doc-2', fileName: 'Chuong2.pdf', uploadedAt: new Date() },
+      ]);
+
+      await service.handleChatStream(
+        'user-1',
+        'session-1',
+        [
+          { id: 'u1', role: 'user' as const, parts: [{ type: 'text' as const, text: 'Tạo flashcard giúp mình' }] },
+          {
+            id: 'a1',
+            role: 'assistant' as const,
+            parts: [
+              {
+                type: 'tool-askUserQuestion',
+                toolCallId: 'ask-1',
+                state: 'input-available',
+                input: { questions: [{ id: 'doc', question: 'Chọn file?' }] },
+              } as any,
+            ],
+          },
+          { id: 'u2', role: 'user' as const, parts: [{ type: 'text' as const, text: 'cứ làm mặc định đi' }] },
+        ],
+        undefined,
+        [],
+      );
+
+      const aiOptions = aiMock.executeChatStream.mock.calls[0]?.[3] as any;
+      const fcRes = await aiOptions.onCreateFlashcards({});
+      expect(fcRes.status).toBe('created');
+      expect(flashcardAiManageMock.generateWithAi).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ documentIds: 'all' }),
+      );
+    });
   });
 });

@@ -14,11 +14,17 @@ import { ConversationsRepoService } from '../repo/conversations-repo/conversatio
 import { DocumentsQueueService } from './services/documents-queue.service.js';
 import { GoogleDocsImportService } from './services/google-docs-import.service.js';
 import { SuperDocRuntimeService } from './services/superdoc-runtime.service.js';
+import {
+    SuperDocCollaborationService,
+    type BrowserCollaborationSessionInfo,
+} from './collaboration/superdoc-collaboration.service.js';
 import { InitUploadDto, MAX_FILE_SIZE_BYTES } from './dto/init-upload.dto.js';
 import { CompleteUploadDto } from './dto/complete-upload.dto.js';
 import { UpdateDocumentContentDto } from './dto/update-document-content.dto.js';
 import { OverwriteVersionDto } from './dto/complete-overwrite.dto.js';
 import { ImportGoogleDocDto } from './dto/import-google-doc.dto.js';
+import { RenameDocumentDto } from './dto/rename-document.dto.js';
+import { resolveRenamedFileName } from './helpers/document-filename.helper.js';
 import {
     DOCX_MIME_TYPE,
     MAX_EDITABLE_TEXT_BYTES,
@@ -43,6 +49,7 @@ export class DocumentsService {
         private readonly documentsQueueService: DocumentsQueueService,
         @Optional() private readonly googleDocsImportService?: GoogleDocsImportService,
         @Optional() private readonly superdocRuntimeService?: SuperDocRuntimeService,
+        @Optional() private readonly superdocCollaborationService?: SuperDocCollaborationService,
     ) { }
 
     private sanitizeFileName(fileName: string): string {
@@ -219,6 +226,9 @@ export class DocumentsService {
                 embed_status: 'pending',
                 content_version: 1,
                 indexed_version: 0,
+                source_type: 'google_docs',
+                source_url: imported.canonicalUrl,
+                canonical_url: imported.canonicalUrl,
                 doc_metadata: {
                     source_type: 'google_docs',
                     source_url: imported.canonicalUrl,
@@ -360,6 +370,10 @@ export class DocumentsService {
             ?.clearWorkingSnapshot(userId, documentId)
             .catch(() => undefined);
 
+        await this.superdocCollaborationService
+            ?.markRoomSaved(documentId, nextVersion)
+            .catch(() => undefined);
+
         if (typeof this.documentsQueueService.enqueueContentReindexJob === 'function') {
             await this.documentsQueueService.enqueueContentReindexJob(
                 {
@@ -427,7 +441,46 @@ export class DocumentsService {
 
     async clearAgentWorkingSnapshot(userId: string, documentId: string) {
         await this.superdocRuntimeService?.clearWorkingSnapshot(userId, documentId);
+        await this.superdocCollaborationService
+            ?.resetRoomForDocument(documentId, { deleteState: true })
+            .catch(() => undefined);
         return { cleared: true };
+    }
+
+    async createCollaborationSession(
+        userId: string,
+        documentId: string,
+        params?: { requestHost?: string; requestProto?: string },
+    ): Promise<BrowserCollaborationSessionInfo> {
+        if (!this.superdocCollaborationService?.isEnabled()) {
+            return {
+                enabled: false,
+                documentId,
+                collaborationUrl: '',
+                token: '',
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                contentVersion: 1,
+                hasUnsavedRoomEdits: false,
+            };
+        }
+        return this.superdocCollaborationService.createBrowserSession(
+            userId,
+            documentId,
+            params,
+        );
+    }
+
+    async refreshCollaborationToken(userId: string, documentId: string) {
+        if (!this.superdocCollaborationService?.isEnabled()) {
+            return {
+                token: '',
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            };
+        }
+        return this.superdocCollaborationService.refreshBrowserToken(
+            userId,
+            documentId,
+        );
     }
 
     async getDocumentContent(userId: string, documentId: string) {
@@ -458,7 +511,7 @@ export class DocumentsService {
             syncError: doc.sync_error ?? null,
             readOnly: isTooLarge,
             readOnlyReason: isTooLarge
-                ? 'Tệp vượt quá giới hạn chỉnh sửa trực tiếp (2 MB) nên đang mở ở chế độ chỉ đọc (hiển thị trước 200 KB đầu).'
+                ? 'Tệp vượt quá giới hạn chỉnh sửa trực tiếp (10 MB) nên đang mở ở chế độ chỉ đọc (hiển thị trước 200 KB đầu).'
                 : null,
             isTruncated: isTooLarge,
             updatedAt: doc.updated_at,
@@ -481,7 +534,7 @@ export class DocumentsService {
         const buffer = Buffer.from(dto.content, 'utf-8');
         if (buffer.length > MAX_EDITABLE_TEXT_BYTES) {
             throw new BadRequestException(
-                'Dung lượng nội dung sau chỉnh sửa vượt quá giới hạn 2 MB cho phép chỉnh sửa trên trình duyệt'
+                'Dung lượng nội dung sau chỉnh sửa vượt quá giới hạn 10 MB cho phép chỉnh sửa trên trình duyệt'
             );
         }
 
@@ -574,6 +627,93 @@ export class DocumentsService {
         };
     }
 
+    async createEditableDocumentFromText(params: {
+        userId: string;
+        conversationId: string;
+        fileName: string;
+        content: string;
+    }): Promise<DocumentResponse> {
+        const { userId, conversationId, fileName, content } = params;
+        const trimmedName = fileName.trim();
+        const canonicalMime = resolveCanonicalMimeType(trimmedName, undefined);
+        if (!canonicalMime || !isEditableTextDocument(canonicalMime, trimmedName)) {
+            throw new BadRequestException(
+                'Tên tệp phải có phần mở rộng văn bản được hỗ trợ (.md, .txt, .html, .json, .yaml, .csv, .xml, .toml)'
+            );
+        }
+
+        const conversation = await this.conversationsRepo.getConversationById(conversationId, userId);
+        if (!conversation) {
+            throw new NotFoundException('Không tìm thấy cuộc trò chuyện hoặc bạn không có quyền truy cập');
+        }
+
+        const buffer = Buffer.from(content, 'utf-8');
+        if (buffer.length > MAX_EDITABLE_TEXT_BYTES) {
+            throw new BadRequestException('Dung lượng tài liệu vượt quá giới hạn 10 MB cho phép');
+        }
+
+        const documentId = randomUUID();
+        const safeName = this.sanitizeFileName(trimmedName);
+        const storageKey = `users/${userId}/conversations/${conversationId}/${documentId}-${safeName}`;
+        const sha256 = createHash('sha256').update(buffer).digest('hex');
+
+        await this.storageService.uploadObjectBuffer(storageKey, buffer, canonicalMime);
+
+        const { extractedRawText } = prepareTextForHybridChunking(
+            content,
+            canonicalMime,
+            trimmedName,
+        );
+
+        const document = await this.documentsRepo.createDocument({
+            id: documentId,
+            conversation_id: conversationId,
+            user_id: userId,
+            file_name: trimmedName,
+            mime_type: canonicalMime,
+            file_size: BigInt(buffer.length),
+            file_hash: sha256,
+            raw_text: extractedRawText,
+            storage_key: storageKey,
+            ocr_status: 'done',
+            embed_status: 'pending',
+            content_version: 1,
+            indexed_version: 0,
+            uploaded_at: new Date(),
+        });
+
+        await this.documentsQueueService.addProcessingJob({
+            documentId: document.id,
+            mimeType: document.mime_type,
+            storageKey: document.storage_key,
+            fileName: document.file_name,
+            targetVersion: 1,
+            isReindex: false,
+        });
+
+        return document;
+    }
+
+    /**
+     * Đổi tên hiển thị/tải xuống của tài liệu trong DB mà không thay đổi storage_key R2 hay RAG index.
+     */
+    async renameDocument(
+        userId: string,
+        documentId: string,
+        dto: RenameDocumentDto,
+    ): Promise<DocumentResponse> {
+        const doc = await this.getDocumentById(userId, documentId);
+        const nextFileName = resolveRenamedFileName(doc.file_name, dto.fileName);
+
+        if (nextFileName === doc.file_name) {
+            return doc;
+        }
+
+        return await this.documentsRepo.updateDocument(documentId, userId, {
+            file_name: nextFileName,
+        });
+    }
+
     async deleteDocument(
         userId: string,
         documentId: string
@@ -597,6 +737,14 @@ export class DocumentsService {
                 this.logger.warn(`Không thể xóa object trên R2 [${key}]: ${e.message}`)
             );
         }
+
+        // Đóng và xóa phòng cộng tác Hocuspocus / working snapshot nếu có
+        await this.superdocCollaborationService
+            ?.resetRoomForDocument(documentId, { deleteState: true })
+            .catch(() => undefined);
+        await this.superdocRuntimeService
+            ?.clearWorkingSnapshot(userId, documentId)
+            .catch(() => undefined);
 
         // Xóa bản ghi trong DB (Prisma cascade xóa chunks & assets liên quan)
         await this.documentsRepo.deleteDocument(documentId, userId);

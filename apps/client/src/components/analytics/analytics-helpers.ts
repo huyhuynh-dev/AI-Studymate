@@ -12,6 +12,8 @@ export const MIN_RATING_DIST_SAMPLE = 50;
 export interface MasteryStatusVisual {
   label: string;
   shortLabel: string;
+  /** Ký hiệu ngắn đi kèm màu sắc để không phụ thuộc hoàn toàn vào màu (Accessibility) */
+  symbol: string;
   dotClass: string;
   barClass: string;
   stripClass: string;
@@ -23,46 +25,50 @@ export const MASTERY_STATUS_META: Record<MasteryStatus, MasteryStatusVisual> = {
   unstudied: {
     label: 'Chưa học',
     shortLabel: 'Chưa ôn',
+    symbol: '—',
     dotClass: 'bg-neutral-400 dark:bg-neutral-500',
     barClass: 'bg-neutral-300 dark:bg-neutral-600',
     stripClass: 'bg-neutral-300 dark:bg-neutral-700',
     badgeClass:
-      'bg-neutral-100 text-neutral-600 border-neutral-200/80 dark:bg-white/[0.06] dark:text-neutral-300 dark:border-white/[0.08]',
+      'bg-neutral-100 text-neutral-700 border-neutral-200/80 dark:bg-white/[0.06] dark:text-neutral-300 dark:border-white/[0.08]',
     tileClass:
-      'bg-neutral-200/80 hover:bg-neutral-300 dark:bg-white/[0.1] dark:hover:bg-white/[0.2]',
+      'bg-[#EFF4FF] text-[#5E5C6E] border border-[#C7C4D8]/60 hover:bg-[#E5EEFF] dark:bg-white/[0.08] dark:text-[#9DA3AF] dark:border-white/[0.1] dark:hover:bg-white/[0.16]',
   },
   weak: {
     label: 'Nên ôn lại',
     shortLabel: 'Cần ôn',
+    symbol: '!',
     dotClass: 'bg-rose-500 dark:bg-rose-400',
     barClass: 'bg-rose-500 dark:bg-rose-400',
     stripClass: 'bg-rose-500 dark:bg-rose-400',
     badgeClass:
       'bg-rose-500/10 text-rose-700 border-rose-500/20 dark:bg-rose-500/[0.14] dark:text-rose-400 dark:border-rose-500/25',
     tileClass:
-      'bg-rose-400/80 hover:bg-rose-500 dark:bg-rose-500/70 dark:hover:bg-rose-400',
+      'bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500/85 dark:hover:bg-rose-400',
   },
   developing: {
     label: 'Đang củng cố',
     shortLabel: 'Trung bình',
+    symbol: '•',
     dotClass: 'bg-amber-500 dark:bg-amber-400',
     barClass: 'bg-amber-500 dark:bg-amber-400',
     stripClass: 'bg-amber-500 dark:bg-amber-400',
     badgeClass:
       'bg-amber-500/10 text-amber-700 border-amber-500/20 dark:bg-amber-500/[0.14] dark:text-amber-300 dark:border-amber-400/25',
     tileClass:
-      'bg-amber-400/85 hover:bg-amber-500 dark:bg-amber-400/70 dark:hover:bg-amber-400',
+      'bg-amber-400 text-[#0B1C30] hover:bg-amber-500 dark:bg-amber-400/90 dark:text-[#090B10] dark:hover:bg-amber-300',
   },
   mastered: {
     label: 'Đã vững',
     shortLabel: 'Vững',
+    symbol: '✓',
     dotClass: 'bg-emerald-500 dark:bg-emerald-400',
     barClass: 'bg-emerald-500 dark:bg-emerald-400',
     stripClass: 'bg-emerald-500 dark:bg-emerald-400',
     badgeClass:
       'bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:bg-emerald-500/[0.14] dark:text-emerald-400 dark:border-emerald-500/25',
     tileClass:
-      'bg-emerald-500/85 hover:bg-emerald-500 dark:bg-emerald-500/75 dark:hover:bg-emerald-400',
+      'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500/85 dark:hover:bg-emerald-400',
   },
 };
 
@@ -118,6 +124,22 @@ export const BLOOM_META_LABELS: Record<
   },
 };
 
+const COUNT_FORMATTER = new Intl.NumberFormat('vi-VN');
+
+export function formatCount(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '0';
+  }
+  return COUNT_FORMATTER.format(Math.round(value));
+}
+
+export function clampPercent(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, value));
+}
+
 export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return '—';
@@ -130,7 +152,7 @@ export function formatMinutes(minutes: number | null | undefined): string {
     return '0 phút';
   }
   const rounded = Math.max(0, Math.round(minutes));
-  return `${rounded} phút`;
+  return `${COUNT_FORMATTER.format(rounded)} phút`;
 }
 
 export function formatDeltaPct(delta: number | null | undefined): string | null {

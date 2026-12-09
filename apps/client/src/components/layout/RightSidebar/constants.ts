@@ -29,7 +29,7 @@ export const AVAILABLE_MODELS: AIModelItem[] = [
   },
   {
     id: "studymate-standar",
-    name: "StudyMate Standar",
+    name: "StudyMate Standard",
     desc: "Tối ưu cho hội thoại học tập và bài tập",
   },
   {

@@ -83,7 +83,10 @@ model User {
   updated_at         DateTime          @default(now()) @updatedAt @db.Timestamptz(6)
   provider           String?           @db.VarChar(20)
   provider_id        String?           @db.VarChar(255)
-  refresh_token      String?           @db.VarChar(500)
+  refresh_token      String?              @db.VarChar(500)
+  token_version      Int                  @default(0)
+  preferences        Json                 @default("{}") @db.JsonB
+  user_sessions      UserSession[]
   subjects           Subject[]
   conversations      Conversation[]
   documents          Document[]
@@ -92,6 +95,10 @@ model User {
   quizzes            Quiz[]
   quiz_attempts      QuizAttempt[]
   ai_usage_logs      AiUsageLog[]
+  agent_action_logs  AgentActionLog[]
+  agent_jobs         AgentBackgroundJob[]
+  agent_traces       AgentTrace[]
+  workspace_state    UserWorkspaceState?
 
   @@map("users")
 }
@@ -304,6 +311,10 @@ model Document {
   raw_text         String?  @db.Text // text đã extract
   page_count       Int?
   doc_metadata     Json?    @db.JsonB
+  source_type      String   @default("upload") @db.VarChar(20)
+  source_url       String?  @db.VarChar(2048)
+  canonical_url    String?  @db.VarChar(2048)
+  source_meta      Json?    @db.JsonB
   processing_error String?  @db.Text
   uploaded_at      DateTime @default(now()) @db.Timestamptz(6)
   ocr_status       ProcessingStatus @default(pending)
@@ -321,6 +332,7 @@ model Document {
   summaries    Summary[]
 
   @@index([conversation_id, embed_status])
+  @@index([conversation_id, source_type], map: "idx_documents_conv_source_type")
   @@index([user_id])
   @@index([file_hash])
   @@map("documents")
@@ -405,7 +417,9 @@ model Message {
 model Summary {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   conversation_id String   @db.Uuid
-  document_id     String?  @db.Uuid // NULL = tóm tắt toàn bộ conversation
+  document_id     String?  @db.Uuid // NULL = tóm tắt toàn bộ conversation hoặc ghi chú thủ công
+  source          String   @default("ai") @db.VarChar(20) // 'manual' | 'ai'
+  source_meta     Json?    @db.JsonB
   title           String   @db.VarChar(255)
   content_json    Json     @db.JsonB // BlockNote JSON format
   pdf_storage_key String?  @db.VarChar(1000) // key PDF đã export, NULL nếu chưa export
@@ -416,6 +430,7 @@ model Summary {
   document     Document?    @relation(fields: [document_id], references: [id], onDelete: SetNull)
 
   @@index([conversation_id])
+  @@index([conversation_id, source])
   @@index([document_id])
   @@map("summaries")
 }
@@ -441,4 +456,183 @@ model AiUsageLog {
   @@index([feature_key, created_at(sort: Desc)], map: "idx_ai_usage_logs_feature_date")
   @@index([user_id, created_at(sort: Desc)], map: "idx_ai_usage_logs_user_date")
   @@map("ai_usage_logs")
+}
+
+model UserSession {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id                 String    @db.Uuid
+  refresh_token_hash      String    @db.VarChar(64)
+  prev_refresh_token_hash String?   @db.VarChar(64)
+  rotated_at              DateTime? @db.Timestamptz(6)
+  remember_me             Boolean   @default(false)
+  expires_at              DateTime  @db.Timestamptz(6)
+  revoked_at              DateTime? @db.Timestamptz(6)
+  revoke_reason           String?   @db.VarChar(64)
+  user_agent              String?   @db.VarChar(512)
+  ip_address              String?   @db.VarChar(64)
+  last_used_at            DateTime  @default(now()) @db.Timestamptz(6)
+  created_at              DateTime  @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, revoked_at])
+  @@index([expires_at])
+  @@map("user_sessions")
+}
+
+enum AgentActionRiskTier {
+  tier_1
+  tier_2
+
+  @@map("agent_action_risk_tier")
+}
+
+enum AgentActionStatus {
+  executed
+  undone
+  denied
+  failed
+
+  @@map("agent_action_status")
+}
+
+model AgentActionLog {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id         String              @db.Uuid
+  conversation_id String?             @db.Uuid
+  chat_session_id String?             @db.Uuid
+  tool_call_id    String?             @db.VarChar(128)
+  tool_name       String              @db.VarChar(80)
+  action_name     String              @db.VarChar(80)
+  risk_tier       AgentActionRiskTier @default(tier_1)
+  status          AgentActionStatus   @default(executed)
+  resource_type   String              @db.VarChar(40)
+  resource_ids    String[]            @default([])
+  summary_text    String              @db.VarChar(500)
+  before_state    Json?               @db.JsonB
+  after_state     Json?               @db.JsonB
+  undoable        Boolean             @default(true)
+  undone_at       DateTime?           @db.Timestamptz(6)
+  expires_at      DateTime            @db.Timestamptz(6)
+  created_at      DateTime            @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at(sort: Desc)], map: "idx_agent_action_logs_user_date")
+  @@index([chat_session_id, created_at(sort: Desc)], map: "idx_agent_action_logs_session")
+  @@index([conversation_id, created_at(sort: Desc)], map: "idx_agent_action_logs_conversation")
+  @@map("agent_action_logs")
+}
+
+enum AgentBackgroundJobStatus {
+  queued
+  running
+  completed
+  failed
+  cancelled
+
+  @@map("agent_background_job_status")
+}
+
+model AgentBackgroundJob {
+  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id          String                   @db.Uuid
+  conversation_id  String                   @db.Uuid
+  chat_session_id  String?                  @db.Uuid
+  job_type         String                   @db.VarChar(60)
+  title            String                   @db.VarChar(255)
+  status           AgentBackgroundJobStatus @default(queued)
+  progress_percent Int                      @default(0)
+  total_steps      Int                      @default(1)
+  completed_steps  Int                      @default(0)
+  step_logs        Json                     @default("[]") @db.JsonB
+  payload_json     Json                     @db.JsonB
+  result_json      Json?                    @db.JsonB
+  error_message    String?                  @db.Text
+  bullmq_job_id    String?                  @db.VarChar(128)
+  started_at       DateTime?                @db.Timestamptz(6)
+  finished_at      DateTime?                @db.Timestamptz(6)
+  created_at       DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime                 @default(now()) @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at(sort: Desc)], map: "idx_agent_bg_jobs_user_date")
+  @@index([conversation_id, status], map: "idx_agent_bg_jobs_conv_status")
+  @@map("agent_background_jobs")
+}
+
+model AgentTrace {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trace_id             String   @unique @db.VarChar(64)
+  user_id              String?  @db.Uuid
+  conversation_id      String?  @db.Uuid
+  chat_session_id      String?  @db.Uuid
+  model_name           String   @db.VarChar(120)
+  prompt_version       String   @db.VarChar(40)
+  ui_page_type         String?  @db.VarChar(40)
+  step_count           Int      @default(0)
+  tool_calls_count     Int      @default(0)
+  tool_errors_count    Int      @default(0)
+  hitl_approvals_count Int      @default(0)
+  compacted            Boolean  @default(false)
+  input_tokens         Int      @default(0)
+  output_tokens        Int      @default(0)
+  cache_read_tokens    Int      @default(0)
+  estimated_cost_usd   Float    @default(0) @db.DoublePrecision
+  latency_ms           Int      @default(0)
+  status               String   @default("success") @db.VarChar(20)
+  spans_json           Json     @default("[]") @db.JsonB
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  user User? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([chat_session_id, created_at(sort: Desc)], map: "idx_agent_traces_session")
+  @@index([created_at(sort: Desc)], map: "idx_agent_traces_created_at")
+  @@map("agent_traces")
+}
+
+model UserWorkspaceState {
+  user_id             String    @id @db.Uuid
+  schema_version      Int       @default(1)
+  location_json       Json?     @db.JsonB
+  location_source_id  String?   @db.VarChar(64)
+  location_seq        Int       @default(0)
+  location_updated_at DateTime? @db.Timestamptz(6)
+  layout_json         Json?     @db.JsonB
+  layout_source_id    String?   @db.VarChar(64)
+  layout_seq          Int       @default(0)
+  layout_updated_at   DateTime? @db.Timestamptz(6)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("user_workspace_states")
+}
+
+model WebSourceCache {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  url_hash              String   @unique @db.VarChar(64)
+  canonical_url         String   @db.VarChar(2048)
+  source_url            String   @db.VarChar(2048)
+  domain                String   @db.VarChar(255)
+  title                 String   @db.VarChar(500)
+  mime_type             String   @db.VarChar(100)
+  content_format        String   @db.VarChar(20)
+  storage_key           String   @db.VarChar(1000)
+  file_hash             String   @db.VarChar(64)
+  file_size             BigInt   @db.BigInt
+  page_count            Int?
+  doc_metadata          Json?    @db.JsonB
+  source_meta           Json?    @db.JsonB
+  reference_document_id String?  @db.Uuid
+  fetched_at            DateTime @default(now()) @db.Timestamptz(6)
+  expires_at            DateTime @db.Timestamptz(6)
+  hit_count             Int      @default(1)
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@index([expires_at], map: "idx_web_source_caches_expires_at")
+  @@map("web_source_caches")
 }

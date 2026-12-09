@@ -19,6 +19,7 @@ import { CreateChatSessionDto } from './dto/create-chat-session.dto.js';
 import { UpdateChatSessionDto } from './dto/update-chat-session.dto.js';
 import { ChatStreamDto } from './dto/chat-stream.dto.js';
 import { GenerateSuggestionsDto } from './dto/generate-suggestions.dto.js';
+import { TranscribeAudioDto } from './dto/transcribe-audio.dto.js';
 import { ChatAgentService } from './chat-agent.service.js';
 
 @Controller('chat-agent')
@@ -110,6 +111,48 @@ export class ChatAgentController {
     );
   }
 
+  @Get('conversations/:conversationId/actions')
+  async listConversationAgentActions(
+    @Req() req: Request,
+    @Param('conversationId', new ParseUUIDPipe()) conversationId: string,
+  ) {
+    return this.chatAgentService.listConversationAgentActions(
+      this.getUserId(req),
+      conversationId,
+    );
+  }
+
+  @Post('actions/:actionLogId/undo')
+  async undoAgentAction(
+    @Req() req: Request,
+    @Param('actionLogId', new ParseUUIDPipe()) actionLogId: string,
+  ) {
+    return this.chatAgentService.undoAgentAction(
+      this.getUserId(req),
+      actionLogId,
+    );
+  }
+
+  @Post('transcribe')
+  async transcribeAudio(
+    @Req() req: Request,
+    @Res({ passthrough: true }) response: ExpressResponse,
+    @Body() data: TranscribeAudioDto,
+  ) {
+    const abortController = new AbortController();
+    req.on('close', () => {
+      if (!response.writableEnded) {
+        abortController.abort();
+      }
+    });
+
+    return this.chatAgentService.transcribeAudio(
+      this.getUserId(req),
+      data,
+      abortController.signal,
+    );
+  }
+
   @Post('sessions/:id/chat')
   async streamChat(
     @Req() req: Request,
@@ -145,6 +188,8 @@ export class ChatAgentController {
           modelId: data.modelId,
           effort: data.effort,
           activeWordContext: data.activeWordContext,
+          uiContext: data.uiContext,
+          uiContextDisabled: data.uiContextDisabled,
         },
       );
 

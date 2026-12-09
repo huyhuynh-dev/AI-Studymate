@@ -8,12 +8,16 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { ArrowUp, FileText } from "lucide-react";
+import { AlertCircle, ArrowUp, FileText, Mic, Square, X } from "lucide-react";
 import { useClickOutside } from "../hooks/useClickOutside";
+import { useVoiceRecorder } from "../hooks/useVoiceRecorder";
 import type { AttachedFile, ModelConfig, WorkspaceDoc } from "../types";
+import { mergeTranscribedPromptText } from "../utils/voice-input.helper";
 import { AttachMenu } from "./AttachMenu";
 import { ContextChip, FileChip } from "./ComposerChips";
+import { IconButton } from "./IconButton";
 import { ModelSelector } from "./ModelSelector";
+import { VoiceRecorderBar } from "./VoiceRecorderBar";
 
 const MIN_HEIGHT = 44;
 const MAX_HEIGHT = 160;
@@ -39,13 +43,23 @@ interface ChatComposerProps {
   contextLabel?: string;
   /** Nhãn đầy đủ, hiển thị khi rê chuột vào chip */
   contextTitle?: string;
+  /** Khóa ngữ cảnh để tự động hủy ghi âm khi đổi phiên/cuộc trò chuyện */
+  voiceResetKey?: string | null;
+  /** Thanh ngữ cảnh hợp nhất gắn ở đỉnh bên trong khung Composer */
+  topContextSlot?: React.ReactNode;
+  /** Trạng thái AI đang stream để đổi nút Gửi sang nút Dừng */
+  isStreaming?: boolean;
+  /** Callback dừng stream phản hồi hiện tại */
+  onStopStreaming?: () => void;
+  /** Cho phép focus ô nhập khi người dùng chọn Chỉnh sửa tin nhắn cũ */
+  inputRef?: React.RefObject<HTMLTextAreaElement | null>;
 }
 
 export function ChatComposer({
   value,
   onChange,
   onSend,
-  placeholder = "Hỏi AI bất cứ điều gì về tài liệu…\nGõ @ để gắn tài liệu",
+  placeholder = "Hỏi AI hoặc gõ @ để gắn tài liệu…",
   disabled = false,
   attachedFiles,
   onRemoveFile,
@@ -57,9 +71,51 @@ export function ChatComposer({
   onModelConfigChange,
   contextLabel,
   contextTitle,
+  voiceResetKey,
+  topContextSlot,
+  isStreaming = false,
+  onStopStreaming,
+  inputRef,
 }: ChatComposerProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = inputRef ?? internalTextareaRef;
   const mentionContainerRef = useRef<HTMLDivElement>(null);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
+
+  const handleVoiceTranscript = useCallback(
+    (transcript: string) => {
+      const nextValue = mergeTranscribedPromptText(
+        latestValueRef.current,
+        transcript,
+      );
+      onChange(nextValue);
+
+      requestAnimationFrame(() => {
+        const el = textareaRef.current;
+        if (el) {
+          el.focus();
+          el.setSelectionRange(nextValue.length, nextValue.length);
+        }
+      });
+    },
+    [onChange],
+  );
+
+  const {
+    status: voiceStatus,
+    durationMs: voiceDurationMs,
+    waveformBars: voiceWaveformBars,
+    error: voiceError,
+    startRecording,
+    stopRecording,
+    cancelRecording,
+    clearError: clearVoiceError,
+  } = useVoiceRecorder({
+    onTranscript: handleVoiceTranscript,
+    resetKey: voiceResetKey,
+    disabled,
+  });
 
   // Trạng thái autocomplete popup khi gõ '@'
   const [mentionState, setMentionState] = useState<{
@@ -80,7 +136,8 @@ export function ChatComposer({
 
   const canSend =
     (value.trim().length > 0 || attachedFiles.length > 0) &&
-    !disabled;
+    !disabled &&
+    voiceStatus === "idle";
 
   const syncTextareaHeight = useCallback(() => {
     const el = textareaRef.current;
@@ -159,6 +216,9 @@ export function ChatComposer({
 
   // Xử lý khi thay đổi nội dung ô nhập để phát hiện ký tự '@'
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (voiceError) {
+      clearVoiceError();
+    }
     const newValue = e.target.value;
     const cursor = e.target.selectionStart ?? newValue.length;
     onChange(newValue);
@@ -246,15 +306,24 @@ export function ChatComposer({
   const hasChips = Boolean(contextLabel) || attachedFiles.length > 0;
 
   return (
-    <div className="shrink-0 px-4 pb-3 pt-2 select-none">
-      <div className="relative w-full rounded-[22px] border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] p-3.5 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[0_4px_20px_-4px_rgba(11,28,48,0.06)] focus-within:border-[#4F46E5] focus-within:ring-4 focus-within:ring-[#4F46E5]/12">
+    <div className="relative shrink-0 px-3.5 pb-3 pt-1 select-none">
+      {/* Lớp làm mờ chuyển tiếp cạnh trên giúp tin nhắn cuộn xuống tan dần thay vì bị cắt ngang */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-7 h-7 bg-gradient-to-t from-white via-white/85 to-transparent dark:from-[#12151C] dark:via-[#12151C]/85"
+      />
+
+      <div className="relative w-full rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[0_4px_20px_-4px_rgba(11,28,48,0.06)] focus-within:border-[#4F46E5] focus-within:ring-4 focus-within:ring-[#4F46E5]/10">
+        {topContextSlot}
+
+        <div className={topContextSlot ? "px-3.5 pb-2.5 pt-2" : "p-3.5"}>
         {/* Autocomplete Popup khi gõ '@' */}
         {mentionState?.isOpen && (
           <div
             ref={mentionContainerRef}
-            className="absolute bottom-full left-0 z-50 mb-2 w-72 max-w-[calc(100vw-32px)] rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-100 select-none"
+            className="absolute bottom-full left-0 z-50 mb-2 w-72 max-w-full rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.12] bg-white/95 dark:bg-[#161922]/95 backdrop-blur-xl p-1.5 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-100 motion-reduce:animate-none select-none"
           >
-            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#777587] dark:text-neutral-400 select-none">
+            <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#777587] dark:text-[#9DA3AF] select-none">
               Đính kèm tài liệu
             </div>
 
@@ -265,7 +334,7 @@ export function ChatComposer({
                   : "Không tìm thấy tài liệu phù hợp"}
               </div>
             ) : (
-              <div className="max-h-48 space-y-0.5 overflow-y-auto pr-0.5">
+              <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
                 {matchingMentionDocs.map((doc, idx) => {
                   const isSelected = idx === mentionIndex;
                   const isAttached = attachedFiles.some(
@@ -278,13 +347,14 @@ export function ChatComposer({
                       type="button"
                       onMouseEnter={() => setMentionIndex(idx)}
                       onClick={() => handleSelectMentionDoc(doc)}
-                      className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[#4F46E5] ${
                         isSelected
                           ? "bg-[#EEF2FF] dark:bg-[#4F46E5]/20 font-bold text-[#4F46E5] dark:text-[#818CF8]"
                           : "text-[#464555] dark:text-[#EFF0F6] hover:bg-[#F8F9FF] dark:hover:bg-white/[0.04]"
                       }`}
                     >
                       <FileText
+                        aria-hidden="true"
                         className={`h-3.5 w-3.5 shrink-0 ${
                           isSelected ? "text-[#4F46E5] dark:text-[#818CF8]" : "text-[#777587]"
                         }`}
@@ -314,51 +384,105 @@ export function ChatComposer({
           </div>
         )}
 
+        {voiceError && (
+          <div
+            role="alert"
+            className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50/90 px-2.5 py-1.5 text-xs text-[#BA1A1A] dark:border-rose-500/25 dark:bg-rose-950/35 dark:text-rose-300"
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{voiceError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={clearVoiceError}
+              aria-label="Đóng thông báo lỗi giọng nói"
+              className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-rose-100 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#4F46E5] dark:hover:bg-rose-900/40"
+            >
+              <X aria-hidden="true" className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+
         <textarea
           ref={textareaRef}
           value={value}
           onChange={handleTextChange}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
-          rows={2}
+          rows={1}
           placeholder={placeholder}
           aria-label="Nhập câu hỏi"
           className="block max-h-40 min-h-11 w-full resize-none overflow-y-auto wrap-break-word bg-transparent text-[13.5px] leading-relaxed text-[#0B1C30] dark:text-[#EFF0F6] placeholder-[#777587] dark:placeholder-neutral-500 outline-none select-text"
         />
 
-        <div className="mt-1 flex items-center justify-between gap-2">
-          {/* Nút (+) Popover menu nhúng danh sách tài liệu */}
-          <AttachMenu
-            onSelectLocal={onSelectLocalFile}
-            availableDocs={availableDocs}
-            attachedFiles={attachedFiles}
-            onSelectWorkspaceDoc={onSelectWorkspaceDoc}
+        {voiceStatus !== "idle" ? (
+          <VoiceRecorderBar
+            status={voiceStatus}
+            durationMs={voiceDurationMs}
+            waveformBars={voiceWaveformBars}
+            onStop={stopRecording}
+            onCancel={cancelRecording}
           />
+        ) : (
+          <div className="mt-1 flex items-center justify-between gap-2">
+            {/* Nút (+) Popover menu nhúng danh sách tài liệu */}
+            <AttachMenu
+              onSelectLocal={onSelectLocalFile}
+              availableDocs={availableDocs}
+              attachedFiles={attachedFiles}
+              onSelectWorkspaceDoc={onSelectWorkspaceDoc}
+            />
 
-          <div className="flex min-w-0 items-center gap-1.5">
-            <ModelSelector config={modelConfig} onChange={onModelConfigChange} />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <ModelSelector config={modelConfig} onChange={onModelConfigChange} />
 
-            <button
-              type="button"
-              onClick={onSend}
-              disabled={!canSend}
-              aria-label="Gửi tin nhắn"
-              title={
-                disabled
-                  ? "Đang gửi tin nhắn…"
-                  : isAnyFilePending
-                  ? "Gửi (sẽ tự động gửi khi tài liệu xử lý xong)"
-                  : "Gửi (Enter)"
-              }
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2 ${
-                canSend
-                  ? "cursor-pointer bg-[#4F46E5] hover:bg-[#3525CD] text-white shadow-xs active:scale-95"
-                  : "cursor-not-allowed bg-[#E5EEFF] dark:bg-white/[0.06] text-[#777587] dark:text-neutral-500"
-              }`}
-            >
-              <ArrowUp aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
-            </button>
+              <IconButton
+                label="Nhập bằng giọng nói"
+                onClick={() => void startRecording()}
+                disabled={disabled}
+              >
+                <Mic aria-hidden="true" className="h-4 w-4 stroke-[2]" />
+              </IconButton>
+
+              {isStreaming && onStopStreaming ? (
+                <button
+                  type="button"
+                  onClick={onStopStreaming}
+                  aria-label="Dừng phản hồi AI"
+                  title="Dừng trả lời"
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#0B1C30] text-white shadow-xs transition-[background-color,transform] duration-150 motion-reduce:transition-none hover:bg-[#1E293B] dark:bg-white dark:text-[#0B1C30] dark:hover:bg-neutral-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2"
+                >
+                  <Square aria-hidden="true" className="h-3 w-3 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (voiceError) clearVoiceError();
+                    onSend();
+                  }}
+                  disabled={!canSend}
+                  aria-label="Gửi tin nhắn"
+                  title={
+                    disabled
+                      ? "Đang gửi tin nhắn…"
+                      : isAnyFilePending
+                      ? "Gửi (sẽ tự động gửi khi tài liệu xử lý xong)"
+                      : "Gửi (Enter)"
+                  }
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2 ${
+                    canSend
+                      ? "cursor-pointer bg-[#4F46E5] hover:bg-[#3525CD] text-white shadow-xs active:scale-95"
+                      : "cursor-not-allowed bg-[#E5EEFF] dark:bg-white/[0.06] text-[#777587] dark:text-neutral-500"
+                  }`}
+                >
+                  <ArrowUp aria-hidden="true" className="h-4 w-4 stroke-[2.5]" />
+                </button>
+              )}
+            </div>
           </div>
+        )}
         </div>
       </div>
 

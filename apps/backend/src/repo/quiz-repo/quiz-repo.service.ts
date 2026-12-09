@@ -149,6 +149,223 @@ export class QuizRepoService {
         return await this.assertQuizOwnership(quizId, userId);
     }
 
+    async countQuizzesByConversation(
+        conversationId: string,
+        userId: string,
+    ): Promise<number> {
+        return await this.prisma.quiz.count({
+            where: {
+                conversation_id: conversationId,
+                user_id: userId,
+            },
+        });
+    }
+
+    async getQuizListL1ByConversation(
+        conversationId: string,
+        userId: string,
+        limit = 15,
+    ) {
+        return await this.prisma.quiz.findMany({
+            where: {
+                conversation_id: conversationId,
+                user_id: userId,
+            },
+            orderBy: { created_at: 'desc' },
+            take: limit,
+            select: {
+                id: true,
+                title: true,
+                source: true,
+                _count: {
+                    select: {
+                        questions: true,
+                        attempts: true,
+                    },
+                },
+            },
+        });
+    }
+
+    async getQuizL1ByIdInConversation(
+        quizId: string,
+        conversationId: string,
+        userId: string,
+    ) {
+        return await this.prisma.quiz.findFirst({
+            where: {
+                id: quizId,
+                conversation_id: conversationId,
+                user_id: userId,
+            },
+            select: {
+                id: true,
+                title: true,
+                source: true,
+                time_limit_sec: true,
+                _count: {
+                    select: {
+                        questions: true,
+                        attempts: true,
+                    },
+                },
+            },
+        });
+    }
+
+    async getAttemptL1Summary(
+        attemptId: string,
+        conversationId: string,
+        userId: string,
+    ) {
+        return await this.prisma.quizAttempt.findFirst({
+            where: {
+                id: attemptId,
+                user_id: userId,
+                quiz: {
+                    conversation_id: conversationId,
+                },
+            },
+            select: {
+                id: true,
+                quiz_id: true,
+                status: true,
+                score: true,
+                max_score: true,
+                time_spent_sec: true,
+                config: true,
+                quiz: {
+                    select: {
+                        id: true,
+                        title: true,
+                        _count: {
+                            select: {
+                                questions: true,
+                            },
+                        },
+                    },
+                },
+                answers: {
+                    select: {
+                        evaluation_status: true,
+                        question: {
+                            select: {
+                                question_type: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    async findActiveInProgressExamAttempt(quizId: string, userId: string) {
+        const attempts = await this.prisma.quizAttempt.findMany({
+            where: {
+                quiz_id: quizId,
+                user_id: userId,
+                status: AttemptStatusEnum.in_progress,
+            },
+            orderBy: { started_at: 'desc' },
+            take: 5,
+            select: {
+                id: true,
+                status: true,
+                config: true,
+            },
+        });
+
+        return (
+            attempts.find((attempt) => {
+                const cfg =
+                    attempt.config &&
+                    typeof attempt.config === 'object' &&
+                    !Array.isArray(attempt.config)
+                        ? (attempt.config as { mode?: unknown })
+                        : null;
+                return cfg?.mode !== 'practice';
+            }) ?? null
+        );
+    }
+
+    async getLatestSubmittedAttemptByQuizId(quizId: string, userId: string) {
+        return await this.prisma.quizAttempt.findFirst({
+            where: {
+                quiz_id: quizId,
+                user_id: userId,
+                status: AttemptStatusEnum.submitted,
+            },
+            orderBy: [{ completed_at: 'desc' }, { started_at: 'desc' }],
+            include: {
+                answers: true,
+                quiz: {
+                    include: {
+                        questions: {
+                            orderBy: { order_index: 'asc' },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    async searchQuizzesForUser(params: {
+        userId: string;
+        conversationId?: string;
+        subjectId?: string;
+        query?: string;
+        limit?: number;
+    }) {
+        const keyword = params.query?.trim();
+        return await this.prisma.quiz.findMany({
+            where: {
+                user_id: params.userId,
+                ...(params.conversationId ? { conversation_id: params.conversationId } : {}),
+                ...(params.subjectId
+                    ? {
+                          conversation: {
+                              subject_id: params.subjectId,
+                          },
+                      }
+                    : {}),
+                ...(keyword
+                    ? {
+                          OR: [
+                              { title: { contains: keyword, mode: 'insensitive' } },
+                              { description: { contains: keyword, mode: 'insensitive' } },
+                          ],
+                      }
+                    : {}),
+            },
+            orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+            take: params.limit ?? 5,
+            select: {
+                id: true,
+                title: true,
+                source: true,
+                conversation_id: true,
+                updated_at: true,
+                _count: {
+                    select: {
+                        questions: true,
+                        attempts: true,
+                    },
+                },
+                conversation: {
+                    select: {
+                        id: true,
+                        title: true,
+                        subject: {
+                            select: {
+                                name: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
     async createQuizWithQuestions(
         userId: string,
         conversationId: string,
@@ -318,6 +535,102 @@ export class QuizRepoService {
         await this.prisma.quiz.delete({
             where: { id: quizId },
         });
+    }
+
+    async addQuizQuestions(
+        quizId: string,
+        userId: string,
+        questionsData: QuestionCreatePayload[]
+    ) {
+        const existingQuiz = await this.assertQuizOwnership(quizId, userId);
+        const startOrder = existingQuiz.questions.length;
+
+        return await this.prisma.$transaction(async (tx) => {
+            const created = await tx.quizQuestion.createManyAndReturn({
+                data: questionsData.map((q, idx) => ({
+                    quiz_id: quizId,
+                    question_type: q.question_type,
+                    order_index: q.order_index ?? startOrder + idx,
+                    question_text: q.question_text,
+                    image_url: q.image_url ?? null,
+                    audio_url: q.audio_url ?? null,
+                    points: q.points,
+                    options: q.options ?? Prisma.DbNull,
+                    sample_answer: q.sample_answer ?? null,
+                    grading_criteria: q.grading_criteria ?? [],
+                    explanation: q.explanation ?? null,
+                    bloom_level: q.bloom_level ?? null,
+                    source_refs: q.source_refs ?? Prisma.DbNull,
+                })),
+            });
+
+            await tx.quiz.update({
+                where: { id: quizId },
+                data: { updated_at: new Date() },
+            });
+
+            return created;
+        });
+    }
+
+    async updateQuizQuestion(
+        quizId: string,
+        questionId: string,
+        userId: string,
+        data: Prisma.QuizQuestionUpdateInput
+    ) {
+        await this.assertQuizOwnership(quizId, userId);
+
+        return await this.prisma.$transaction(async (tx) => {
+            const updated = await tx.quizQuestion.update({
+                where: {
+                    id: questionId,
+                    quiz_id: quizId,
+                },
+                data: {
+                    ...data,
+                    updated_at: new Date(),
+                },
+            });
+
+            await tx.quiz.update({
+                where: { id: quizId },
+                data: { updated_at: new Date() },
+            });
+
+            return updated;
+        });
+    }
+
+    async deleteQuizQuestions(
+        quizId: string,
+        questionIds: string[],
+        userId: string
+    ) {
+        const existingQuiz = await this.assertQuizOwnership(quizId, userId);
+        const targetIds = new Set(questionIds.filter(Boolean));
+        const toDelete = existingQuiz.questions.filter((q) =>
+            targetIds.has(q.id)
+        );
+        if (toDelete.length === 0) {
+            return [];
+        }
+
+        await this.prisma.$transaction(async (tx) => {
+            await tx.quizQuestion.deleteMany({
+                where: {
+                    quiz_id: quizId,
+                    id: { in: toDelete.map((q) => q.id) },
+                },
+            });
+
+            await tx.quiz.update({
+                where: { id: quizId },
+                data: { updated_at: new Date() },
+            });
+        });
+
+        return toDelete;
     }
 
     /* ==========================================================
