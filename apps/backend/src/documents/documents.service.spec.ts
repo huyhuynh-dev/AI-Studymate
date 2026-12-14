@@ -419,4 +419,94 @@ describe('DocumentsService', () => {
       service.renameDocument('user-1', 'doc-1', { fileName: '.pdf' }),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('retryDocumentProcessing: reset ocr/embed failed và đẩy lại job xử lý vào queue', async () => {
+    const failedImgDoc = {
+      ...baseDoc,
+      file_name: 'SampleImg_1.jpg',
+      mime_type: 'image/jpeg',
+      ocr_status: 'failed',
+      embed_status: 'failed',
+      processing_error: 'No output generated.',
+    };
+    documentsRepo.getDocumentById.mockResolvedValueOnce(failedImgDoc);
+    documentsRepo.updateDocument.mockResolvedValueOnce({
+      ...failedImgDoc,
+      ocr_status: 'pending',
+      embed_status: 'pending',
+      processing_error: null,
+      sync_error: null,
+    });
+
+    const retried = await service.retryDocumentProcessing('user-1', 'doc-1');
+
+    expect(documentsRepo.updateDocument).toHaveBeenCalledWith('doc-1', 'user-1', {
+      ocr_status: 'pending',
+      embed_status: 'pending',
+      processing_error: null,
+      sync_error: null,
+    });
+    expect(documentsQueueService.addProcessingJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentId: 'doc-1',
+        mimeType: 'image/jpeg',
+      }),
+    );
+    expect(retried.ocr_status).toBe('pending');
+  });
+
+  it('retryDocumentProcessing: chỉ reindex khi ocr_status đã done nhưng embed_status failed', async () => {
+    const failedReindexDoc = {
+      ...baseDoc,
+      ocr_status: 'done',
+      embed_status: 'failed',
+      content_version: 2,
+    };
+    documentsRepo.getDocumentById.mockResolvedValueOnce(failedReindexDoc);
+    documentsRepo.updateDocument.mockResolvedValueOnce({
+      ...failedReindexDoc,
+      embed_status: 'pending',
+      processing_error: null,
+      sync_error: null,
+    });
+
+    await service.retryDocumentProcessing('user-1', 'doc-1');
+
+    expect(documentsRepo.updateDocument).toHaveBeenCalledWith('doc-1', 'user-1', {
+      embed_status: 'pending',
+      processing_error: null,
+      sync_error: null,
+    });
+    expect(documentsQueueService.enqueueContentReindexJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentId: 'doc-1',
+        targetVersion: 2,
+        isReindex: true,
+      }),
+      { delayMs: 0 },
+    );
+  });
+
+  it('retryDocumentProcessing: từ chối nếu tài liệu không ở trạng thái lỗi hoặc mất file trên R2', async () => {
+    documentsRepo.getDocumentById.mockResolvedValueOnce({
+      ...baseDoc,
+      ocr_status: 'done',
+      embed_status: 'done',
+    });
+
+    await expect(
+      service.retryDocumentProcessing('user-1', 'doc-1'),
+    ).rejects.toThrow(BadRequestException);
+
+    documentsRepo.getDocumentById.mockResolvedValueOnce({
+      ...baseDoc,
+      ocr_status: 'failed',
+      embed_status: 'failed',
+    });
+    storageService.headObject.mockResolvedValueOnce({ exists: false });
+
+    await expect(
+      service.retryDocumentProcessing('user-1', 'doc-1'),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

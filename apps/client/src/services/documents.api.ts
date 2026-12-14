@@ -320,6 +320,13 @@ export const documentsApi = {
     return mapDocumentItem(res.data);
   },
 
+  retryProcessing: async (documentId: string): Promise<DocumentItem> => {
+    const res = await axiosClient.post<DocumentItem>(
+      `/documents/${documentId}/retry`,
+    );
+    return mapDocumentItem(res.data);
+  },
+
   delete: async (documentId: string): Promise<{ success: boolean; message: string }> => {
     const res = await axiosClient.delete<{ success: boolean; message: string }>(
       `/documents/${documentId}`,

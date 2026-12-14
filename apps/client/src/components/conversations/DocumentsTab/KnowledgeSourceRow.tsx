@@ -8,6 +8,7 @@ import {
   Globe,
   Loader2,
   MoreVertical,
+  RotateCcw,
 } from "lucide-react";
 import type { DocumentItem } from "@/types";
 import {
@@ -28,7 +29,9 @@ import {
 export interface KnowledgeSourceRowProps {
   doc: DocumentItem;
   isMenuOpen: boolean;
+  isRetrying?: boolean;
   onOpenDocument: (doc: DocumentItem) => void;
+  onRetryDocument?: (doc: DocumentItem) => void;
   onOpenMenu: (docId: string, triggerElement: HTMLButtonElement) => void;
 }
 
@@ -95,10 +98,11 @@ function getFormatLabel(doc: DocumentItem): string {
 }
 
 function renderNonReadyStatusBadge(doc: DocumentItem) {
+  const errorDetail = doc.processing_error || doc.sync_error;
   if (doc.ocr_status === "failed") {
     return (
       <span
-        title={doc.processing_error || "Lỗi trong quá trình trích xuất văn bản"}
+        title={errorDetail || "Lỗi trong quá trình trích xuất văn bản"}
         className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-400 cursor-help"
       >
         <AlertCircle aria-hidden="true" className="h-3 w-3" />
@@ -110,7 +114,7 @@ function renderNonReadyStatusBadge(doc: DocumentItem) {
   if (doc.ocr_status === "done" && doc.embed_status === "failed") {
     return (
       <span
-        title={doc.processing_error || "Lỗi trong quá trình lập chỉ mục"}
+        title={errorDetail || "Lỗi trong quá trình lập chỉ mục"}
         className="inline-flex items-center gap-1 rounded-full bg-orange-500/10 px-2 py-0.5 text-[11px] font-semibold text-orange-700 dark:text-orange-400 cursor-help"
       >
         <AlertCircle aria-hidden="true" className="h-3 w-3" />
@@ -155,7 +159,9 @@ function renderNonReadyStatusBadge(doc: DocumentItem) {
 export default function KnowledgeSourceRow({
   doc,
   isMenuOpen,
+  isRetrying = false,
   onOpenDocument,
+  onRetryDocument,
   onOpenMenu,
 }: KnowledgeSourceRowProps) {
   const isWebLink = isWebHtmlPageDocument(doc);
@@ -168,6 +174,9 @@ export default function KnowledgeSourceRow({
   const formatLabel = getFormatLabel(doc);
   const formattedDate = formatCompactDate(doc.uploaded_at || doc.created_at);
   const statusBadge = renderNonReadyStatusBadge(doc);
+  const canRetry =
+    Boolean(onRetryDocument) &&
+    (doc.ocr_status === "failed" || doc.embed_status === "failed");
 
   const rowBody = (
     <>
@@ -283,6 +292,31 @@ export default function KnowledgeSourceRow({
 
       <div className="flex shrink-0 items-center gap-2">
         {statusBadge}
+
+        {canRetry && onRetryDocument && (
+          <button
+            type="button"
+            disabled={isRetrying}
+            title={
+              doc.processing_error ||
+              doc.sync_error ||
+              "Thử lại quá trình trích xuất và lập chỉ mục"
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              onRetryDocument(doc);
+            }}
+            aria-label={`Thử lại xử lý ${displayTitle}`}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/[0.06] px-2.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/12 disabled:opacity-50 active:scale-[0.97] transition-[background-color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 cursor-pointer"
+          >
+            {isRetrying ? (
+              <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <RotateCcw aria-hidden="true" className="h-3 w-3" />
+            )}
+            <span>Thử lại</span>
+          </button>
+        )}
 
         <button
           type="button"

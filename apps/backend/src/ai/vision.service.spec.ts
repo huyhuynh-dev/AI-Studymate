@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NoObjectGeneratedError } from 'ai';
 import { AiService } from './ai.service.js';
 import { VisionService } from './vision.service.js';
 import type { VisionIngestionOutput } from './schemas/vision-ingestion.schema.js';
@@ -8,6 +9,7 @@ describe('VisionService', () => {
   let aiService: {
     prepare: ReturnType<typeof vi.fn>;
     generateObjectForFeature: ReturnType<typeof vi.fn>;
+    generateTextForFeature: ReturnType<typeof vi.fn>;
   };
 
   const mockVisionOutput: VisionIngestionOutput = {
@@ -37,6 +39,7 @@ describe('VisionService', () => {
       generateObjectForFeature: vi
         .fn()
         .mockResolvedValue({ object: mockVisionOutput }),
+      generateTextForFeature: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -93,5 +96,87 @@ describe('VisionService', () => {
     expect(text).toContain('# Đề kiểm tra Giải tích Chương 1');
     expect(text).toContain('## Nội dung văn bản trích xuất');
     expect(text).toContain('## Mô tả chi tiết hình ảnh / biểu đồ');
+  });
+
+  it('tự động fallback sang generateTextForFeature khi Output.object gặp NoObjectGeneratedError ("No output generated.")', async () => {
+    const noObjError = new NoObjectGeneratedError({
+      message: 'No output generated.',
+      response: { id: 'resp-1', timestamp: new Date(), modelId: 'gemini/gemini-3.5-flash-lite' },
+      usage: {
+        inputTokens: 10,
+        outputTokens: 0,
+        totalTokens: 10,
+        inputTokenDetails: {
+          noCacheTokens: undefined,
+          cacheReadTokens: undefined,
+          cacheWriteTokens: undefined,
+        },
+        outputTokenDetails: {
+          textTokens: undefined,
+          reasoningTokens: undefined,
+        },
+      },
+      finishReason: 'stop',
+    });
+    aiService.generateObjectForFeature.mockRejectedValueOnce(noObjError);
+    aiService.generateTextForFeature.mockResolvedValueOnce({
+      text: `\`\`\`json\n${JSON.stringify({
+        image_category: 'document_photo',
+        title_or_topic: 'Ghi chú SampleImg_1',
+        extracted_markdown: 'Phương trình bậc 2: $ax^2 + bx + c = 0$',
+        visual_description: '',
+        contains_table: false,
+        contains_formula_or_code: true,
+      })}\n\`\`\``,
+    });
+
+    const result = await service.analyzeAndChunkImage(
+      Buffer.from('img'),
+      'image/jpeg',
+      'SampleImg_1.jpg',
+    );
+
+    expect(aiService.generateTextForFeature).toHaveBeenCalledWith(
+      'VISION_OCR',
+      { fileName: 'SampleImg_1.jpg' },
+      expect.objectContaining({
+        messages: expect.any(Array),
+      }),
+    );
+    expect(result.title_or_topic).toBe('Ghi chú SampleImg_1');
+    expect(result.chunks).toHaveLength(1);
+    expect(result.chunks[0].raw_content).toContain('$ax^2 + bx + c = 0$');
+  });
+
+  it('ném thông báo tiếng Việt dễ hiểu nếu cả Output.object lẫn fallback đều trả rỗng', async () => {
+    const noObjError = new NoObjectGeneratedError({
+      message: 'No output generated.',
+      response: { id: 'resp-1', timestamp: new Date(), modelId: 'gemini/gemini-3.5-flash-lite' },
+      usage: {
+        inputTokens: 10,
+        outputTokens: 0,
+        totalTokens: 10,
+        inputTokenDetails: {
+          noCacheTokens: undefined,
+          cacheReadTokens: undefined,
+          cacheWriteTokens: undefined,
+        },
+        outputTokenDetails: {
+          textTokens: undefined,
+          reasoningTokens: undefined,
+        },
+      },
+      finishReason: 'stop',
+    });
+    aiService.generateObjectForFeature.mockRejectedValueOnce(noObjError);
+    aiService.generateTextForFeature.mockResolvedValueOnce({ text: '' });
+
+    await expect(
+      service.analyzeAndChunkImage(
+        Buffer.from('img'),
+        'image/jpeg',
+        'SampleImg_1.jpg',
+      ),
+    ).rejects.toThrow('Mô hình Vision AI không trả về dữ liệu trích xuất hợp lệ');
   });
 });

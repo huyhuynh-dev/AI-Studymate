@@ -12,7 +12,7 @@ import type {
   UpdateSummaryRequest,
 } from '@/types';
 
-export type AutoSaveStatus = 'saved' | 'saving' | 'unsaved';
+export type AutoSaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';
 
 export interface NoteAutoSavePatch {
   title?: string;
@@ -21,6 +21,7 @@ export interface NoteAutoSavePatch {
 
 interface PendingNoteSave extends NoteAutoSavePatch {
   summaryId: string;
+  revision: number;
 }
 
 export function useSummaries(conversationId?: string | null) {
@@ -30,11 +31,13 @@ export function useSummaries(conversationId?: string | null) {
   const [isRefining, setIsRefining] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>('saved');
+  const [autoSaveError, setAutoSaveError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Lưu thay đổi đang chờ debounce để gộp request và flush ngay khi chuyển ghi chú / rời trang
+  // Lưu thay đổi đang chờ debounce để gộp request và giữ lại an toàn nếu mất kết nối
   const pendingSaveRef = useRef<PendingNoteSave | null>(null);
+  const saveRevisionRef = useRef(0);
 
   const { data: summaries = [], isLoading, mutate } = useSWR<SummaryItem[]>(
     conversationId ? workspaceSwrKeys.summaries(conversationId) : null,
@@ -120,52 +123,117 @@ export function useSummaries(conversationId?: string | null) {
     [mutate],
   );
 
+  const performSave = useCallback(
+    async (snapshot: PendingNoteSave): Promise<boolean> => {
+      setAutoSaveStatus('saving');
+      setAutoSaveError(null);
+
+      try {
+        await persistPatch(snapshot);
+        if (pendingSaveRef.current?.revision === snapshot.revision) {
+          pendingSaveRef.current = null;
+          setAutoSaveStatus('saved');
+        }
+        return true;
+      } catch (err: unknown) {
+        if (!pendingSaveRef.current) {
+          pendingSaveRef.current = snapshot;
+        }
+        const msg = extractApiErrorMessage(
+          err,
+          'Không thể lưu ghi chú vì mất kết nối mạng. Thay đổi vẫn được giữ tạm.',
+        );
+        setAutoSaveError(msg);
+        setAutoSaveStatus('error');
+        console.warn('Tự động lưu ghi chú tạm gián đoạn:', msg);
+        return false;
+      }
+    },
+    [persistPatch],
+  );
+
   /**
-   * Đẩy ngay thay đổi còn chờ debounce lên máy chủ (dùng trước khi chuyển trang / xuất PDF / quay lại danh sách)
+   * Đẩy ngay thay đổi còn chờ lên máy chủ; trả về true nếu đã đồng bộ xong, false nếu thất bại (giữ nguyên dữ liệu)
    */
-  const flushPendingSave = useCallback(async (): Promise<void> => {
+  const flushPendingSave = useCallback(async (): Promise<boolean> => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
 
     const pending = pendingSaveRef.current;
-    if (!pending) return;
-
-    pendingSaveRef.current = null;
-    await applyOptimisticPatch(pending.summaryId, pending);
-    setAutoSaveStatus('saving');
-
-    try {
-      await persistPatch(pending);
-      if (!pendingSaveRef.current) {
-        setAutoSaveStatus('saved');
-      }
-    } catch (err: unknown) {
-      setAutoSaveStatus('unsaved');
-      console.error('Lỗi tự động lưu ghi chú:', err);
+    if (!pending) {
+      return autoSaveStatus !== 'error';
     }
-  }, [applyOptimisticPatch, persistPatch]);
+
+    await applyOptimisticPatch(pending.summaryId, pending);
+    return await performSave(pending);
+  }, [applyOptimisticPatch, autoSaveStatus, performSave]);
+
+  const hasPendingSave = useCallback((): boolean => {
+    return Boolean(pendingSaveRef.current) || autoSaveStatus === 'error' || autoSaveStatus === 'saving' || autoSaveStatus === 'unsaved';
+  }, [autoSaveStatus]);
+
+  const discardPendingChanges = useCallback(
+    (summaryId?: string) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      pendingSaveRef.current = null;
+      setAutoSaveError(null);
+      setAutoSaveStatus('saved');
+      if (summaryId) {
+        void mutate();
+      }
+    },
+    [mutate],
+  );
+
+  /**
+   * Tự động thử đồng bộ lại ngay khi trình duyệt khôi phục kết nối mạng
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      if (pendingSaveRef.current) {
+        void flushPendingSave();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [flushPendingSave]);
 
   /**
    * Tạo trang ghi chú thủ công mới (trống hoặc có nội dung ban đầu)
    */
   const createManualNote = async (
     request?: CreateManualNoteRequest,
+    options?: { silentError?: boolean },
   ): Promise<SummaryItem | undefined> => {
     if (!conversationId) return undefined;
     setIsCreatingNote(true);
-    setErrorMessage(null);
+    if (!options?.silentError) {
+      setErrorMessage(null);
+    }
 
     try {
       await flushPendingSave();
       const created = await summariesApi.createManual(conversationId, request);
       await mutate((prev) => [created, ...(prev ?? [])], false);
       setSelectedSummaryId(created.id);
+      setAutoSaveError(null);
       setAutoSaveStatus('saved');
       return created;
     } catch (err: unknown) {
-      setErrorMessage(extractApiErrorMessage(err, 'Không thể tạo ghi chú mới'));
+      const msg = extractApiErrorMessage(err, 'Không thể tạo ghi chú mới');
+      if (!options?.silentError) {
+        setErrorMessage(msg);
+      } else {
+        setAutoSaveError(msg);
+        setAutoSaveStatus('error');
+        console.warn('Chưa thể khởi tạo ghi chú mới do lỗi mạng:', msg);
+      }
       throw err;
     } finally {
       setIsCreatingNote(false);
@@ -203,23 +271,28 @@ export function useSummaries(conversationId?: string | null) {
   const autoSaveNote = useCallback(
     (summaryId: string, patch: NoteAutoSavePatch) => {
       setAutoSaveStatus('unsaved');
+      setAutoSaveError(null);
 
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
 
+      const nextRevision = ++saveRevisionRef.current;
       const existing = pendingSaveRef.current;
       if (existing && existing.summaryId !== summaryId) {
-        pendingSaveRef.current = null;
         void applyOptimisticPatch(existing.summaryId, existing);
         void persistPatch(existing).catch((err: unknown) => {
-          console.error('Lỗi tự động lưu ghi chú trước đó:', err);
+          console.warn(
+            'Chưa thể lưu ghi chú trước đó khi chuyển ghi chú:',
+            extractApiErrorMessage(err, 'Lỗi mạng'),
+          );
         });
-        pendingSaveRef.current = { summaryId, ...patch };
+        pendingSaveRef.current = { summaryId, revision: nextRevision, ...patch };
       } else {
         pendingSaveRef.current = {
           summaryId,
+          revision: nextRevision,
           ...(existing?.title !== undefined ? { title: existing.title } : {}),
           ...(existing?.contentJson !== undefined
             ? { contentJson: existing.contentJson }
@@ -233,22 +306,10 @@ export function useSummaries(conversationId?: string | null) {
         const pending = pendingSaveRef.current;
         if (!pending) return;
 
-        pendingSaveRef.current = null;
-        setAutoSaveStatus('saving');
-
-        void persistPatch(pending)
-          .then(() => {
-            if (!pendingSaveRef.current) {
-              setAutoSaveStatus('saved');
-            }
-          })
-          .catch((err: unknown) => {
-            setAutoSaveStatus('unsaved');
-            console.error('Lỗi tự động lưu ghi chú:', err);
-          });
+        void performSave(pending);
       }, 1500);
     },
-    [applyOptimisticPatch, persistPatch],
+    [applyOptimisticPatch, performSave, persistPatch],
   );
 
   /**
@@ -329,6 +390,7 @@ export function useSummaries(conversationId?: string | null) {
       if (pendingSaveRef.current.contentJson !== undefined) {
         pendingSaveRef.current = {
           summaryId,
+          revision: ++saveRevisionRef.current,
           contentJson: pendingSaveRef.current.contentJson,
         };
       } else {
@@ -395,7 +457,10 @@ export function useSummaries(conversationId?: string | null) {
         }
         if (payload.title !== undefined || payload.contentJson !== undefined) {
           void summariesApi.update(pending.summaryId, payload).catch((err: unknown) => {
-            console.error('Lỗi tự động lưu ghi chú khi rời trang:', err);
+            console.warn(
+              'Chưa thể lưu ghi chú khi rời trang:',
+              extractApiErrorMessage(err, 'Lỗi mạng'),
+            );
           });
         }
       }
@@ -417,12 +482,15 @@ export function useSummaries(conversationId?: string | null) {
     isRefining,
     isExportingPdf,
     autoSaveStatus,
+    autoSaveError,
     errorMessage,
     clearError,
     createManualNote,
     createSummary,
     autoSaveNote,
     flushPendingSave,
+    hasPendingSave,
+    discardPendingChanges,
     refineSummary,
     exportPdf,
     renameSummary,

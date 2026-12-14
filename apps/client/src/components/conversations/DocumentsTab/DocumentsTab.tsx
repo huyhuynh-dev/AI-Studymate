@@ -128,6 +128,9 @@ export interface DocumentsTabProps {
   errorMessage?: string | null;
   onClearError?: () => void;
   onUpload?: (files: File[]) => void;
+  onRetryUploadItem?: (itemId: string) => void | Promise<void>;
+  onDismissUploadItem?: (itemId: string) => void;
+  onRetryDocument?: (documentId: string) => Promise<DocumentItem | void>;
   onImportGoogleDoc?: (url: string, fileName?: string) => Promise<DocumentItem>;
   onRename?: (documentId: string, fileName: string) => Promise<DocumentItem>;
   onDelete?: (documentId: string) => void;
@@ -176,6 +179,9 @@ export default function DocumentsTab({
   errorMessage = null,
   onClearError,
   onUpload,
+  onRetryUploadItem,
+  onDismissUploadItem,
+  onRetryDocument,
   onImportGoogleDoc,
   onRename,
   onDelete,
@@ -193,6 +199,7 @@ export default function DocumentsTab({
   const knowledgeSourceSectionId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [retryingDocIds, setRetryingDocIds] = useState<Set<string>>(() => new Set());
   const [renamingDoc, setRenamingDoc] = useState<DocumentItem | null>(null);
   const [menuState, setMenuState] = useState<{
     docId: string;
@@ -583,6 +590,37 @@ export default function DocumentsTab({
     [onActiveDocumentChange],
   );
 
+  const handleRetryFailedDocument = useCallback(
+    async (doc: DocumentItem) => {
+      if (!onRetryDocument) return;
+      setRetryingDocIds((prev) => {
+        if (prev.has(doc.id)) return prev;
+        const next = new Set(prev);
+        next.add(doc.id);
+        return next;
+      });
+      try {
+        await onRetryDocument(doc.id);
+        onNotify?.(
+          "success",
+          `Đã đưa "${getDisplayDocumentTitle(doc.file_name)}" vào hàng đợi xử lý lại.`,
+        );
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Không thể thử lại xử lý tài liệu.";
+        onNotify?.("error", message);
+      } finally {
+        setRetryingDocIds((prev) => {
+          if (!prev.has(doc.id)) return prev;
+          const next = new Set(prev);
+          next.delete(doc.id);
+          return next;
+        });
+      }
+    },
+    [onRetryDocument, onNotify],
+  );
+
   const renderViewerContent = () => {
     if (!viewingDocId || !viewingDoc) return null;
     if (isWebHtmlPageDocument(viewingDoc)) return null;
@@ -606,6 +644,7 @@ export default function DocumentsTab({
     if (viewingDoc.mime_type === "application/pdf") {
       return (
         <DocumentPdfViewer
+          key={viewingDoc.id}
           document={viewingDoc}
           initialPage={
             restoredPdfPage?.docId === viewingDoc.id
@@ -914,7 +953,7 @@ export default function DocumentsTab({
                     </span>
                   </div>
 
-                  <div className="shrink-0 text-xs font-semibold tabular-nums">
+                  <div className="flex shrink-0 items-center gap-2 text-xs font-semibold tabular-nums">
                     {item.status === "uploading" && (
                       <span className="text-indigo-600 dark:text-indigo-400">{item.progress}%</span>
                     )}
@@ -925,7 +964,29 @@ export default function DocumentsTab({
                       <span className="text-emerald-600 dark:text-emerald-400">Hoàn tất!</span>
                     )}
                     {item.status === "error" && (
-                      <span className="text-rose-600 dark:text-rose-400">Thất bại</span>
+                      <>
+                        <span className="text-rose-600 dark:text-rose-400">Thất bại</span>
+                        {item.retryable && onRetryUploadItem && (
+                          <button
+                            type="button"
+                            onClick={() => void onRetryUploadItem(item.id)}
+                            className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] dark:border-white/[0.12] px-2.5 text-[11px] font-semibold text-[#0B1C30] dark:text-[#EFF0F6] hover:text-[#4F46E5] transition-colors cursor-pointer"
+                          >
+                            <RotateCcw aria-hidden="true" className="h-3 w-3" />
+                            <span>Thử lại</span>
+                          </button>
+                        )}
+                        {onDismissUploadItem && (
+                          <button
+                            type="button"
+                            onClick={() => onDismissUploadItem(item.id)}
+                            aria-label={`Gỡ ${item.fileName}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-400 hover:bg-rose-500/10 hover:text-rose-600 transition-colors cursor-pointer"
+                          >
+                            <X aria-hidden="true" className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -1147,7 +1208,11 @@ export default function DocumentsTab({
                       key={doc.id}
                       doc={doc}
                       isMenuOpen={menuState?.docId === doc.id}
+                      isRetrying={retryingDocIds.has(doc.id)}
                       onOpenDocument={handleCardClick}
+                      onRetryDocument={
+                        onRetryDocument ? (d) => void handleRetryFailedDocument(d) : undefined
+                      }
                       onOpenMenu={handleOpenRowMenu}
                     />
                   ))}
@@ -1200,7 +1265,11 @@ export default function DocumentsTab({
                       key={doc.id}
                       doc={doc}
                       isMenuOpen={menuState?.docId === doc.id}
+                      isRetrying={retryingDocIds.has(doc.id)}
                       onOpenDocument={handleCardClick}
+                      onRetryDocument={
+                        onRetryDocument ? (d) => void handleRetryFailedDocument(d) : undefined
+                      }
                       onOpenMenu={handleOpenRowMenu}
                     />
                   ))}
@@ -1271,6 +1340,21 @@ export default function DocumentsTab({
                   Sao chép liên kết
                 </FloatingActionMenuItem>
               )}
+
+              {onRetryDocument &&
+                (activeMenuDoc.ocr_status === "failed" ||
+                  activeMenuDoc.embed_status === "failed") && (
+                  <FloatingActionMenuItem
+                    icon={<RotateCcw className="h-4 w-4" />}
+                    onClick={() => {
+                      const doc = activeMenuDoc;
+                      setMenuState(null);
+                      void handleRetryFailedDocument(doc);
+                    }}
+                  >
+                    Thử lại xử lý
+                  </FloatingActionMenuItem>
+                )}
 
               {onRename && (
                 <FloatingActionMenuItem

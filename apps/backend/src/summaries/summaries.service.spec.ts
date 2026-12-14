@@ -182,7 +182,15 @@ describe('SummariesService', () => {
 
       expect(result.downloadUrl).toBe('https://r2.download.url/test.pdf');
       expect(pdfExportService.renderHtmlToPdf).toHaveBeenCalled();
-      expect(storageService.uploadObjectBuffer).toHaveBeenCalled();
+      expect(storageService.uploadObjectBuffer).toHaveBeenCalledWith(
+        expect.stringContaining('Tom_tat_Cau_truc_du_lieu.pdf'),
+        expect.any(Buffer),
+        'application/pdf',
+      );
+      expect(storageService.getSignedUrlForDownload).toHaveBeenCalledWith(
+        expect.stringContaining('Tom_tat_Cau_truc_du_lieu.pdf'),
+        'Tóm tắt Cấu trúc dữ liệu.pdf',
+      );
     });
 
     it('nên xử lý an toàn khi xuất PDF cho ghi chú chưa có tiêu đề', async () => {
@@ -213,7 +221,7 @@ describe('SummariesService', () => {
       );
       expect(storageService.getSignedUrlForDownload).toHaveBeenCalledWith(
         expect.stringContaining('Ghi-chu-hoc-tap'),
-        'Ghi-chu-hoc-tap.pdf',
+        'Ghi chú học tập.pdf',
       );
     });
   });
@@ -492,6 +500,10 @@ describe('SummariesService', () => {
             }),
           }),
         ],
+      );
+      expect(storageService.getSignedUrlForDownload).toHaveBeenCalledWith(
+        expect.stringContaining('-Note_co_anh.pdf'),
+        'Note có ảnh.pdf',
       );
     });
   });

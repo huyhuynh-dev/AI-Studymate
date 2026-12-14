@@ -714,6 +714,61 @@ export class DocumentsService {
         });
     }
 
+    /**
+     * Đẩy xử lý lại tài liệu khi quá trình trích xuất (OCR) hoặc lập chỉ mục vector (Embedding) thất bại.
+     */
+    async retryDocumentProcessing(
+        userId: string,
+        documentId: string,
+    ): Promise<DocumentResponse> {
+        const doc = await this.getDocumentById(userId, documentId);
+
+        if (doc.ocr_status !== 'failed' && doc.embed_status !== 'failed') {
+            throw new BadRequestException(
+                'Chỉ có thể thử lại các tài liệu đang ở trạng thái lỗi trích xuất hoặc lập chỉ mục.',
+            );
+        }
+
+        const hasStorageObject = Boolean(doc.storage_key)
+            && (await this.storageService.headObject(doc.storage_key)).exists;
+        if (!hasStorageObject) {
+            throw new BadRequestException(
+                'Tệp nguồn không còn tồn tại trên bộ nhớ lưu trữ, vui lòng tải lên lại.',
+            );
+        }
+
+        const isReindexOnly = doc.ocr_status === 'done';
+        const updatedDoc = await this.documentsRepo.updateDocument(documentId, userId, {
+            ...(isReindexOnly ? {} : { ocr_status: 'pending' }),
+            embed_status: 'pending',
+            processing_error: null,
+            sync_error: null,
+        });
+
+        if (isReindexOnly) {
+            await this.documentsQueueService.enqueueContentReindexJob(
+                {
+                    documentId: updatedDoc.id,
+                    mimeType: updatedDoc.mime_type,
+                    storageKey: updatedDoc.storage_key,
+                    fileName: updatedDoc.file_name,
+                    targetVersion: updatedDoc.content_version ?? 1,
+                    isReindex: true,
+                },
+                { delayMs: 0 },
+            );
+        } else {
+            await this.documentsQueueService.addProcessingJob({
+                documentId: updatedDoc.id,
+                mimeType: updatedDoc.mime_type,
+                storageKey: updatedDoc.storage_key,
+                fileName: updatedDoc.file_name,
+            });
+        }
+
+        return updatedDoc;
+    }
+
     async deleteDocument(
         userId: string,
         documentId: string

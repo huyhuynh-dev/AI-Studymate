@@ -121,6 +121,7 @@ export class AiService {
       maxOutputTokens?: number;
       abortSignal?: AbortSignal;
       messages?: NonNullable<Parameters<typeof generateText>[0]['messages']>;
+      providerOptions?: Record<string, Record<string, unknown>>;
     },
   ): Promise<{
     object: [TOutput] extends [never] ? FeatureOutputMap[K] : TOutput;
@@ -142,6 +143,8 @@ export class AiService {
 
     const effectiveMaxOutputTokens =
       options?.maxOutputTokens ?? preparedObj.maxOutputTokens;
+    const effectiveProviderOptions =
+      options?.providerOptions ?? preparedObj.providerOptions;
 
     try {
       const result = await generateText({
@@ -159,6 +162,9 @@ export class AiService {
         maxRetries: options?.maxRetries ?? preparedObj.maxRetries,
         ...(effectiveMaxOutputTokens
           ? { maxOutputTokens: effectiveMaxOutputTokens }
+          : {}),
+        ...(effectiveProviderOptions
+          ? { providerOptions: effectiveProviderOptions as any }
           : {}),
         ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
       });
@@ -210,7 +216,11 @@ export class AiService {
     options?: {
       modelName?: string;
       temperature?: number;
+      maxRetries?: number;
       maxOutputTokens?: number;
+      abortSignal?: AbortSignal;
+      messages?: NonNullable<Parameters<typeof generateText>[0]['messages']>;
+      providerOptions?: Record<string, Record<string, unknown>>;
     },
   ) {
     const prepared = this.prepare(feature, payload, options?.modelName);
@@ -219,17 +229,28 @@ export class AiService {
     const modelName = options?.modelName ?? resolveModelName(prepared.model, profile);
     const effectiveMaxOutputTokens =
       options?.maxOutputTokens ?? prepared.maxOutputTokens;
+    const effectiveMaxRetries = options?.maxRetries ?? prepared.maxRetries;
+    const effectiveProviderOptions =
+      options?.providerOptions ?? prepared.providerOptions;
 
     try {
       const result = await generateText({
         model: prepared.model,
-        prompt: prepared.prompt,
+        ...(options?.messages
+          ? { messages: options.messages }
+          : { prompt: prepared.prompt }),
         system: prepared.system,
         temperature: options?.temperature ?? prepared.temperature,
+        ...(effectiveMaxRetries !== undefined
+          ? { maxRetries: effectiveMaxRetries }
+          : {}),
         ...(effectiveMaxOutputTokens
           ? { maxOutputTokens: effectiveMaxOutputTokens }
           : {}),
-        providerOptions: prepared.providerOptions as any,
+        ...(effectiveProviderOptions
+          ? { providerOptions: effectiveProviderOptions as any }
+          : {}),
+        ...(options?.abortSignal ? { abortSignal: options.abortSignal } : {}),
       });
 
       const usage = extractNormalizedUsage(

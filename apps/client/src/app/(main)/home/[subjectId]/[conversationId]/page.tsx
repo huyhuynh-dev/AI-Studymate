@@ -591,6 +591,9 @@ export default function ConversationPage({ params }: ConversationPageProps) {
     errorMessage: documentsError,
     clearError: clearDocumentsError,
     uploadFiles,
+    retryUploadItem,
+    dismissUploadItem,
+    retryDocumentProcessing,
     importGoogleDoc,
     renameDocument,
     deleteDocument,
@@ -872,6 +875,9 @@ export default function ConversationPage({ params }: ConversationPageProps) {
                     errorMessage={documentsError}
                     onClearError={clearDocumentsError}
                     onUpload={uploadFiles}
+                    onRetryUploadItem={retryUploadItem}
+                    onDismissUploadItem={dismissUploadItem}
+                    onRetryDocument={retryDocumentProcessing}
                     onImportGoogleDoc={importGoogleDoc}
                     onRename={renameDocument}
                     onDelete={deleteDocument}

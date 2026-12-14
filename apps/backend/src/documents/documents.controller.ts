@@ -61,6 +61,14 @@ export class DocumentsController {
         return this.documentsService.completeUpload(this.getUserId(req), id, dto);
     }
 
+    @Post(':id/retry')
+    async retryProcessing(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ) {
+        return this.documentsService.retryDocumentProcessing(this.getUserId(req), id);
+    }
+
     @Get('conversation/:conversationId')
     async getDocumentsByConversation(
         @Req() req: Request,
