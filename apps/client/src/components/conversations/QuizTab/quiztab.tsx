@@ -355,7 +355,7 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
   return (
     <div ref={scroller} className={cx("qz-root h-full min-h-0 overflow-y-auto overscroll-y-contain text-foreground", className)}>
       <DirectionalViewTransition key={view.name}>
-        <div className={cx("mx-auto w-full max-w-[1400px] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6", isFocus ? "pt-0" : "pt-4 sm:pt-6")}>{content}</div>
+        <div className={cx("mx-auto w-full max-w-[1400px] px-4 sm:px-6", isFocus ? "pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]" : "pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:pt-6 sm:pb-24")}>{content}</div>
       </DirectionalViewTransition>
 
       {createSource && (

@@ -870,7 +870,7 @@ export default function DocumentsTab({
         onScroll={() => {
           if (menuState) setMenuState(null);
         }}
-        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:p-6 sm:pb-24 ${className}`}
+        className={`flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:p-6 sm:pb-24 ${className}`}
       >
         <div className="flex flex-col gap-6">
           <input

@@ -414,7 +414,15 @@ export default function FlashcardsTab({
   }
 
   return (
-    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6", className)}>
+    <div
+      className={cx(
+        "relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain",
+        view.name === "study"
+          ? "p-4 sm:p-6"
+          : "p-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:p-6 sm:pb-24",
+        className,
+      )}
+    >
       <div className="flex min-h-0 flex-1 flex-col">
         <DirectionalViewTransition key={view.name}>
           <div className="flex min-h-0 flex-1 flex-col">
