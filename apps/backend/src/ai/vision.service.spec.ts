@@ -179,4 +179,68 @@ describe('VisionService', () => {
       ),
     ).rejects.toThrow('Mô hình Vision AI không trả về dữ liệu trích xuất hợp lệ');
   });
+
+  it('chuẩn hóa mime image/jpg thành image/jpeg và fallback khi JSON trả về enum lạ', async () => {
+    const noObjError = new NoObjectGeneratedError({
+      message: 'No output generated.',
+      response: { id: 'resp-2', timestamp: new Date(), modelId: 'gemini/gemini-3.5-flash-lite' },
+      usage: {
+        inputTokens: 10,
+        outputTokens: 0,
+        totalTokens: 10,
+        inputTokenDetails: {
+          noCacheTokens: undefined,
+          cacheReadTokens: undefined,
+          cacheWriteTokens: undefined,
+        },
+        outputTokenDetails: {
+          textTokens: undefined,
+          reasoningTokens: undefined,
+        },
+      },
+      finishReason: 'stop',
+    });
+    aiService.generateObjectForFeature.mockRejectedValueOnce(noObjError);
+    aiService.generateTextForFeature.mockResolvedValueOnce({
+      text: JSON.stringify({
+        image_category: 'custom_photo_type',
+        title_or_topic: 'Sơ đồ SampleImg_2',
+        extracted_markdown: 'Cây nhị phân tìm kiếm (BST)',
+        visual_description: 'Sơ đồ nút gốc và các nhánh con.',
+        chunks: [
+          {
+            content: 'Cây nhị phân tìm kiếm (BST)',
+            raw_content: 'Cây nhị phân tìm kiếm (BST)',
+            chunk_type: 'diagram',
+          },
+        ],
+      }),
+    });
+
+    const result = await service.analyzeAndChunkImage(
+      Buffer.from('jpg-bytes'),
+      'image/jpg',
+      'SampleImg_2.jpg',
+    );
+
+    expect(aiService.generateObjectForFeature).toHaveBeenCalledWith(
+      'VISION_OCR',
+      { fileName: 'SampleImg_2.jpg' },
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({
+            content: expect.arrayContaining([
+              expect.objectContaining({
+                type: 'image',
+                mediaType: 'image/jpeg',
+              }),
+            ]),
+          }),
+        ],
+      }),
+    );
+    expect(result.image_category).toBe('mixed');
+    expect(result.chunks[0].chunk_type).toBe('mixed');
+    expect(result.title_or_topic).toBe('Sơ đồ SampleImg_2');
+  });
 });

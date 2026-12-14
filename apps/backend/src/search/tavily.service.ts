@@ -12,6 +12,64 @@ import {
 const SEARCH_CACHE_TTL_SECONDS = 30 * 60;
 const FULL_EXTRACT_MAX_CHARS = 200_000;
 
+function hasQuotedPhrase(query: string): boolean {
+  return /"[^"]+"/.test(query);
+}
+
+function buildTavilySearchOptions(
+  params: TavilySearchParams,
+  maxResults: number,
+  relaxed = false,
+) {
+  const includeDomains =
+    !relaxed && params.includeDomains && params.includeDomains.length > 0
+      ? params.includeDomains
+      : undefined;
+  const excludeDomains =
+    params.excludeDomains && params.excludeDomains.length > 0
+      ? params.excludeDomains
+      : undefined;
+
+  return {
+    searchDepth: params.searchDepth || 'basic',
+    topic: params.topic || 'general',
+    language: relaxed ? undefined : params.language,
+    timeRange: relaxed ? undefined : params.timeRange,
+    includeDomains,
+    excludeDomains,
+    includeDomainsMode: includeDomains ? ('prefer' as const) : undefined,
+    // Tavily API v2 trả HTTP 400 nếu exactMatch=true mà query không chứa cụm trích dẫn "..."
+    exactMatch:
+      !relaxed && Boolean(params.exactMatch) && hasQuotedPhrase(params.query),
+    chunksPerSource: 3,
+    maxResults,
+    includePublishedDate: true,
+    filterByPublishedDate: false,
+    includeFavicon: true,
+    safeSearch: true,
+    includeAnswer: false,
+    includeRawContent: false as const,
+    includeImages: false,
+    timeout: 15,
+  };
+}
+
+function isTavilyValidationError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const errObj = error as {
+    status?: unknown;
+    message?: unknown;
+    data?: unknown;
+    response?: { status?: unknown; data?: unknown };
+  };
+  const status = errObj.response?.status ?? errObj.status;
+  if (status === 400) return true;
+  const serialized = `${String(errObj.message ?? '')} ${JSON.stringify(errObj.response?.data ?? errObj.data ?? '')}`;
+  return /status code 400|exact_match|requires a quoted phrase|bad request/i.test(
+    serialized,
+  );
+}
+
 export interface TavilySearchParams {
   query: string;
   searchDepth?: 'basic' | 'advanced';
@@ -45,6 +103,7 @@ export interface TavilySearchToolOutput {
   results: TavilySearchResultItem[];
   message?: string;
   cached?: boolean;
+  error?: boolean;
 }
 
 export interface TavilyExtractParams {
@@ -187,39 +246,35 @@ export class TavilyService {
         totalResults: 0,
         results: [],
         message: 'Tìm kiếm Internet bị lỗi.',
+        error: true,
       };
     }
 
     try {
-      const response = await this.client.search(params.query, {
-        searchDepth: params.searchDepth || 'basic',
-        topic: params.topic || 'general',
-        language: params.language,
-        timeRange: params.timeRange,
-        includeDomains:
-          params.includeDomains && params.includeDomains.length > 0
-            ? params.includeDomains
-            : undefined,
-        excludeDomains:
-          params.excludeDomains && params.excludeDomains.length > 0
-            ? params.excludeDomains
-            : undefined,
-        includeDomainsMode:
-          params.includeDomains && params.includeDomains.length > 0
-            ? 'prefer'
-            : undefined,
-        exactMatch: params.exactMatch ?? false,
-        chunksPerSource: 3,
-        maxResults,
-        includePublishedDate: true,
-        filterByPublishedDate: false,
-        includeFavicon: true,
-        safeSearch: true,
-        includeAnswer: false,
-        includeRawContent: false,
-        includeImages: false,
-        timeout: 15,
-      });
+      let response: Awaited<
+        ReturnType<NonNullable<typeof this.client>['search']>
+      >;
+      try {
+        response = await this.client.search(
+          params.query,
+          buildTavilySearchOptions(params, maxResults, false),
+        );
+      } catch (primaryError: unknown) {
+        if (!isTavilyValidationError(primaryError)) {
+          throw primaryError;
+        }
+        const reason =
+          primaryError instanceof Error
+            ? primaryError.message
+            : String(primaryError);
+        this.logger.warn(
+          `[TavilyService] ⚠️ Tavily lỗi 400 với tham số nâng cao (${reason}). Thử lại không dùng filter hạn chế cho query="${params.query}".`,
+        );
+        response = await this.client.search(
+          params.query,
+          buildTavilySearchOptions(params, maxResults, true),
+        );
+      }
 
       const rawResults = Array.isArray(response?.results) ? response.results : [];
       const duration = Date.now() - startTime;
@@ -300,6 +355,7 @@ export class TavilyService {
         totalResults: 0,
         results: [],
         message: 'Tìm kiếm Internet bị lỗi.',
+        error: true,
       };
     }
   }

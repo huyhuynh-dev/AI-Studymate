@@ -8,8 +8,10 @@ import {
   FileUp,
   AlertCircle,
   Loader2,
+  RefreshCw,
   X,
 } from "lucide-react";
+import { subscribeWorkspaceSync } from "@/lib/workspace-sync";
 import { UnsavedChangesDialog } from "@/components/ui";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import type { DocumentItem, CreateSummaryRequest, SummaryItem } from "@/types";
@@ -82,6 +84,10 @@ export default function SummaryTab({
   const [autoFocusNoteId, setAutoFocusNoteId] = useState<string | null>(null);
   const [titleSyncKey, setTitleSyncKey] = useState(0);
   const [refineRevision, setRefineRevision] = useState(0);
+  const [externalNoteUpdate, setExternalNoteUpdate] = useState<{
+    title?: string;
+    deleted?: boolean;
+  } | null>(null);
 
   // Lazy Draft state: chỉ tạo bản ghi trong DB khi người dùng nhập ít nhất 1 ký tự hoặc thêm media
   const [isDraftMode, setIsDraftMode] = useState(false);
@@ -136,6 +142,7 @@ export default function SummaryTab({
     exportPdf,
     renameSummary,
     deleteSummary,
+    refreshSummaries,
   } = useSummaries(conversationId);
 
   // Lọc bỏ các ghi chú thủ công hoàn toàn trống rỗng đã lỡ lưu trước đây
@@ -194,6 +201,93 @@ export default function SummaryTab({
       effectiveAutoSaveStatus === "saving" ||
       effectiveAutoSaveStatus === "error",
   );
+
+  // Đồng bộ trực tiếp ghi chú đang mở khi AI hoặc Undo vừa cập nhật note trên server
+  const isNoteLocallyDirty =
+    viewMode === "detail" &&
+    (effectiveAutoSaveStatus === "unsaved" ||
+      effectiveAutoSaveStatus === "saving" ||
+      effectiveAutoSaveStatus === "error" ||
+      hasPendingSave());
+
+  const effectiveSummaryRef = useRef(effectiveSummary);
+  effectiveSummaryRef.current = effectiveSummary;
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
+  const isNoteLocallyDirtyRef = useRef(isNoteLocallyDirty);
+  isNoteLocallyDirtyRef.current = isNoteLocallyDirty;
+  const refreshSummariesRef = useRef(refreshSummaries);
+  refreshSummariesRef.current = refreshSummaries;
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
+  useEffect(() => {
+    setExternalNoteUpdate(null);
+  }, [effectiveSummary?.id]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+
+    const unsubscribe = subscribeWorkspaceSync(
+      conversationId,
+      ["summary"],
+      (event) => {
+        if (viewModeRef.current !== "detail") return;
+        const current = effectiveSummaryRef.current;
+        if (!current || current.id === DRAFT_SUMMARY_ID) return;
+        if (event.entityId !== current.id) return;
+
+        const eventTitle =
+          "title" in event && typeof event.title === "string"
+            ? event.title
+            : current.title;
+
+        if (event.action === "deleted") {
+          setExternalNoteUpdate({
+            title: eventTitle,
+            deleted: true,
+          });
+          return;
+        }
+
+        if (isNoteLocallyDirtyRef.current) {
+          setExternalNoteUpdate({
+            title: eventTitle,
+            deleted: false,
+          });
+          return;
+        }
+
+        void refreshSummariesRef.current().then(() => {
+          if (cancelled) return;
+          setRefineRevision((prev) => prev + 1);
+          setTitleSyncKey((prev) => prev + 1);
+          setExternalNoteUpdate(null);
+          onNotifyRef.current?.(
+            "success",
+            "Ghi chú vừa được cập nhật theo thay đổi mới từ AI.",
+          );
+        });
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [conversationId]);
+
+  const handleReloadExternalNoteUpdate = useCallback(async () => {
+    const activeId = effectiveSummary?.id;
+    if (activeId && activeId !== DRAFT_SUMMARY_ID) {
+      discardPendingChanges(activeId);
+    }
+    await refreshSummaries();
+    setRefineRevision((prev) => prev + 1);
+    setTitleSyncKey((prev) => prev + 1);
+    setExternalNoteUpdate(null);
+  }, [discardPendingChanges, effectiveSummary?.id, refreshSummaries]);
 
   // Tự động mở chi tiết bản tóm tắt khi được điều hướng từ Badge trong AI Chat hoặc khôi phục trạng thái
   useEffect(() => {
@@ -753,6 +847,53 @@ export default function SummaryTab({
 
             {/* Vùng soạn thảo Ghi chú BlockNote + TTS neo bên trong để không che RightSidebar */}
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+              {externalNoteUpdate && (
+                <div
+                  role="status"
+                  className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs ${
+                    externalNoteUpdate.deleted
+                      ? "border-rose-200 dark:border-rose-900/50 bg-rose-50/90 dark:bg-rose-950/35 text-rose-700 dark:text-rose-300"
+                      : "border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/90 dark:bg-indigo-950/35 text-indigo-800 dark:text-indigo-200"
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="[overflow-wrap:anywhere]">
+                      {externalNoteUpdate.deleted
+                        ? "Ghi chú này vừa bị xóa bởi AI hoặc thao tác hoàn tác."
+                        : "Có bản cập nhật mới từ AI cho ghi chú này — nội dung bạn đang gõ vẫn được giữ nguyên."}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {externalNoteUpdate.deleted ? (
+                      <button
+                        type="button"
+                        onClick={handleConfirmDiscardAndLeave}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                      >
+                        Quay lại danh sách
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleReloadExternalNoteUpdate()}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-[#4F46E5] px-2.5 text-xs font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                      >
+                        <RefreshCw aria-hidden="true" className="h-3 w-3" />
+                        <span>Tải lại bản mới</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExternalNoteUpdate(null)}
+                      className="inline-flex h-7 cursor-pointer items-center rounded-lg px-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <SummaryEditor
                 summaryId={effectiveSummary.id}
                 editorInstanceKey={editorInstanceKey}

@@ -8,6 +8,7 @@ export interface UseAttachmentsOptions {
     file: File,
     onProgress?: (percent: number) => void
   ) => Promise<DocumentItem | undefined>;
+  retryDocument?: (documentId: string) => Promise<DocumentItem | undefined>;
   documents?: DocumentItem[];
 }
 
@@ -16,8 +17,10 @@ export interface UseAttachmentsOptions {
  * và tài liệu chọn từ Không gian học tập (qua Popover nhúng hoặc Mention @).
  */
 export function useAttachments(options?: UseAttachmentsOptions) {
-  const { uploadFile, documents } = options || {};
+  const { uploadFile, retryDocument, documents } = options || {};
   const [files, setFiles] = useState<AttachedFile[]>([]);
+  const filesRef = useRef<AttachedFile[]>([]);
+  filesRef.current = files;
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Tự động đồng bộ trạng thái thực tế từ danh sách documents (SWR Polling)
@@ -250,6 +253,66 @@ export function useAttachments(options?: UseAttachmentsOptions) {
     setFiles((prev) => prev.filter((f) => f.id !== fileId));
   }, []);
 
+  const retryFile = useCallback(
+    async (fileId: string) => {
+      const target = filesRef.current.find((f) => f.id === fileId);
+      if (!target || target.status !== "error") return;
+
+      if (target.documentId && retryDocument) {
+        setFiles((prev) =>
+          prev.map((item) =>
+            item.id === fileId
+              ? { ...item, status: "processing", errorMessage: undefined }
+              : item
+          )
+        );
+        try {
+          const retried = await retryDocument(target.documentId);
+          if (retried) {
+            const isReady =
+              retried.ocr_status === "done" && retried.embed_status === "done";
+            const isFailed =
+              retried.ocr_status === "failed" ||
+              retried.embed_status === "failed";
+            setFiles((prev) =>
+              prev.map((item) =>
+                item.id === fileId
+                  ? {
+                      ...item,
+                      status: isReady
+                        ? "ready"
+                        : isFailed
+                        ? "error"
+                        : "processing",
+                      errorMessage: isFailed
+                        ? retried.processing_error || "Xử lý tài liệu thất bại"
+                        : undefined,
+                    }
+                  : item
+              )
+            );
+          }
+        } catch (err: any) {
+          const errMsg = err?.message || "Thử lại xử lý tài liệu thất bại";
+          setFiles((prev) =>
+            prev.map((item) =>
+              item.id === fileId
+                ? { ...item, status: "error", errorMessage: errMsg }
+                : item
+            )
+          );
+        }
+        return;
+      }
+
+      if (target.file) {
+        setFiles((prev) => prev.filter((f) => f.id !== fileId));
+        await uploadLocalFiles([target.file]);
+      }
+    },
+    [retryDocument, uploadLocalFiles]
+  );
+
   const clearFiles = useCallback(() => setFiles([]), []);
 
   const restoreFiles = useCallback((filesToRestore: AttachedFile[]) => {
@@ -267,6 +330,7 @@ export function useAttachments(options?: UseAttachmentsOptions) {
     addWorkspaceDoc,
     addWorkspaceDocs,
     removeFile,
+    retryFile,
     clearFiles,
   };
 }

@@ -141,12 +141,20 @@ export function useAgentJobs(conversationId?: string | null): UseAgentJobsResult
       void mutate();
     };
 
+    es.addEventListener("job-updated", handleJobEvent);
     es.addEventListener("job_progress", handleJobEvent);
     es.addEventListener("job_completed", handleJobEvent);
     es.addEventListener("job_failed", handleJobEvent);
     es.onmessage = handleJobEvent;
+    es.onerror = () => {
+      // EventSource tự reconnect theo giao thức SSE; giữ handler im lặng để tránh log lỗi giả
+    };
 
     return () => {
+      es.removeEventListener("job-updated", handleJobEvent);
+      es.removeEventListener("job_progress", handleJobEvent);
+      es.removeEventListener("job_completed", handleJobEvent);
+      es.removeEventListener("job_failed", handleJobEvent);
       es.close();
     };
   }, [conversationId, mutate]);

@@ -12,6 +12,31 @@ import {
 
 export { VISION_OCR_PROMPT };
 
+const ALLOWED_IMAGE_CATEGORIES = new Set([
+  'document_photo',
+  'diagram_chart',
+  'code_screenshot',
+  'natural_image',
+  'mixed',
+]);
+
+const ALLOWED_CHUNK_TYPES = new Set([
+  'text',
+  'table',
+  'code',
+  'formula',
+  'image_desc',
+  'mixed',
+]);
+
+function normalizeImageMimeType(mimeType: string): string {
+  const lowered = mimeType.trim().toLowerCase();
+  if (lowered === 'image/jpg') {
+    return 'image/jpeg';
+  }
+  return mimeType;
+}
+
 function isNoObjectGeneratedFailure(error: unknown): boolean {
   if (NoObjectGeneratedError.isInstance(error)) {
     return true;
@@ -98,7 +123,11 @@ function parseVisionJsonFromText(
             content,
             raw_content: rawBody,
             headings,
-            chunk_type: c.chunk_type ?? 'mixed',
+            chunk_type:
+              typeof c.chunk_type === 'string' &&
+              ALLOWED_CHUNK_TYPES.has(c.chunk_type)
+                ? c.chunk_type
+                : 'mixed',
             has_table: Boolean(c.has_table),
             has_image:
               typeof c.has_image === 'boolean'
@@ -117,8 +146,14 @@ function parseVisionJsonFromText(
           },
         ];
 
+  const normalizedCategory =
+    typeof record.image_category === 'string' &&
+    ALLOWED_IMAGE_CATEGORIES.has(record.image_category)
+      ? record.image_category
+      : 'mixed';
+
   const normalized = {
-    image_category: record.image_category ?? 'document_photo',
+    image_category: normalizedCategory,
     title_or_topic: titleOrTopic,
     extracted_markdown: extractedMarkdown,
     visual_description: visualDescription,
@@ -149,6 +184,7 @@ export class VisionService {
     fileName?: string,
   ): Promise<VisionIngestionOutput> {
     const prepared = this.aiService.prepare('VISION_OCR', { fileName });
+    const normalizedMimeType = normalizeImageMimeType(mimeType);
 
     try {
       const { object } = await this.aiService.generateObjectForFeature(
@@ -163,7 +199,7 @@ export class VisionService {
                 {
                   type: 'image',
                   image: imageBuffer,
-                  mediaType: mimeType,
+                  mediaType: normalizedMimeType,
                 },
               ],
             },
@@ -205,7 +241,7 @@ export class VisionService {
                     {
                       type: 'image',
                       image: imageBuffer,
-                      mediaType: mimeType,
+                      mediaType: normalizedMimeType,
                     },
                   ],
                 },

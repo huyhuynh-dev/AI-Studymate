@@ -247,6 +247,7 @@ export default function DocumentsTab({
       }
 
       setViewingDocId(targetDocId);
+      setRestoredPdfPage(null);
       onActiveDocumentChange?.(
         matchedDoc?.mime_type === "application/pdf"
           ? { docId: targetDocId, page: activeTarget.pageNo || 1 }

@@ -240,21 +240,37 @@ function PdfToolbar({
 
   const initialZoomAppliedRef = useRef(false);
   const userLockedZoomRef = useRef(false);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const zoomStateRef = useRef(zoomState);
+  zoomStateRef.current = zoomState;
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
+  const prevZoomLayoutFlagsRef = useRef({
+    effectiveFullscreen,
+    isRightSidebarCollapsed,
+    isTocOpen,
+  });
 
   const applySmartPdfZoom = useCallback(() => {
-    if (!zoom || !viewport) return false;
-    const viewportScope = viewport.forDocument(documentId);
+    const curZoom = zoomRef.current;
+    const curViewport = viewportRef.current;
+    if (!curZoom || !curViewport) return false;
+    const viewportScope = curViewport.forDocument(documentId);
     const metrics = viewportScope.getMetrics();
     if (
-      !viewport.isViewportMounted(documentId) ||
+      !curViewport.isViewportMounted(documentId) ||
       metrics.clientWidth <= 0 ||
       metrics.clientHeight <= 0
     ) {
       return false;
     }
 
+    const curZoomState = zoomStateRef.current;
     if (compactReaderMode || metrics.clientWidth <= 960) {
-      zoom.requestZoom(ZoomMode.FitWidth);
+      if (curZoomState?.zoomLevel !== ZoomMode.FitWidth) {
+        curZoom.requestZoom(ZoomMode.FitWidth);
+      }
       return true;
     }
 
@@ -262,13 +278,20 @@ function PdfToolbar({
       1.38,
       Math.max(1.05, Number(((metrics.clientWidth - 96) / 620).toFixed(2))),
     );
-    zoom.requestZoom(comfortableScale);
+    if (
+      typeof curZoomState?.zoomLevel === "number" &&
+      Math.abs((curZoomState?.currentZoomLevel ?? 0) - comfortableScale) < 0.01
+    ) {
+      return true;
+    }
+
+    curZoom.requestZoom(comfortableScale);
     return true;
-  }, [compactReaderMode, documentId, viewport, zoom]);
+  }, [compactReaderMode, documentId]);
 
   // Khởi tạo zoom thông minh theo độ rộng vùng đọc ngay khi viewport EmbedPDF mount xong
   useEffect(() => {
-    if (!zoom || !viewport || initialZoomAppliedRef.current) return;
+    if (!viewport || initialZoomAppliedRef.current) return;
 
     const initializeZoom = () => {
       if (initialZoomAppliedRef.current) return;
@@ -283,11 +306,24 @@ function PdfToolbar({
         initializeZoom();
       }
     });
-  }, [applySmartPdfZoom, documentId, viewport, zoom]);
+  }, [applySmartPdfZoom, documentId, viewport]);
 
-  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình, đóng/mở AI Agent hoặc Mục lục nếu chưa khóa Zoom thủ công
+  // Tự điều chỉnh tỉ lệ chỉ khi trạng thái Toàn màn hình, AI Agent hoặc Mục lục thực sự thay đổi
   useEffect(() => {
-    if (!initialZoomAppliedRef.current || userLockedZoomRef.current) return;
+    const prev = prevZoomLayoutFlagsRef.current;
+    const changed =
+      prev.effectiveFullscreen !== effectiveFullscreen ||
+      prev.isRightSidebarCollapsed !== isRightSidebarCollapsed ||
+      prev.isTocOpen !== isTocOpen;
+    prevZoomLayoutFlagsRef.current = {
+      effectiveFullscreen,
+      isRightSidebarCollapsed,
+      isTocOpen,
+    };
+
+    if (!changed || !initialZoomAppliedRef.current || userLockedZoomRef.current) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       applySmartPdfZoom();
     }, 320);
@@ -1095,6 +1131,74 @@ function AnnotationQuickMenu({
  * Quản lý sự kiện Nhảy trang (Jump-to-Page) và Lắng nghe Click-outside để tắt Highlight
  * của hệ thống RAG Phase 2.
  */
+function computeViewportScrollTarget(
+  viewportEl: HTMLElement | null | undefined,
+  targetEl: HTMLElement | null | undefined,
+  options: {
+    center: boolean;
+    paddingTop?: number;
+  }
+): { nextScrollTop: number; remainingDelta: number } | null {
+  if (!viewportEl || !targetEl) return null;
+  const vpRect = viewportEl.getBoundingClientRect();
+  const targetRect = targetEl.getBoundingClientRect();
+  if (vpRect.height <= 0 || targetRect.height <= 0) return null;
+
+  const paddingTop = options.paddingTop ?? 16;
+  const currentOffsetTop = targetRect.top - vpRect.top;
+  const desiredOffsetTop = options.center
+    ? Math.max(paddingTop, (vpRect.height - targetRect.height) / 2)
+    : paddingTop;
+  const delta = currentOffsetTop - desiredOffsetTop;
+  const maxScrollTop = Math.max(
+    0,
+    viewportEl.scrollHeight - viewportEl.clientHeight
+  );
+  const nextScrollTop = Math.min(
+    maxScrollTop,
+    Math.max(0, viewportEl.scrollTop + delta)
+  );
+  return {
+    nextScrollTop,
+    remainingDelta: nextScrollTop - viewportEl.scrollTop,
+  };
+}
+
+function scrollTargetIntoViewport(
+  viewportEl: HTMLElement | null | undefined,
+  targetEl: HTMLElement | null | undefined,
+  options: {
+    center: boolean;
+    behavior: ScrollBehavior;
+    paddingTop?: number;
+  }
+): boolean {
+  const computed = computeViewportScrollTarget(viewportEl, targetEl, options);
+  if (!viewportEl || !computed) return false;
+  if (Math.abs(computed.remainingDelta) <= 4) {
+    return true;
+  }
+
+  viewportEl.scrollTo({
+    top: computed.nextScrollTop,
+    behavior: options.behavior,
+  });
+  return true;
+}
+
+function isTargetVisibleInViewport(
+  viewportEl: HTMLElement | null | undefined,
+  targetEl: HTMLElement | null | undefined
+): boolean {
+  if (!viewportEl || !targetEl) return false;
+  const vpRect = viewportEl.getBoundingClientRect();
+  const targetRect = targetEl.getBoundingClientRect();
+  if (vpRect.height <= 0 || targetRect.height <= 0) return false;
+  const visibleTop = Math.max(vpRect.top, targetRect.top);
+  const visibleBottom = Math.min(vpRect.bottom, targetRect.bottom);
+  return visibleBottom - visibleTop >= Math.min(24, targetRect.height * 0.5);
+}
+
 function PdfCitationManager({
   documentId,
   backendDocumentId,
@@ -1102,7 +1206,9 @@ function PdfCitationManager({
   documentId: string;
   backendDocumentId: string;
 }) {
-  const { provides: scroll } = useScroll(documentId);
+  const viewportElementRef = useViewportElement();
+  const { provides: scrollProvides } = useScrollCapability();
+  const docState = useDocumentState(documentId);
   const {
     activeTarget,
     activeHighlight,
@@ -1111,37 +1217,52 @@ function PdfCitationManager({
     clearHighlight,
   } = useCitationNavigation();
 
-  // 1. Nhảy trang và thiết lập vùng tô sáng (Highlight Overlay) khi có activeTarget
-  useEffect(() => {
-    if (!activeTarget || !scroll) return;
+  const mountStateRef = useRef<{
+    docId: string;
+    mountedAt: number;
+    layoutReady: boolean;
+    layoutReadyAt: number;
+    lastScale: number | undefined;
+    lastScaleChangedAt: number;
+  }>({
+    docId: "",
+    mountedAt: 0,
+    layoutReady: false,
+    layoutReadyAt: 0,
+    lastScale: undefined,
+    lastScaleChangedAt: 0,
+  });
 
-    // Bỏ qua nếu lệnh trỏ tới tài liệu khác
+  useEffect(() => {
+    const now = Date.now();
+    mountStateRef.current = {
+      docId: documentId,
+      mountedAt: now,
+      layoutReady: false,
+      layoutReadyAt: 0,
+      lastScale: undefined,
+      lastScaleChangedAt: now,
+    };
+    if (!scrollProvides?.onLayoutReady) return;
+    return scrollProvides.onLayoutReady((event) => {
+      if (event.documentId === documentId) {
+        mountStateRef.current.layoutReady = true;
+        mountStateRef.current.layoutReadyAt = Date.now();
+      }
+    });
+  }, [scrollProvides, documentId]);
+
+  // 1A. Thiết lập vùng tô sáng (Highlight Overlay) duy nhất 1 lần cho mỗi activeTarget
+  useEffect(() => {
+    if (!activeTarget) return;
     if (activeTarget.documentId && activeTarget.documentId !== backendDocumentId) {
       return;
     }
 
-    const pageNo = activeTarget.pageNo || 1;
-    const pageIndex = Math.max(0, pageNo - 1);
+    const pageNo = Math.max(1, Math.trunc(activeTarget.pageNo || 1));
+    const pageIndex = pageNo - 1;
     const bboxes = Array.isArray(activeTarget.bboxes) ? activeTarget.bboxes : [];
 
-    // Bước 1 (Đưa trang vào Viewport):
-    // Gọi scrollToPage chuẩn của @embedpdf/plugin-scroll (không truyền pageCoordinates phức tạp)
-    const triggerScroll = () => {
-      try {
-        scroll.scrollToPage({
-          pageNumber: pageNo,
-          behavior: "smooth",
-        });
-      } catch (err) {
-        console.warn("[PdfCitationManager] scrollToPage warning:", err);
-      }
-    };
-
-    triggerScroll();
-    // Dự phòng khi scroller vừa mount chưa kịp tính layout hoặc virtualItems
-    const retryTimer = setTimeout(triggerScroll, 80);
-
-    // Thiết lập vùng tô sáng để CitationHighlightLayer hiển thị và thực hiện Bước 2
     if (bboxes.length > 0) {
       setHighlight({
         documentId: backendDocumentId,
@@ -1152,19 +1273,201 @@ function PdfCitationManager({
     } else {
       clearHighlight();
     }
+  }, [activeTarget, backendDocumentId, setHighlight, clearHighlight]);
 
-    // Consume activeTarget sau khi đã xử lý để tránh lặp lại khi chuyển Tab
-    consumeActiveTarget();
+  // 1B. Nhảy trang và căn giữa highlight trong Viewport (tách riêng khỏi setHighlight để tránh loop)
+  useEffect(() => {
+    const scroll = scrollProvides?.forDocument(documentId) ?? null;
+    if (!activeTarget || !scroll) return;
+
+    const effectStart = Date.now();
+    if (
+      mountStateRef.current.docId !== documentId ||
+      mountStateRef.current.mountedAt === 0
+    ) {
+      mountStateRef.current = {
+        docId: documentId,
+        mountedAt: effectStart,
+        layoutReady: false,
+        layoutReadyAt: 0,
+        lastScale: docState?.scale,
+        lastScaleChangedAt: effectStart,
+      };
+    } else if (mountStateRef.current.lastScale !== docState?.scale) {
+      mountStateRef.current.lastScale = docState?.scale;
+      mountStateRef.current.lastScaleChangedAt = effectStart;
+    }
+
+    // Bỏ qua nếu lệnh trỏ tới tài liệu khác
+    if (activeTarget.documentId && activeTarget.documentId !== backendDocumentId) {
+      return;
+    }
+
+    const pageNo = Math.max(1, Math.trunc(activeTarget.pageNo || 1));
+    const pageIndex = pageNo - 1;
+    const bboxes = Array.isArray(activeTarget.bboxes) ? activeTarget.bboxes : [];
+
+    let disposed = false;
+    let consumed = false;
+    let stablePasses = 0;
+    let localRafDrained = false;
+    let smoothStartedAt: number | null = null;
+    let smoothCenteredHl = false;
+
+    const getViewportDomTargets = () => {
+      const viewportEl = viewportElementRef?.current ?? null;
+      const hlEl =
+        viewportEl?.querySelector<HTMLElement>(
+          '[data-active-citation-highlight="true"]'
+        ) ?? null;
+      const pageEl =
+        viewportEl?.querySelector<HTMLElement>(
+          `[data-pdf-page-index="${pageIndex}"]`
+        ) ?? null;
+      return { viewportEl, hlEl, pageEl };
+    };
+
+    const isWarmOpen = () => {
+      const { viewportEl } = getViewportDomTargets();
+      const layout = scroll.getLayout?.();
+      const hasVirtualItems = Boolean(
+        layout?.virtualItems && layout.virtualItems.length > 0
+      );
+      const now = Date.now();
+      const hasScrollableDom = Boolean(
+        viewportEl &&
+          (viewportEl.scrollHeight > viewportEl.clientHeight || hasVirtualItems)
+      );
+      return (
+        mountStateRef.current.layoutReady &&
+        hasScrollableDom &&
+        now - mountStateRef.current.mountedAt >= 1200 &&
+        now - mountStateRef.current.lastScaleChangedAt >= 500
+      );
+    };
+
+    const finishJump = () => {
+      if (disposed || consumed) return;
+      consumed = true;
+      consumeActiveTarget();
+    };
+
+    const useSmooth = isWarmOpen();
+
+    const tickJump = (forceFinish = false) => {
+      if (disposed || consumed) return;
+      try {
+        const { viewportEl, hlEl, pageEl } = getViewportDomTargets();
+        const bestTarget = hlEl ?? pageEl;
+        const hasNeededHighlight = bboxes.length === 0 || Boolean(hlEl);
+        const now = Date.now();
+        const settled =
+          localRafDrained &&
+          mountStateRef.current.layoutReady &&
+          now - mountStateRef.current.mountedAt >= 550 &&
+          now - mountStateRef.current.lastScaleChangedAt >= 280;
+
+        if (!viewportEl || !bestTarget) {
+          stablePasses = 0;
+          if (!useSmooth || smoothStartedAt === null) {
+            scroll.scrollToPage({
+              pageNumber: pageNo,
+              behavior: useSmooth ? "smooth" : "auto",
+            });
+            if (useSmooth) smoothStartedAt = now;
+          }
+        } else {
+          const computed = computeViewportScrollTarget(viewportEl, bestTarget, {
+            center: Boolean(hlEl),
+          });
+          const needsMove =
+            !isTargetVisibleInViewport(viewportEl, bestTarget) ||
+            Boolean(computed && Math.abs(computed.remainingDelta) > 48);
+
+          if (needsMove) {
+            stablePasses = 0;
+            if (!useSmooth) {
+              scrollTargetIntoViewport(viewportEl, bestTarget, {
+                center: Boolean(hlEl),
+                behavior: "auto",
+              });
+            } else {
+              const shouldTriggerSmooth =
+                smoothStartedAt === null ||
+                (Boolean(hlEl) && !smoothCenteredHl) ||
+                now - smoothStartedAt >= 480;
+              if (shouldTriggerSmooth) {
+                scrollTargetIntoViewport(viewportEl, bestTarget, {
+                  center: Boolean(hlEl),
+                  behavior: "smooth",
+                });
+                smoothStartedAt = now;
+                if (hlEl) smoothCenteredHl = true;
+              }
+            }
+          } else if (settled && hasNeededHighlight) {
+            // Đợi ổn định qua 2 nhịp (~140ms/nhịp) sau khi toàn bộ rAF của ZoomPlugin & setLayoutReady hoàn tất
+            stablePasses += 1;
+            if (stablePasses >= 2) {
+              finishJump();
+              return;
+            }
+          }
+        }
+
+        if (forceFinish) {
+          if (viewportEl && bestTarget) {
+            scrollTargetIntoViewport(viewportEl, bestTarget, {
+              center: Boolean(hlEl),
+              behavior: "auto",
+            });
+          }
+          finishJump();
+        }
+      } catch (err) {
+        console.warn("[PdfCitationManager] scrollToPage warning:", err);
+      }
+    };
+
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      if (disposed) return;
+      raf2 = window.requestAnimationFrame(() => {
+        if (disposed) return;
+        localRafDrained = true;
+        tickJump(false);
+      });
+    });
+
+    tickJump(false);
+
+    const unsubLayout = scrollProvides?.onLayoutReady?.((event) => {
+      if (event.documentId === documentId) {
+        mountStateRef.current.layoutReady = true;
+        mountStateRef.current.layoutReadyAt = Date.now();
+        window.requestAnimationFrame(() => tickJump(false));
+      }
+    });
+
+    const intervalId = window.setInterval(() => tickJump(false), 140);
+    const safetyId = window.setTimeout(() => tickJump(true), 4000);
 
     return () => {
-      clearTimeout(retryTimer);
+      disposed = true;
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      unsubLayout?.();
+      window.clearInterval(intervalId);
+      window.clearTimeout(safetyId);
     };
   }, [
     activeTarget,
+    documentId,
     backendDocumentId,
-    scroll,
-    setHighlight,
-    clearHighlight,
+    docState?.scale,
+    viewportElementRef,
+    scrollProvides,
     consumeActiveTarget,
   ]);
 
@@ -1207,7 +1510,8 @@ function CitationHighlightLayer({
   renderedWidth: number;
   renderedHeight: number;
 }) {
-  const { activeHighlight } = useCitationNavigation();
+  const viewportElementRef = useViewportElement();
+  const { activeHighlight, activeTarget } = useCitationNavigation();
   const docState = useDocumentState(documentId);
   const firstBoxRef = useRef<HTMLDivElement | null>(null);
 
@@ -1219,28 +1523,41 @@ function CitationHighlightLayer({
       activeHighlight.bboxes.length > 0
   );
 
-  // Bước 2: Cuộn thẳng tới DOM của Khung Highlight đầu tiên bằng scrollIntoView
+  // Bước 2: Căn giữa khung Highlight đầu tiên trong Viewport (không gọi global scrollIntoView để tránh xung đột cuộn)
   useEffect(() => {
     if (!isCurrentPage) return;
 
     const scrollToHighlight = () => {
+      const viewportEl = viewportElementRef?.current ?? null;
       const el =
         firstBoxRef.current ||
-        document.querySelector<HTMLElement>('[data-active-citation-highlight="true"]');
-      if (el) {
-        el.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-          inline: "nearest",
-        });
-      }
+        viewportEl?.querySelector<HTMLElement>(
+          '[data-active-citation-highlight="true"]'
+        ) ||
+        document.querySelector<HTMLElement>(
+          '[data-active-citation-highlight="true"]'
+        );
+      if (!el || !viewportEl) return;
+
+      const isColdTargetPending = Boolean(
+        activeTarget && activeTarget.documentId === backendDocumentId
+      );
+      scrollTargetIntoViewport(viewportEl, el, {
+        center: true,
+        behavior: isColdTargetPending ? "auto" : "smooth",
+      });
     };
 
-    // Chờ trang hoàn tất paint/layout và sau retryTimer (80ms) của Bước 1 để không bị ghi đè cuộn
     const timer = setTimeout(scrollToHighlight, 160);
 
     return () => clearTimeout(timer);
-  }, [isCurrentPage, activeHighlight]);
+  }, [
+    isCurrentPage,
+    activeHighlight,
+    activeTarget,
+    backendDocumentId,
+    viewportElementRef,
+  ]);
 
   if (!isCurrentPage || !activeHighlight) {
     return null;
@@ -2183,12 +2500,6 @@ export default function DocumentPdfViewer({
 
                     {isLoaded && (
                       <>
-                        {/* Quản lý sự kiện Nhảy trang RAG & Highlight */}
-                        <PdfCitationManager
-                          documentId={activeDocumentId}
-                          backendDocumentId={document.id}
-                        />
-
                         {/* Thanh công cụ hợp nhất duy nhất ở trên cùng */}
                         <PdfToolbar
                           documentId={activeDocumentId}
@@ -2239,6 +2550,11 @@ export default function DocumentPdfViewer({
                               backgroundColor: "transparent",
                             }}
                           >
+                            {/* Quản lý sự kiện Nhảy trang RAG & Highlight bên trong Viewport để truy cập viewport DOM */}
+                            <PdfCitationManager
+                              documentId={activeDocumentId}
+                              backendDocumentId={document.id}
+                            />
                             <PdfWorkspaceContextBridge
                               documentId={activeDocumentId}
                               backendDocumentId={document.id}

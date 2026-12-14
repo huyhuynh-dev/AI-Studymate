@@ -27,14 +27,30 @@ export const manageWorkspaceAndJobsInputSchema = z.object({
     ),
   navigationTarget: z
     .object({
-      page: z.enum(['home', 'subject', 'conversation', 'profile']).optional(),
-      subjectId: z.string().optional(),
-      conversationId: z.string().optional(),
+      page: z
+        .enum(['home', 'subject', 'conversation', 'profile'])
+        .optional()
+        .describe(
+          'Trang đích. Dùng "conversation" (hoặc bỏ trống khi truyền tab) để chuyển tab/tài nguyên trong phiên học hiện tại.',
+        ),
+      subjectId: z
+        .string()
+        .optional()
+        .describe(
+          'UUID môn học đích (tuyệt đối KHÔNG truyền tên môn học). Bỏ trống nếu đang chuyển tab trong phiên học hiện tại.',
+        ),
+      conversationId: z
+        .string()
+        .optional()
+        .describe(
+          'UUID phiên học đích (tuyệt đối KHÔNG truyền tiêu đề phiên học). Bỏ trống để dùng phiên học hiện tại.',
+        ),
       tab: z
         .enum(['documents', 'summary', 'flashcard', 'quiz', 'analytics'])
-        .optional(),
+        .optional()
+        .describe('Tab cần mở trong phiên học (documents, summary, flashcard, quiz, analytics).'),
       resourceType: z.enum(['document', 'summary', 'deck', 'quiz']).optional(),
-      resourceId: z.string().optional(),
+      resourceId: z.string().optional().describe('UUID tài nguyên cụ thể cần mở.'),
     })
     .optional()
     .describe('Đích điều hướng trên giao diện (dùng cho navigate).'),

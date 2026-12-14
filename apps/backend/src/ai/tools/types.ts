@@ -275,6 +275,7 @@ export interface SearchInternetToolOutput {
   totalResults: number;
   results: SearchInternetResultItem[];
   message?: string;
+  error?: boolean;
 }
 
 export type SearchInternetCallback = (
@@ -292,6 +293,7 @@ export type SearchInternetCallback = (
     previewSnippet: string;
   }>;
   message?: string;
+  error?: boolean;
 }>;
 
 // ── Tool 6: extractWebPage (Tavily Extract API) ──

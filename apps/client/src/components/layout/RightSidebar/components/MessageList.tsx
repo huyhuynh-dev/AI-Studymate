@@ -7,6 +7,7 @@ import { ASSISTANT_NAME } from "../constants";
 import type { AgentStatusEvent, ChatMessage } from "../types";
 import { localizeAgentActivityText } from "../utils/agent-activity.helper";
 import { AiMessage } from "./AiMessage";
+import { InlineMathMarkdown } from "./MarkdownRenderer";
 import { UserMessage } from "./UserMessage";
 
 interface MessageListProps {
@@ -173,7 +174,9 @@ export function MessageList({
                                 aria-hidden="true"
                                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#777587] group-hover:text-[#4F46E5] dark:group-hover:text-[#A5B4FC]"
                               />
-                              <span className="leading-snug">{item}</span>
+                              <span className="leading-snug">
+                                <InlineMathMarkdown content={item} />
+                              </span>
                             </button>
                           ))}
                         </div>

@@ -1,7 +1,21 @@
 import { axiosClient } from "@/lib/axios.client";
 import { blobToBase64 } from "@/services/documents.api";
+import type { WorkspaceActionEvent, WorkspaceSyncEvent } from "@/lib/workspace-sync";
 import type { UIMessage } from "ai";
 import type { ChatSession } from "@/hooks/useChatSessions";
+
+export interface UndoAgentActionResponse {
+  ok?: boolean;
+  alreadyUndone?: boolean;
+  actionLogId?: string;
+  resourceType?: string;
+  resourceIds?: string[];
+  conversationId?: string | null;
+  success?: boolean;
+  message?: string;
+  syncEvents?: WorkspaceSyncEvent[];
+  workspaceActions?: WorkspaceActionEvent[];
+}
 
 export interface CreateChatSessionParams {
   conversation_id: string;
@@ -174,11 +188,10 @@ export const chatSessionsApi = {
    */
   async undoAgentAction(
     actionLogId: string,
-  ): Promise<{ success: boolean; message?: string }> {
-    const response = await axiosClient.post<{
-      success: boolean;
-      message?: string;
-    }>(`/chat-agent/actions/${actionLogId}/undo`);
+  ): Promise<UndoAgentActionResponse> {
+    const response = await axiosClient.post<UndoAgentActionResponse>(
+      `/chat-agent/actions/${actionLogId}/undo`,
+    );
     return response.data;
   },
 

@@ -521,7 +521,8 @@ export default function ConversationPage({ params }: ConversationPageProps) {
         targetTab === "documents" ||
         targetTab === "summary" ||
         targetTab === "flashcard" ||
-        targetTab === "quiz"
+        targetTab === "quiz" ||
+        targetTab === "analytics"
       ) {
         clearTabUnseen(targetTab);
         setFocusMode(false);

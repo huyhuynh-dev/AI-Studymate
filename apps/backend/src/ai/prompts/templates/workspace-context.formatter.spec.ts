@@ -71,6 +71,8 @@ describe('workspace-context.formatter & ephemeral injection', () => {
     const rendered = renderEphemeralUiContextBlock(ctx);
     expect(rendered).toContain('<current_ui_context trust="application_verified" scope="turn_only">');
     expect(rendered.endsWith('</current_ui_context>')).toBe(true);
+    expect(rendered).toContain('(subjectId: "sub-1")');
+    expect(rendered).toContain('(conversationId: "conv-1")');
     expect(rendered).toContain('Active Tab: documents (Documents Tab)');
     expect(rendered).toContain('Viewing PDF "Chuong_2_Cay_AVL.pdf" (documentId: "doc-1") | Page 12 of 45');
     expect(rendered).toContain('Side-Panel Source Reader: "Tai_lieu_tham_khao.pdf"');

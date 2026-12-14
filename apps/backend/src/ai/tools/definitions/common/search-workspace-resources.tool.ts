@@ -14,16 +14,15 @@ export const searchWorkspaceResourcesInputSchema = z.object({
     .max(200)
     .optional()
     .describe(
-      'Search keyword matching titles, filenames, or descriptions (case-insensitive). Omit to list recent resources in the selected scope.',
+      'Search keyword(s) matching titles, filenames, descriptions, or document/note text (multi-word queries require all tokens to match across fields, case-insensitive). Omit to list recent resources in the selected scope.',
     ),
   resourceTypes: z
     .array(z.enum(['document', 'note', 'deck', 'quiz', 'conversation']))
     .min(1)
     .max(5)
     .optional()
-    .default(['document', 'note', 'deck', 'quiz'])
     .describe(
-      'Which resource types to search. Include "conversation" when the student looks for past study sessions/topics across subjects.',
+      'Which resource types to search. When omitted, defaults to documents, notes, decks, and quizzes (and automatically includes "conversation" when scope is "subject" or "all").',
     ),
   scope: z
     .enum(['conversation', 'subject', 'all'])

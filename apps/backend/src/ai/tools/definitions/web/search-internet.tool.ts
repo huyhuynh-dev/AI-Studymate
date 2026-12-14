@@ -48,7 +48,7 @@ export const searchInternetInputSchema = z.object({
     .boolean()
     .default(false)
     .describe(
-      'Set to true when the query contains technical terms or identifiers requiring an exact match.',
+      'Set to true ONLY when the query contains an explicit double-quoted phrase (e.g., \'"Node.js" Event Loop\'). Keep false for standard keyword queries.',
     ),
 });
 
@@ -69,6 +69,7 @@ export function toSearchInternetLightweightOutput(
     domains,
     citationIds: (output.results || []).map((r) => r.citationId),
     message: output.message,
+    ...(output.error ? { error: true } : {}),
   };
 }
 
@@ -125,6 +126,7 @@ export function createSearchInternetTool(
         totalResults: mappedResults.length,
         results: mappedResults,
         message: response.message,
+        ...(response.error ? { error: true } : {}),
       };
 
       if (toolCallId && tracker) {

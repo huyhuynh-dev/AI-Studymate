@@ -726,9 +726,8 @@ export class WorkspaceL2ReadService {
     const hiddenCardId = hideGuardActive
       ? ctx.workspaceContext?.flashcardView?.studyState?.currentCardId
       : undefined;
-    const shouldRedactHiddenCard = Boolean(
-      hiddenCardId && input.allowRevealCurrentCard !== true,
-    );
+    // Khóa cứng bảo vệ Active Recall: luôn che mặt sau thẻ đang ẩn đáp án, không cho tool mở khóa qua tham số LLM
+    const shouldRedactHiddenCard = Boolean(hideGuardActive && hiddenCardId);
 
     const safeOffset = Math.max(0, Math.floor(input.offset ?? 0));
     const safeLimit = Math.min(25, Math.max(1, Math.floor(input.limit ?? 15)));
@@ -765,11 +764,6 @@ export class WorkspaceL2ReadService {
       const isHiddenTarget = Boolean(
         shouldRedactHiddenCard && card.id === hiddenCardId,
       );
-      const isRevealedOnRequest = Boolean(
-        hideGuardActive &&
-          card.id === hiddenCardId &&
-          input.allowRevealCurrentCard === true,
-      );
 
       return {
         cardId: card.id,
@@ -782,7 +776,6 @@ export class WorkspaceL2ReadService {
           ? '[ANSWER_HIDDEN_BY_STUDY_GUARD]'
           : htmlToCleanText(card.back_text, 500),
         answerHidden: isHiddenTarget,
-        ...(isRevealedOnRequest ? { answerRevealedOnRequest: true } : {}),
       };
     });
 
@@ -820,7 +813,9 @@ export class WorkspaceL2ReadService {
     const requestedTypes: WorkspaceSearchResourceType[] =
       Array.isArray(input.resourceTypes) && input.resourceTypes.length > 0
         ? [...new Set(input.resourceTypes)]
-        : ['document', 'note', 'deck', 'quiz'];
+        : scope === 'subject' || scope === 'all'
+          ? ['document', 'note', 'deck', 'quiz', 'conversation']
+          : ['document', 'note', 'deck', 'quiz'];
 
     let resolvedSubjectId =
       ctx.subjectId ?? ctx.workspaceContext?.location.subjectId;

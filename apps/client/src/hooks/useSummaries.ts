@@ -495,5 +495,8 @@ export function useSummaries(conversationId?: string | null) {
     exportPdf,
     renameSummary,
     deleteSummary,
+    refreshSummaries: useCallback(async () => {
+      await mutate();
+    }, [mutate]),
   };
 }
