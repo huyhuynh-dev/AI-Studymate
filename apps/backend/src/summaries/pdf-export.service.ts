@@ -51,13 +51,9 @@ export class PdfExportService {
             day: 'numeric',
         });
 
-        let bodyHtml = '';
-
-        if (Array.isArray(blocks)) {
-            for (const block of blocks) {
-                bodyHtml += this.renderBlockToHtml(block);
-            }
-        }
+        const bodyHtml = Array.isArray(blocks)
+            ? this.renderBlocksToHtml(blocks)
+            : '';
 
         return `<!DOCTYPE html>
 <html lang="vi">
@@ -69,7 +65,7 @@ export class PdfExportService {
     
     @page {
       size: A4;
-      margin: 18mm 15mm 20mm 15mm;
+      margin: 18mm 15mm 24mm 15mm;
     }
 
     * {
@@ -123,7 +119,7 @@ export class PdfExportService {
     }
 
     .content-area {
-      padding: 0 4px;
+      padding: 0 4px 8px 4px;
     }
 
     h1 {
@@ -163,6 +159,11 @@ export class PdfExportService {
     ul, ol {
       margin-left: 22px;
       margin-bottom: 12px;
+    }
+
+    li > ul, li > ol {
+      margin-top: 6px;
+      margin-bottom: 4px;
     }
 
     li {
@@ -341,19 +342,6 @@ export class PdfExportService {
     .strike {
       text-decoration: line-through;
     }
-
-    .footer {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      font-size: 10px;
-      color: #94A3B8;
-      display: flex;
-      justify-content: space-between;
-      border-top: 1px solid #F1F5F9;
-      padding-top: 6px;
-    }
   </style>
 </head>
 <body>
@@ -368,19 +356,58 @@ export class PdfExportService {
   <div class="content-area">
     ${bodyHtml}
   </div>
-
-  <div class="footer">
-    <span>AI StudyMate Platform</span>
-    <span>Trang ghi chú học tập</span>
-  </div>
 </body>
 </html>`;
+    }
+
+    /**
+     * Render danh sách BlockNote HTML và gom các khối danh sách liên tiếp (`bulletListItem`, `numberedListItem`)
+     * vào chung một thẻ `<ul>` / `<ol>` để đánh số tuần tự chuẩn (1, 2, 3...) thay vì lặp lại `1.`.
+     */
+    private renderBlocksToHtml(blocks: any[]): string {
+        if (!Array.isArray(blocks) || blocks.length === 0) {
+            return '';
+        }
+
+        const chunks: string[] = [];
+        let pendingListType: 'bulletListItem' | 'numberedListItem' | null = null;
+        let pendingListItems: string[] = [];
+
+        const flushPendingList = () => {
+            if (!pendingListType || pendingListItems.length === 0) return;
+            const tag = pendingListType === 'bulletListItem' ? 'ul' : 'ol';
+            chunks.push(`<${tag}>${pendingListItems.join('')}</${tag}>`);
+            pendingListType = null;
+            pendingListItems = [];
+        };
+
+        for (const block of blocks) {
+            const type = block?.type || 'paragraph';
+            if (type === 'bulletListItem' || type === 'numberedListItem') {
+                if (pendingListType && pendingListType !== type) {
+                    flushPendingList();
+                }
+                pendingListType = type;
+                const contentHtml = this.renderInlineContent(block?.content);
+                const childrenHtml = Array.isArray(block?.children) && block.children.length > 0
+                    ? this.renderBlocksToHtml(block.children)
+                    : '';
+                pendingListItems.push(`<li>${contentHtml}${childrenHtml}</li>`);
+                continue;
+            }
+
+            flushPendingList();
+            chunks.push(this.renderBlockToHtml(block));
+        }
+
+        flushPendingList();
+        return chunks.join('');
     }
 
     private renderBlockToHtml(block: any): string {
         const type = block?.type || 'paragraph';
         const childrenHtml = Array.isArray(block?.children) && block.children.length > 0
-            ? block.children.map((child: any) => this.renderBlockToHtml(child)).join('')
+            ? this.renderBlocksToHtml(block.children)
             : '';
 
         switch (type) {
@@ -573,9 +600,17 @@ export class PdfExportService {
             const pdfUint8Array = await page.pdf({
                 format: 'A4',
                 printBackground: true,
+                displayHeaderFooter: true,
+                headerTemplate: '<div></div>',
+                footerTemplate: `
+                  <div style="width:100%;margin:0 15mm;padding-top:6px;border-top:1px solid #E2E8F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:9px;color:#94A3B8;display:flex;justify-content:space-between;align-items:center;">
+                    <span>AI StudyMate Platform</span>
+                    <span>Trang <span class="pageNumber"></span> / <span class="totalPages"></span></span>
+                  </div>
+                `,
                 margin: {
                     top: '18mm',
-                    bottom: '20mm',
+                    bottom: '24mm',
                     left: '15mm',
                     right: '15mm',
                 },

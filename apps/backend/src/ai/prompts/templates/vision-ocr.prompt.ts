@@ -42,6 +42,30 @@ Segment the digitized knowledge (from \`extracted_markdown\`, plus \`visual_desc
   6. \`has_image\`: \`true\` if the chunk includes a non-empty visual description of a figure, chart, or illustration.
 </task_3_chunking>`;
 
+export function buildVisionOcrJsonFallbackInstruction(): string {
+  return [
+    'IMPORTANT OUTPUT FORMAT: Return ONLY one valid JSON object matching the exact structure below (no prose outside the JSON):',
+    '{',
+    '  "image_category": "document_photo" | "diagram_chart" | "code_screenshot" | "natural_image" | "mixed",',
+    '  "title_or_topic": "Concise title in Vietnamese",',
+    '  "extracted_markdown": "Verbatim Markdown/LaTeX/code/table text or empty string",',
+    '  "visual_description": "Concise Vietnamese description of non-text figures only, or empty string",',
+    '  "contains_table": boolean,',
+    '  "contains_formula_or_code": boolean,',
+    '  "chunks": [',
+    '    {',
+    '      "content": "Contextualized chunk with headings",',
+    '      "raw_content": "Clean chunk body",',
+    '      "headings": ["Heading"],',
+    '      "chunk_type": "text" | "table" | "code" | "formula" | "image_desc" | "mixed",',
+    '      "has_table": boolean,',
+    '      "has_image": boolean',
+    '    }',
+    '  ]',
+    '}',
+  ].join('\n');
+}
+
 export const visionOcrPrompt: PromptTemplate<PromptPayloadMap['VISION_OCR']> = {
   system: VISION_OCR_PROMPT,
   renderUser: ({ fileName }) => {

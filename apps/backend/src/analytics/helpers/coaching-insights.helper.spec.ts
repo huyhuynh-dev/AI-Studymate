@@ -274,4 +274,58 @@ describe('coaching-insights.helper', () => {
     expect(insights.some((i) => i.tone === 'positive')).toBe(true);
     expect(EvaluationStatusEnum.correct).toBe('correct');
   });
+
+  it('preserves uppercase acronyms like AI in top_attention inline reason', () => {
+    const headline = buildHeadlineMetrics({
+      documentMasteries: docMasteries,
+      trueRetention: {
+        value: null,
+        deltaVsPrev: null,
+        sampleSize: 0,
+        minSampleSize: 20,
+        label: 'insufficient_data',
+        explanation: 'Chưa đủ dữ liệu',
+      },
+      habit: {
+        daysStudiedThisWeek: 1,
+        weekDaysMask: [false, false, false, false, false, false, true],
+        minutesThisWeek: 10,
+        minutesLastWeek: 0,
+        streakDays: 1,
+        studiedToday: true,
+      },
+      readiness: null,
+    });
+
+    const insights = buildCoachingInsights({
+      headline,
+      attentionItems: [
+        {
+          id: 'att-ai',
+          sectionTitle: '5.1 Algorithmic Complexity Comparison',
+          title: '5.1 Algorithmic Complexity Comparison',
+          conversationId: 'conv-1',
+          conversationTitle: 'Buổi 1',
+          documentId: 'doc-1',
+          documentName: 'SamplePDF.pdf',
+          pageNumbers: [3],
+          chunkIds: ['chk-1'],
+          reasons: ['Hỏi AI 6 lần'],
+          masteryScore: 52,
+          confidence: 'low',
+          severity: 'medium',
+          priorityScore: 70,
+          recommendedAction: 'targeted_quiz',
+        } as unknown as Parameters<typeof buildCoachingInsights>[0]['attentionItems'][number],
+      ],
+      quizRetakeGains: [],
+      bloomMastery: { levels: [], untaggedCount: 0 },
+      matchedPointsStrengths: [],
+      questionTypeGap: { objectiveAvgPct: null, essayAvgPct: null },
+      dueNowCount: 0,
+    });
+
+    const topInsight = insights.find((i) => i.ruleId === 'top_attention');
+    expect(topInsight?.message).toContain('(hỏi AI 6 lần)');
+  });
 });

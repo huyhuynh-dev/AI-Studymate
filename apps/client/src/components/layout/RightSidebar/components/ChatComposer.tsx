@@ -31,6 +31,7 @@ interface ChatComposerProps {
 
   attachedFiles: AttachedFile[];
   onRemoveFile: (id: string) => void;
+  onRetryFile?: (id: string) => void;
   onSelectLocalFile: () => void;
   onPasteFiles?: (files: File[]) => void;
   availableDocs?: WorkspaceDoc[];
@@ -45,6 +46,7 @@ interface ChatComposerProps {
   contextTitle?: string;
   /** Khóa ngữ cảnh để tự động hủy ghi âm khi đổi phiên/cuộc trò chuyện */
   voiceResetKey?: string | null;
+  /** Thanh ngữ cảnh hợp nhất gắn ở đỉnh bên trong khung Composer */
   /** Thanh ngữ cảnh hợp nhất gắn ở đỉnh bên trong khung Composer */
   topContextSlot?: React.ReactNode;
   /** Trạng thái AI đang stream để đổi nút Gửi sang nút Dừng */
@@ -63,6 +65,7 @@ export function ChatComposer({
   disabled = false,
   attachedFiles,
   onRemoveFile,
+  onRetryFile,
   onSelectLocalFile,
   onPasteFiles,
   availableDocs = [],
@@ -133,10 +136,14 @@ export function ChatComposer({
   const isAnyFilePending = attachedFiles.some(
     (f) => f.status === "uploading" || f.status === "processing"
   );
+  const failedFiles = attachedFiles.filter((f) => f.status === "error");
+  const hasFailedFiles = failedFiles.length > 0;
+  const isAttachmentBlocked = isAnyFilePending || hasFailedFiles;
 
   const canSend =
     (value.trim().length > 0 || attachedFiles.length > 0) &&
     !disabled &&
+    !isAttachmentBlocked &&
     voiceStatus === "idle";
 
   const syncTextareaHeight = useCallback(() => {
@@ -379,10 +386,42 @@ export function ChatComposer({
           <div className="mb-2 flex flex-wrap gap-1.5">
             {contextLabel && <ContextChip label={contextLabel} title={contextTitle} />}
             {attachedFiles.map((f) => (
-              <FileChip key={f.id} file={f} onRemove={onRemoveFile} />
+              <FileChip
+                key={f.id}
+                file={f}
+                onRemove={onRemoveFile}
+                onRetry={onRetryFile}
+              />
             ))}
           </div>
         )}
+
+        {hasFailedFiles ? (
+          <div
+            role="alert"
+            className="mb-2 flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50/90 px-2.5 py-1.5 text-[11px] leading-snug text-[#BA1A1A] dark:border-rose-500/25 dark:bg-rose-950/35 dark:text-rose-300"
+          >
+            <AlertCircle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Không thể gửi vì tệp{" "}
+              <strong className="font-semibold">
+                {failedFiles.map((f) => f.name).join(", ")}
+              </strong>{" "}
+              gặp lỗi{failedFiles[0]?.errorMessage ? `: ${failedFiles[0].errorMessage}` : ""}. Vui lòng bấm{" "}
+              <strong className="font-semibold">Thử lại</strong> hoặc gỡ tệp lỗi.
+            </span>
+          </div>
+        ) : isAnyFilePending ? (
+          <div
+            role="status"
+            className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-200/80 bg-amber-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+          >
+            <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              Tệp đính kèm đang tải lên hoặc trích xuất dữ liệu — nút Gửi sẽ mở khóa sau khi hoàn tất.
+            </span>
+          </div>
+        ) : null}
 
         {voiceError && (
           <div
@@ -467,8 +506,10 @@ export function ChatComposer({
                   title={
                     disabled
                       ? "Đang gửi tin nhắn…"
+                      : hasFailedFiles
+                      ? "Không thể gửi khi có tệp đính kèm bị lỗi (hãy thử lại hoặc gỡ tệp)"
                       : isAnyFilePending
-                      ? "Gửi (sẽ tự động gửi khi tài liệu xử lý xong)"
+                      ? "Đang tải lên/xử lý tệp đính kèm, vui lòng chờ…"
                       : "Gửi (Enter)"
                   }
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[#4F46E5] focus-visible:outline-offset-2 ${

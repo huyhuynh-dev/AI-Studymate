@@ -3,29 +3,26 @@
 import { useState, useCallback } from 'react';
 import useSWR from 'swr';
 import { flashcardApi } from '@/services/flashcard.api';
+import { extractClientApiError } from '@/lib/api-error.helper';
 import { workspaceSwrKeys } from '@/lib/workspace-sync';
 import type { CardDraft, Flashcard, Rating } from '@/components/conversations/FlashcardTab/types';
 
-function extractFlashcardErrorMessage(err: unknown, fallback: string): string {
-  const axiosMsg =
-    typeof err === 'object' && err !== null && 'response' in err
-      ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
-      : undefined;
-  return axiosMsg || (err instanceof Error ? err.message : undefined) || fallback;
-}
+const EMPTY_CARDS: Flashcard[] = [];
 
 export function useFlashcards(deckId?: string | null) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const swrKey = deckId ? workspaceSwrKeys.flashcards(deckId) : null;
 
-  const { data: cards = [], error, isLoading, mutate } = useSWR<Flashcard[]>(
+  const { data, error, isLoading, mutate } = useSWR<Flashcard[]>(
     swrKey,
     () => flashcardApi.getByDeckId(deckId!),
     {
       revalidateOnFocus: false,
     }
   );
+  const cards = data ?? EMPTY_CARDS;
+  const hasLoaded = data !== undefined;
 
   const clearError = useCallback(() => setErrorMessage(null), []);
 
@@ -38,7 +35,7 @@ export function useFlashcards(deckId?: string | null) {
         await mutate([...createdList, ...cards], false);
         return createdList;
       } catch (err: unknown) {
-        setErrorMessage(extractFlashcardErrorMessage(err, 'Không thể tạo thẻ ghi nhớ'));
+        setErrorMessage(extractClientApiError(err, 'Không thể tạo thẻ ghi nhớ'));
         throw err;
       }
     },
@@ -58,7 +55,7 @@ export function useFlashcards(deckId?: string | null) {
         await mutate([...allCreated, ...cards], false);
         return allCreated;
       } catch (err: unknown) {
-        setErrorMessage(extractFlashcardErrorMessage(err, 'Không thể tạo danh sách thẻ'));
+        setErrorMessage(extractClientApiError(err, 'Không thể tạo danh sách thẻ'));
         throw err;
       }
     },
@@ -76,7 +73,7 @@ export function useFlashcards(deckId?: string | null) {
         );
         return updated;
       } catch (err: unknown) {
-        setErrorMessage(extractFlashcardErrorMessage(err, 'Không thể cập nhật thẻ'));
+        setErrorMessage(extractClientApiError(err, 'Không thể cập nhật thẻ'));
         throw err;
       }
     },
@@ -94,7 +91,7 @@ export function useFlashcards(deckId?: string | null) {
         );
         return true;
       } catch (err: unknown) {
-        setErrorMessage(extractFlashcardErrorMessage(err, 'Không thể xóa thẻ'));
+        setErrorMessage(extractClientApiError(err, 'Không thể xóa thẻ'));
         throw err;
       }
     },
@@ -112,7 +109,7 @@ export function useFlashcards(deckId?: string | null) {
         );
         return updated;
       } catch (err: unknown) {
-        setErrorMessage(extractFlashcardErrorMessage(err, 'Không thể lưu kết quả ôn tập'));
+        setErrorMessage(extractClientApiError(err, 'Không thể lưu kết quả ôn tập'));
         throw err;
       }
     },
@@ -121,6 +118,7 @@ export function useFlashcards(deckId?: string | null) {
 
   return {
     cards,
+    hasLoaded,
     isLoading,
     error: error || errorMessage,
     errorMessage,

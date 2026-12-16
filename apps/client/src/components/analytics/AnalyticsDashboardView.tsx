@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
+import { createSafeDynamic } from '@/components/ui/DynamicChunkBoundary';
 import { useWorkspaceContextStore } from '@/contexts/WorkspaceContextProvider';
 import type {
   ConversationAnalyticsResponse,
@@ -21,15 +21,14 @@ import AttentionSectionList from '@/components/analytics/AttentionSectionList';
 import ProgressTrendSection from '@/components/analytics/ProgressTrendSection';
 import KnowledgeMapSection from '@/components/analytics/KnowledgeMapSection';
 
-const AdvancedAnalyticsSection = dynamic(
-  () => import('@/components/analytics/AdvancedAnalyticsSection'),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-44 w-full animate-pulse motion-reduce:animate-none rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922]" />
-    ),
-  }
-);
+const AdvancedAnalyticsSection = createSafeDynamic({
+  loader: () => import('@/components/analytics/AdvancedAnalyticsSection'),
+  loading: () => (
+    <div className="h-44 w-full animate-pulse motion-reduce:animate-none rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922]" />
+  ),
+  errorTitle: 'Không thể tải phần chi tiết nâng cao',
+  compact: true,
+});
 
 export interface AnalyticsDashboardViewProps {
   mode: 'conversation' | 'subject';

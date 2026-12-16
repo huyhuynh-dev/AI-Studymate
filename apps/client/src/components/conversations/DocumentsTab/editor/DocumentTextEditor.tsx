@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { DocumentItem, DocumentStatus } from '@/types';
 import { documentsApi, extractDocumentApiError } from '@/services/documents.api';
+import { subscribeWorkspaceSync } from '@/lib/workspace-sync';
 import {
   getWebSourceDomain,
   getWebSourceUrl,
@@ -122,6 +123,10 @@ export default function DocumentTextEditor({
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const [externalUpdateBanner, setExternalUpdateBanner] = useState<{
+    message: string;
+    deleted?: boolean;
+  } | null>(null);
   const [dismissedCitationKey, setDismissedCitationKey] = useState<string | null>(null);
   const [scrollToCitationNonce, setScrollToCitationNonce] = useState(0);
   const [resolvedInfo, setResolvedInfo] = useState<{
@@ -191,9 +196,11 @@ export default function DocumentTextEditor({
   const conflictRef = useRef(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onDocumentUpdatedRef = useRef(onDocumentUpdated);
+  const onNotifyRef = useRef(onNotify);
 
   useEffect(() => {
     onDocumentUpdatedRef.current = onDocumentUpdated;
+    onNotifyRef.current = onNotify;
   });
 
   useEffect(() => {
@@ -212,6 +219,7 @@ export default function DocumentTextEditor({
     }
     setLoadError(null);
     setConflictMessage(null);
+    setExternalUpdateBanner(null);
     conflictRef.current = false;
     queuedSaveRef.current = false;
     setSaveError(null);
@@ -273,6 +281,49 @@ export default function DocumentTextEditor({
   );
 
   const isDirty = !readOnly && content !== savedContent;
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const loadContentRef = useRef(loadContent);
+  loadContentRef.current = loadContent;
+
+  useEffect(() => {
+    if (!document.conversation_id) return;
+
+    const unsubscribe = subscribeWorkspaceSync(
+      document.conversation_id,
+      ['document'],
+      (event) => {
+        if (event.entityId !== document.id) return;
+
+        if (event.action === 'deleted') {
+          setExternalUpdateBanner({
+            message:
+              'Tài liệu này vừa bị xóa bởi AI hoặc thao tác hoàn tác.',
+            deleted: true,
+          });
+          return;
+        }
+
+        if (!isDirtyRef.current && !inFlightSaveRef.current) {
+          void loadContentRef.current(false).then(() => {
+            onNotifyRef.current?.(
+              'success',
+              'Nội dung tài liệu vừa được đồng bộ theo bản cập nhật mới từ AI.',
+            );
+          });
+          return;
+        }
+
+        setExternalUpdateBanner({
+          message:
+            'Có bản cập nhật mới từ AI — nội dung bạn đang chỉnh sửa vẫn được giữ nguyên.',
+          deleted: false,
+        });
+      },
+    );
+
+    return unsubscribe;
+  }, [document.conversation_id, document.id]);
 
   useBeforeUnloadWarning(isDirty && !compactReaderMode);
 
@@ -794,6 +845,43 @@ export default function DocumentTextEditor({
               <span>Tải tệp đầy đủ</span>
             </button>
           )}
+        </div>
+      )}
+
+      {externalUpdateBanner && !conflictMessage && (
+        <div
+          role="status"
+          className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs ${
+            externalUpdateBanner.deleted
+              ? 'border-rose-500/25 bg-rose-500/[0.09] text-rose-700 dark:text-rose-300'
+              : 'border-indigo-500/25 bg-indigo-500/[0.08] text-indigo-800 dark:text-indigo-200'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="[overflow-wrap:anywhere]">
+              {externalUpdateBanner.message}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!externalUpdateBanner.deleted && (
+              <button
+                type="button"
+                onClick={() => void loadContent(false)}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 text-xs font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Tải lại bản mới</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setExternalUpdateBanner(null)}
+              className="inline-flex h-7 items-center rounded-lg px-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
         </div>
       )}
 

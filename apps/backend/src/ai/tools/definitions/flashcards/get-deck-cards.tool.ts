@@ -40,7 +40,7 @@ export const getDeckCardsInputSchema = z.object({
     .optional()
     .default(false)
     .describe(
-      'Set to true ONLY when [GUARD: FLASHCARD_ANSWER_HIDDEN] is active AND the student explicitly asks to reveal the answer of the currently hidden study card. Keep false (default) when giving hints or browsing.',
+      'Deprecated/ignored while [GUARD: FLASHCARD_ANSWER_HIDDEN] is active: backText of an unflipped study card is strictly redacted on the backend to protect Active Recall.',
     ),
   offset: z.number().int().min(0).optional().default(0),
   limit: z
@@ -79,7 +79,7 @@ export function createGetDeckCardsTool(
 ) {
   return tool({
     description:
-      'Read flashcards (front, back, card type, SRS state, due date) inside a Flashcard Deck, with optional filtering and pagination. Use when the student asks to inspect cards in a deck, find duplicate cards, or get a hint/explanation for a card they are studying. Respects [GUARD: FLASHCARD_ANSWER_HIDDEN] by hiding backText of unflipped study cards unless allowRevealCurrentCard=true is explicitly requested. NEVER use searchDocumentChunks to inspect flashcards, and NEVER use createFlashcards just to read existing cards.',
+      'Read flashcards (front, back, card type, SRS state, due date) inside a Flashcard Deck, with optional filtering and pagination. Use when the student asks to inspect cards in a deck, find duplicate cards, or get a hint/explanation for a card they are studying. Strictly enforces [GUARD: FLASHCARD_ANSWER_HIDDEN] by always hiding backText of unflipped study cards on the backend. NEVER use searchDocumentChunks to inspect flashcards, and NEVER use createFlashcards just to read existing cards.',
     inputSchema: getDeckCardsInputSchema,
     execute: async (input, { toolCallId }): Promise<GetDeckCardsToolOutput> => {
       const output = await callback(input);
@@ -124,7 +124,7 @@ export function createGetDeckCardsTool(
         lines.push(`  Mặt trước: ${card.frontText}`);
         if (card.answerHidden) {
           lines.push(
-            `  Mặt sau: [ĐÃ ẨN BỞI STUDY GUARD — Chỉ đưa gợi ý cho mặt trước, không tiết lộ đáp án trừ khi người dùng yêu cầu mở]`,
+            `  Mặt sau: [ĐÃ ẨN BỞI STUDY GUARD — Chỉ đưa gợi ý tư duy/trí nhớ cho mặt trước; tuyệt đối không tiết lộ đáp án khi học viên chưa bấm Hiện đáp án]`,
           );
         } else {
           lines.push(`  Mặt sau: ${card.backText}`);

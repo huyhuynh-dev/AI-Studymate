@@ -13,6 +13,7 @@ import AuthSubmitButton from '@/components/auth/AuthSubmitButton';
 import AuthSwitchLink from '@/components/auth/AuthSwitchLink';
 import AuthCheckbox from '@/components/auth/AuthCheckbox';
 import { handleGoogleLogin, handleEmailLogin } from '@/services/auth.api';
+import { validateEmailFormat } from '@/lib/auth-validation';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -69,8 +70,9 @@ export default function LoginPage() {
     const trimmedEmail = email.trim();
 
     // Client-side quick validations
-    if (!trimmedEmail) {
-      setErrorMessage('Vui lòng nhập địa chỉ email của bạn.');
+    const emailError = validateEmailFormat(trimmedEmail);
+    if (emailError) {
+      setErrorMessage(emailError);
       return;
     }
 
@@ -172,7 +174,7 @@ export default function LoginPage() {
       <AuthDivider text="HOẶC TIẾP TỤC VỚI EMAIL" />
 
       {/* Form Submission */}
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* Apple Callout Feedback Banners */}
         {errorMessage && (
           <div

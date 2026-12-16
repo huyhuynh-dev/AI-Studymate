@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ActiveCitationTarget } from "@/contexts/CitationNavigationContext";
+import { useIsMobileViewport } from "@/hooks/useIsMobileViewport";
 
 const DEFAULT_SIDEBAR_WIDTH = 384;
 const MIN_SIDEBAR_WIDTH = 320;
@@ -11,11 +12,6 @@ function subscribeViewportWidth(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   window.addEventListener("resize", callback);
   return () => window.removeEventListener("resize", callback);
-}
-
-function getIsMobileViewport(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.innerWidth < 768;
 }
 
 function getMaxSidebarWidth(): number {
@@ -37,11 +33,7 @@ export function useSidebarResize({ sidePanelTarget }: UseSidebarResizeOptions) {
   const separatorRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
 
-  const isMobileViewport = useSyncExternalStore(
-    subscribeViewportWidth,
-    getIsMobileViewport,
-    () => false,
-  );
+  const isMobileViewport = useIsMobileViewport();
 
   const maxSidebarWidth = useSyncExternalStore(
     subscribeViewportWidth,

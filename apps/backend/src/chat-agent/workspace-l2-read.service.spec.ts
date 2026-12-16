@@ -447,7 +447,7 @@ describe('WorkspaceL2ReadService', () => {
       expect(res.cards[1].backText).toBe('O(1)');
     });
 
-    it('mở khóa backText khi allowRevealCurrentCard=true theo yêu cầu người dùng', async () => {
+    it('khóa cứng backText khi hideFlashcardAnswerGuard=true ngay cả khi allowRevealCurrentCard=true', async () => {
       deckRepoMock.getDeckCardsPaginated.mockResolvedValue({
         deck: {
           id: DECK_ID,
@@ -502,9 +502,14 @@ describe('WorkspaceL2ReadService', () => {
         { cardId: CARD_1_ID, allowRevealCurrentCard: true },
       );
 
-      expect(res.cards[0].answerHidden).toBe(false);
-      expect(res.cards[0].answerRevealedOnRequest).toBe(true);
-      expect(res.cards[0].backText).toBe('O(log n)');
+      expect(deckRepoMock.getDeckCardsPaginated).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cardId: CARD_1_ID,
+          excludeBackTextForCardId: CARD_1_ID,
+        }),
+      );
+      expect(res.cards[0].answerHidden).toBe(true);
+      expect(res.cards[0].backText).toBe('[ANSWER_HIDDEN_BY_STUDY_GUARD]');
     });
   });
 
@@ -556,6 +561,59 @@ describe('WorkspaceL2ReadService', () => {
         title: 'Tổng hợp Sắp xếp',
         subjectName: 'CTDL & GT',
       });
+    });
+
+    it('tự động gộp conversation khi scope là subject/all và bỏ qua resourceTypes, không gộp khi scope là conversation', async () => {
+      convRepoMock.searchConversationsForUser.mockResolvedValue([
+        {
+          id: CONV_ID,
+          title: 'Buổi ôn CTDL tuần 3',
+          subject_id: SUBJ_ID,
+          updated_at: new Date('2026-11-21T10:00:00Z'),
+          subject: { id: SUBJ_ID, name: 'CTDL & GT' },
+          _count: {
+            documents: 1,
+            summaries: 2,
+            flashcard_decks: 1,
+            quizzes: 1,
+          },
+        },
+      ]);
+
+      const subjectRes = await service.searchWorkspaceResources(
+        {
+          userId: USER_ID,
+          conversationId: CONV_ID,
+          subjectId: SUBJ_ID,
+        },
+        {
+          query: 'CTDL tuần 3',
+          scope: 'subject',
+          limitPerType: 5,
+        },
+      );
+
+      expect(convRepoMock.searchConversationsForUser).toHaveBeenCalledTimes(1);
+      expect(
+        subjectRes.items.some((item) => item.type === 'conversation'),
+      ).toBe(true);
+
+      convRepoMock.searchConversationsForUser.mockClear();
+
+      await service.searchWorkspaceResources(
+        {
+          userId: USER_ID,
+          conversationId: CONV_ID,
+          subjectId: SUBJ_ID,
+        },
+        {
+          query: 'CTDL tuần 3',
+          scope: 'conversation',
+          limitPerType: 5,
+        },
+      );
+
+      expect(convRepoMock.searchConversationsForUser).not.toHaveBeenCalled();
     });
   });
 });

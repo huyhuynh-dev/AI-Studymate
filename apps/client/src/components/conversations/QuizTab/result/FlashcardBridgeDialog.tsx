@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import type { DeckOption, FlashcardTarget, QuizQuestion } from "../types";
 import { Button, Modal, Segmented, Select, TextInput } from "../ui/primitives";
 import { cx, stripHtml } from "../utils";
@@ -25,7 +26,7 @@ export function FlashcardBridgeDialog({ quizTitle, questions, decks, onClose, on
       await onSubmit(selected, mode === "existing" ? { deckId } : { newDeckName: name.trim() });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không thể tạo thẻ. Vui lòng thử lại.");
+      setError(extractClientApiError(e, "Không thể tạo thẻ. Vui lòng thử lại."));
     } finally { setBusy(false); }
   };
 

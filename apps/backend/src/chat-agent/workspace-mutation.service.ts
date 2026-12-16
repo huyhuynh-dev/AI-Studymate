@@ -49,6 +49,123 @@ export interface WorkspaceMutationContext {
 }
 
 const MAX_EDITABLE_READ_CHARS = 12_000;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value?: string | null): value is string {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
+
+type RawNavigationTarget = NonNullable<
+  ManageWorkspaceAndJobsToolInput['navigationTarget']
+>;
+
+function normalizeNavigationTarget(
+  ctx: WorkspaceMutationContext,
+  rawTarget: RawNavigationTarget,
+):
+  | { ok: true; target: RawNavigationTarget }
+  | { ok: false; message: string } {
+  if (rawTarget.page === 'home' || rawTarget.page === 'profile') {
+    return { ok: true, target: { page: rawTarget.page } };
+  }
+
+  const rawSubject = rawTarget.subjectId?.trim() || undefined;
+  const rawConv = rawTarget.conversationId?.trim() || undefined;
+  const rawResource = rawTarget.resourceId?.trim() || undefined;
+
+  if (rawResource && !isUuid(rawResource)) {
+    return {
+      ok: false,
+      message:
+        'Mã tài nguyên (resourceId) không hợp lệ, bắt buộc phải là UUID.',
+    };
+  }
+
+  const currentSubjectName = ctx.workspaceContext?.location?.subjectName?.trim();
+  const currentConvTitle = ctx.workspaceContext?.location?.conversationTitle?.trim();
+  const safeCtxSubjectId = isUuid(ctx.subjectId) ? ctx.subjectId.trim() : undefined;
+  const safeCtxConvId = isUuid(ctx.conversationId) ? ctx.conversationId.trim() : undefined;
+
+  const isConversationNavigation =
+    rawTarget.page === 'conversation' ||
+    Boolean(rawTarget.tab) ||
+    Boolean(rawTarget.resourceType) ||
+    Boolean(rawResource) ||
+    Boolean(rawConv);
+
+  if (isConversationNavigation) {
+    let resolvedConvId: string | undefined;
+    if (!rawConv || (currentConvTitle && rawConv === currentConvTitle)) {
+      resolvedConvId = safeCtxConvId;
+    } else if (isUuid(rawConv)) {
+      resolvedConvId = rawConv;
+    } else {
+      return {
+        ok: false,
+        message:
+          'Mã phiên học (conversationId) không hợp lệ, bắt buộc là UUID chứ không phải tên phiên học.',
+      };
+    }
+
+    let resolvedSubjectId: string | undefined;
+    if (!rawSubject || (currentSubjectName && rawSubject === currentSubjectName)) {
+      resolvedSubjectId = safeCtxSubjectId;
+    } else if (isUuid(rawSubject)) {
+      resolvedSubjectId = rawSubject;
+    } else {
+      return {
+        ok: false,
+        message:
+          'Mã môn học (subjectId) không hợp lệ, bắt buộc là UUID chứ không phải tên môn học.',
+      };
+    }
+
+    return {
+      ok: true,
+      target: {
+        page: 'conversation',
+        ...(resolvedSubjectId ? { subjectId: resolvedSubjectId } : {}),
+        ...(resolvedConvId ? { conversationId: resolvedConvId } : {}),
+        ...(rawTarget.tab ? { tab: rawTarget.tab } : {}),
+        ...(rawTarget.resourceType ? { resourceType: rawTarget.resourceType } : {}),
+        ...(rawResource ? { resourceId: rawResource } : {}),
+      },
+    };
+  }
+
+  if (rawTarget.page === 'subject') {
+    let resolvedSubjectId: string | undefined;
+    if (!rawSubject || (currentSubjectName && rawSubject === currentSubjectName)) {
+      resolvedSubjectId = safeCtxSubjectId;
+    } else if (isUuid(rawSubject)) {
+      resolvedSubjectId = rawSubject;
+    } else {
+      return {
+        ok: false,
+        message:
+          'Mã môn học (subjectId) không hợp lệ, bắt buộc là UUID chứ không phải tên môn học.',
+      };
+    }
+
+    if (!resolvedSubjectId) {
+      return {
+        ok: false,
+        message: 'Không xác định được UUID môn học cần điều hướng.',
+      };
+    }
+
+    return {
+      ok: true,
+      target: {
+        page: 'subject',
+        subjectId: resolvedSubjectId,
+      },
+    };
+  }
+
+  return { ok: true, target: rawTarget };
+}
 
 @Injectable()
 export class WorkspaceMutationService {
@@ -1935,9 +2052,18 @@ export class WorkspaceMutationService {
             message: 'Thiếu navigationTarget để điều hướng.',
           };
         }
+        const normalized = normalizeNavigationTarget(ctx, input.navigationTarget);
+        if (!normalized.ok) {
+          return {
+            ok: false,
+            action: 'navigate',
+            riskTier: 'tier_0',
+            message: normalized.message,
+          };
+        }
         ctx.syncNotifier?.emitAction?.({
           type: 'navigate',
-          target: input.navigationTarget,
+          target: normalized.target,
           occurredAt: nowIso,
         });
         return {

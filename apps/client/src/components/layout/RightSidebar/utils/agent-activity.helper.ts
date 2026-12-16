@@ -172,8 +172,10 @@ export function getSingleActivityHeadline(part: ActivityPartLike): {
 
   const toolName = resolvePartToolName(part);
   const state = part.state || "input-available";
+  const outputHasError =
+    state === "output-available" && part.output?.error === true;
   const status: ActivityStepStatus =
-    state === "output-error"
+    state === "output-error" || outputHasError
       ? "error"
       : state === "output-available"
         ? "done"

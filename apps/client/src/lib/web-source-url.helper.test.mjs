@@ -28,13 +28,29 @@ describe("web-source-url.helper", () => {
     );
     assert.equal(canonicalizeWebUrl("ftp://bad.org/a.pdf"), null);
     assert.equal(canonicalizeWebUrl("https://u:p@example.com/"), null);
+    assert.equal(
+      canonicalizeWebUrl("https://en.wikipedia.org/wiki/Transformer_(deep_learning)"),
+      "https://en.wikipedia.org/wiki/Transformer_(deep_learning)",
+    );
+    assert.equal(
+      canonicalizeWebUrl("(https://en.wikipedia.org/wiki/Transformer_(deep_learning));"),
+      "https://en.wikipedia.org/wiki/Transformer_(deep_learning)",
+    );
+    assert.equal(
+      canonicalizeWebUrl("(https://example.com/docs)"),
+      "https://example.com/docs",
+    );
   });
 
   it("tách danh sách URL theo dấu phẩy/xuống dòng và phát hiện trùng lặp + lỗi", () => {
     const parsed = parseMultiUrlInput(
-      "https://www.react.dev/learn, https://react.dev/learn/\ninvalid-link\nhttps://arxiv.org/pdf/1706.03762.pdf",
+      "https://www.react.dev/learn, https://react.dev/learn/\ninvalid-link\nhttps://arxiv.org/pdf/1706.03762.pdf\nhttps://en.wikipedia.org/wiki/Transformer_(deep_learning)",
     );
-    assert.equal(parsed.valid.length, 2);
+    assert.equal(parsed.valid.length, 3);
+    assert.equal(
+      parsed.valid[2].canonicalUrl,
+      "https://en.wikipedia.org/wiki/Transformer_(deep_learning)",
+    );
     assert.equal(parsed.duplicatesInInput.length, 1);
     assert.deepEqual(parsed.invalid, ["invalid-link"]);
     assert.equal(extractWebDomain("https://docs.python.org/3/"), "docs.python.org");

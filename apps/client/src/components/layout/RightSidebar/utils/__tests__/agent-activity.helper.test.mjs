@@ -84,3 +84,22 @@ test("summarizeActivityGroup ưu tiên hiển thị trạng thái đang chạy k
   assert.equal(summary.status, "running");
   assert.match(summary.headline, /Đang tìm kiếm trong tài liệu/);
 });
+
+test("summarizeActivityGroup hiển thị trạng thái lỗi khi searchInternet trả output.error=true", () => {
+  const summary = summarizeActivityGroup([
+    {
+      type: "tool-searchInternet",
+      state: "output-available",
+      output: {
+        query: "Node.js Event Loop",
+        totalResults: 0,
+        results: [],
+        error: true,
+        message: "Tìm kiếm Internet bị lỗi.",
+      },
+    },
+  ]);
+
+  assert.equal(summary.status, "error");
+  assert.equal(summary.headline, "Lỗi khi tìm kiếm Internet");
+});

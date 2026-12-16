@@ -44,6 +44,40 @@ const EDGE_VOICES: EdgeVoice[] = [
 
 const SPEED_OPTIONS = [0.8, 1.0, 1.25, 1.5, 1.75];
 
+function formatTtsErrorMessage(err: unknown): string {
+  if (!(err instanceof Error)) {
+    return "Không thể tổng hợp giọng đọc. Vui lòng thử lại sau.";
+  }
+
+  const msg = err.message.trim();
+  const lower = msg.toLowerCase();
+
+  if (
+    err.name === "TypeError" ||
+    lower.includes("failed to fetch") ||
+    lower.includes("networkerror") ||
+    lower.includes("load failed") ||
+    lower.includes("err_internet_disconnected")
+  ) {
+    return "Không thể kết nối đến dịch vụ đọc giọng nói. Vui lòng kiểm tra kết nối mạng hoặc thử lại sau.";
+  }
+
+  if (
+    err.name === "AbortError" ||
+    lower.includes("timeout") ||
+    lower.includes("timed out")
+  ) {
+    return "Yêu cầu tổng hợp giọng đọc đã quá thời gian chờ. Vui lòng thử lại.";
+  }
+
+  // Nếu API đã trả thông điệp tiếng Việt / hữu ích (không phải chuỗi lỗi JS thuần tiếng Anh), giữ nguyên
+  if (msg && !/^[a-zA-Z0-9\s:._-]+$/.test(msg)) {
+    return msg;
+  }
+
+  return "Không thể tổng hợp giọng đọc. Vui lòng thử lại sau.";
+}
+
 export default function SummaryTtsPlayer({
   blocks,
   title,
@@ -279,18 +313,18 @@ export default function SummaryTtsPlayer({
         onloaderror: (_id, loadError) => {
           setIsLoading(false);
           const message = String(loadError ?? "lỗi không xác định");
-          console.error(
+          console.warn(
             `[TTS] Audio load failed | voice=${voice.id} | error=${message}`,
           );
-          setError(`Không thể tải audio: ${message}`);
+          setError("Không thể tải tệp âm thanh. Vui lòng thử lại sau.");
         },
         onplayerror: (_id, playError) => {
           setIsLoading(false);
           const message = String(playError ?? "lỗi không xác định");
-          console.error(
+          console.warn(
             `[TTS] Audio playback failed | voice=${voice.id} | error=${message}`,
           );
-          setError(`Không thể phát audio: ${message}`);
+          setError("Không thể phát âm thanh trên trình duyệt lúc này.");
         },
       });
 
@@ -298,11 +332,7 @@ export default function SummaryTtsPlayer({
     } catch (synthesisError) {
       if (controller.signal.aborted) return;
       setIsLoading(false);
-      setError(
-        synthesisError instanceof Error
-          ? synthesisError.message
-          : "Không thể tổng hợp giọng đọc.",
-      );
+      setError(formatTtsErrorMessage(synthesisError));
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;

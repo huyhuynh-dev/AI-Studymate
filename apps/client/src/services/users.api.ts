@@ -1,5 +1,6 @@
-import axios, { isAxiosError } from 'axios';
+import axios from 'axios';
 import { axiosClient } from '@/lib/axios.client';
+import { extractClientApiError } from '@/lib/api-error.helper';
 import type {
   AvatarUploadTicket,
   ChangePasswordInput,
@@ -90,22 +91,7 @@ export function extractUserApiError(
   error: unknown,
   fallback = 'Có lỗi xảy ra. Vui lòng thử lại sau.',
 ): string {
-  if (isAxiosError(error)) {
-    const data = error.response?.data as
-      | { message?: string | string[]; error?: string }
-      | undefined;
-    if (data?.message) {
-      return Array.isArray(data.message) ? data.message.join(', ') : data.message;
-    }
-    if (data?.error) {
-      return data.error;
-    }
-    return error.message || fallback;
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return fallback;
+  return extractClientApiError(error, fallback);
 }
 
 export const usersApi = {

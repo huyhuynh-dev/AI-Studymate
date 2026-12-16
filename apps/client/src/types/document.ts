@@ -102,6 +102,7 @@ export interface UploadProgressItem {
   progress: number;
   status: 'uploading' | 'verifying' | 'completed' | 'error';
   errorMessage?: string;
+  retryable?: boolean;
 }
 
 export interface OverwriteVersionRequest {

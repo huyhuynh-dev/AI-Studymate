@@ -147,12 +147,24 @@ export function AiDiscoveryPanel({
   useEffect(() => {
     if (!isFilterOpen) return;
 
-    const handleMouseDown = (event: MouseEvent) => {
+    let pointerStartedInside = false;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      pointerStartedInside = Boolean(
+        filterMenuRef.current?.contains(target) ||
+          filterBtnRef.current?.contains(target),
+      );
+    };
+
+    const handleOutsideClick = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (
+        pointerStartedInside ||
         filterMenuRef.current?.contains(target) ||
         filterBtnRef.current?.contains(target)
       ) {
+        pointerStartedInside = false;
         return;
       }
       setIsFilterOpen(false);
@@ -166,10 +178,12 @@ export function AiDiscoveryPanel({
       }
     };
 
-    window.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("click", handleOutsideClick);
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("click", handleOutsideClick);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isFilterOpen]);

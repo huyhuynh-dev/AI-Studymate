@@ -143,6 +143,8 @@ function mapDocumentPreview(raw: RawDocumentPreviewPayload): DocumentPreviewData
   };
 }
 
+import { extractClientApiError } from '@/lib/api-error.helper';
+
 export interface ExtractedDocumentApiError {
   message: string;
   status?: number;
@@ -166,18 +168,11 @@ export function extractDocumentApiError(
         currentVersion?: number;
       };
     };
-    message?: string;
   };
 
-  const status = errObj.response?.status;
-  const rawMessage = errObj.response?.data?.message;
-  const message = Array.isArray(rawMessage)
-    ? rawMessage.join(', ')
-    : rawMessage || errObj.response?.data?.error || errObj.message || fallback;
-
   return {
-    message,
-    status,
+    message: extractClientApiError(error, fallback),
+    status: errObj.response?.status,
     currentVersion:
       typeof errObj.response?.data?.currentVersion === 'number'
         ? errObj.response.data.currentVersion
@@ -316,6 +311,13 @@ export const documentsApi = {
     const res = await axiosClient.patch<DocumentItem>(
       `/documents/${documentId}`,
       payload,
+    );
+    return mapDocumentItem(res.data);
+  },
+
+  retryProcessing: async (documentId: string): Promise<DocumentItem> => {
+    const res = await axiosClient.post<DocumentItem>(
+      `/documents/${documentId}/retry`,
     );
     return mapDocumentItem(res.data);
   },

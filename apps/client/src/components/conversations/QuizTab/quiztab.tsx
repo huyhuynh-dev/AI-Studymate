@@ -18,6 +18,7 @@ import {
 import { ToastViewport } from "@/components/ui/Toast";
 import { useToast } from "@/hooks/useToast";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import type { DeckOption, DocumentOption, FlashcardTarget, Quiz, QuizAttempt, QuizCreateMode, QuizDraft, TestSetup, EvaluationStatus } from "./types";
 import type { QuizApi } from "./data/quizApi";
 import { createMockQuizApi } from "./data/mockApi";
@@ -85,6 +86,9 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
   const [createSource, setCreateSource] = useState<QuizCreateMode | null>(null);
   const [setup, setSetup] = useState<{ quizId: string; retryIds?: string[] } | null>(null);
   const [deleting, setDeleting] = useState<Quiz | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const takingUiStateRef = useRef<Record<string, { idx: number; checkedIds: string[] }>>({});
   const { toast, show: showToast, dismiss: dismissToast, pause: pauseToast, resume: resumeToast } = useToast({ duration: 3200 });
   const scroller = useRef<HTMLDivElement>(null);
   const { setFocusMode } = useFocusMode();
@@ -152,8 +156,8 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
   }, [isFocus, setFocusMode]);
 
   const notify = useCallback(
-    (msg: string) => {
-      showToast("success", msg);
+    (msg: string, variant: "success" | "error" = "success") => {
+      showToast(variant, msg);
     },
     [showToast],
   );
@@ -191,19 +195,31 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
     const quiz = quizOf(setup!.quizId)!;
     const att = await store.startAttempt(quiz, s);
     setSetup(null);
+    setSubmitError(null);
     go({ name: "taking", quizId: quiz.id, attemptId: att.id });
   };
 
   const submit = async (quiz: Quiz, att: QuizAttempt, timeSpentSec: number) => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
     const ids = att.config?.questionOrder ?? quiz.questions.map((q) => q.id);
     const hasEssay = quiz.questions.some((q) => q.type === "essay" && ids.includes(q.id));
     if (hasEssay) go({ name: "grading", quizId: quiz.id, attemptId: att.id });
     try {
       const res = await store.submitAttempt(att, timeSpentSec, hasEssay);
+      delete takingUiStateRef.current[att.id];
       go({ name: "result", quizId: quiz.id, attemptId: res.id });
-    } catch {
-      notify("Không thể nộp bài. Bài làm của bạn vẫn được giữ, hãy thử lại.");
+    } catch (err) {
+      const msg = extractClientApiError(
+        err,
+        "Không thể nộp bài. Bài làm của bạn vẫn được giữ nguyên, hãy kiểm tra kết nối và thử lại.",
+      );
+      setSubmitError(msg);
+      notify(msg, "error");
       go({ name: "taking", quizId: quiz.id, attemptId: att.id });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -265,6 +281,7 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
         onOpen={(q) => go({ name: "detail", quizId: q.id })}
         onStart={(q) => {
           const running = (store.attempts[q.id] ?? []).find((a) => a.status === "in_progress");
+          setSubmitError(null);
           if (running) go({ name: "taking", quizId: q.id, attemptId: running.id });
           else setSetup({ quizId: q.id });
         }}
@@ -315,7 +332,7 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
         onDelete={() => setDeleting(quiz)}
         onStart={() => setSetup({ quizId: quiz.id })}
         onReview={(a) => go({ name: "result", quizId: quiz.id, attemptId: a.id })}
-        onResume={(a) => go({ name: "taking", quizId: quiz.id, attemptId: a.id })}
+        onResume={(a) => { setSubmitError(null); go({ name: "taking", quizId: quiz.id, attemptId: a.id }); }}
       />
     );
   } else {
@@ -323,12 +340,27 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
     if (!att) content = null;
     else if (view.name === "grading" || att.status === "grading") content = <GradingState />;
     else if (view.name === "taking" && att.status === "in_progress") {
+      const savedTakingUi = takingUiStateRef.current[att.id];
       content = (
         <TestTakingView
-          key={att.id} quiz={quiz} attempt={att}
+          key={att.id}
+          quiz={quiz}
+          attempt={att}
+          initialIdx={savedTakingUi?.idx}
+          initialCheckedIds={savedTakingUi?.checkedIds}
+          onUiStateChange={(state) => {
+            takingUiStateRef.current[att.id] = state;
+          }}
+          submitting={submitting}
+          submitError={submitError}
+          onDismissSubmitError={() => setSubmitError(null)}
           onAnswer={(a) => store.patchAnswer(att, a)}
           onSubmit={(t) => submit(quiz, att, t)}
-          onExit={async (t) => { await store.saveProgress(att, t); go({ name: "detail", quizId: quiz.id }); }}
+          onExit={async (t) => {
+            setSubmitError(null);
+            await store.saveProgress(att, t);
+            go({ name: "detail", quizId: quiz.id });
+          }}
         />
       );
     } else {
@@ -355,7 +387,7 @@ export function QuizTab({ conversationId, initialQuizId, openNonce, onActiveQuiz
   return (
     <div ref={scroller} className={cx("qz-root h-full min-h-0 overflow-y-auto overscroll-y-contain text-foreground", className)}>
       <DirectionalViewTransition key={view.name}>
-        <div className={cx("mx-auto w-full max-w-[1400px] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6", isFocus ? "pt-0" : "pt-4 sm:pt-6")}>{content}</div>
+        <div className={cx("mx-auto w-full max-w-[1400px] px-4 sm:px-6", isFocus ? "pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]" : "pt-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:pt-6 sm:pb-24")}>{content}</div>
       </DirectionalViewTransition>
 
       {createSource && (

@@ -205,4 +205,89 @@ describe('WorkspaceMutationService', () => {
       expect.objectContaining({ type: 'theme_changed', theme: 'dark' }),
     );
   });
+
+  it('manageWorkspaceAndJobs navigate chuẩn hóa tab trong phiên hiện tại kể cả khi AI truyền nhầm page=subject & tên môn học', async () => {
+    const mockAudit = { recordAction: vi.fn() };
+    const emitAction = vi.fn();
+    const subjectUuid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const convUuid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+    const service = new WorkspaceMutationService(mockAudit as any);
+    const out = await service.executeManageWorkspaceAndJobs(
+      {
+        userId,
+        conversationId: convUuid,
+        subjectId: subjectUuid,
+        workspaceContext: {
+          location: {
+            pageType: 'conversation',
+            subjectId: subjectUuid,
+            subjectName: '[UAT] Giải tích 1 — Ôn tập cuối kỳ (Đợt 2)',
+            conversationId: convUuid,
+            conversationTitle: 'Ôn tập Chương 1: Độ phức tạp thuật toán',
+          },
+          inventory: {
+            documentsCount: 1,
+            readyDocumentsCount: 1,
+            notesCount: 0,
+            decksCount: 0,
+            quizzesCount: 0,
+          },
+          guards: {
+            examIntegrityGuard: false,
+            hideFlashcardAnswerGuard: false,
+          },
+        },
+        syncNotifier: { emit: vi.fn(), emitAction },
+      },
+      {
+        action: 'navigate',
+        navigationTarget: {
+          page: 'subject',
+          subjectId: '[UAT] Giải tích 1 — Ôn tập cuối kỳ (Đợt 2)',
+          tab: 'analytics',
+        },
+      },
+    );
+
+    expect(out.ok).toBe(true);
+    expect(emitAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'navigate',
+        target: {
+          page: 'conversation',
+          subjectId: subjectUuid,
+          conversationId: convUuid,
+          tab: 'analytics',
+        },
+      }),
+    );
+  });
+
+  it('manageWorkspaceAndJobs navigate từ chối subjectId lạ không phải UUID', async () => {
+    const mockAudit = { recordAction: vi.fn() };
+    const emitAction = vi.fn();
+    const subjectUuid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const convUuid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+    const service = new WorkspaceMutationService(mockAudit as any);
+    const out = await service.executeManageWorkspaceAndJobs(
+      {
+        userId,
+        conversationId: convUuid,
+        subjectId: subjectUuid,
+        syncNotifier: { emit: vi.fn(), emitAction },
+      },
+      {
+        action: 'navigate',
+        navigationTarget: {
+          page: 'subject',
+          subjectId: 'Môn học không phải UUID',
+        },
+      },
+    );
+
+    expect(out.ok).toBe(false);
+    expect(emitAction).not.toHaveBeenCalled();
+  });
 });

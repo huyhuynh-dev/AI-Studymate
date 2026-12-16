@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { createPluginRegistration } from "@embedpdf/core";
 import { EmbedPDF, useDocumentState } from "@embedpdf/core/react";
-import { usePdfiumEngine } from "@embedpdf/engines/react";
+import { useSafePdfiumEngine } from "./pdf/useSafePdfiumEngine";
 import {
   DocumentContent,
   DocumentManagerPluginPackage,
@@ -240,21 +240,37 @@ function PdfToolbar({
 
   const initialZoomAppliedRef = useRef(false);
   const userLockedZoomRef = useRef(false);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const zoomStateRef = useRef(zoomState);
+  zoomStateRef.current = zoomState;
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
+  const prevZoomLayoutFlagsRef = useRef({
+    effectiveFullscreen,
+    isRightSidebarCollapsed,
+    isTocOpen,
+  });
 
   const applySmartPdfZoom = useCallback(() => {
-    if (!zoom || !viewport) return false;
-    const viewportScope = viewport.forDocument(documentId);
+    const curZoom = zoomRef.current;
+    const curViewport = viewportRef.current;
+    if (!curZoom || !curViewport) return false;
+    const viewportScope = curViewport.forDocument(documentId);
     const metrics = viewportScope.getMetrics();
     if (
-      !viewport.isViewportMounted(documentId) ||
+      !curViewport.isViewportMounted(documentId) ||
       metrics.clientWidth <= 0 ||
       metrics.clientHeight <= 0
     ) {
       return false;
     }
 
+    const curZoomState = zoomStateRef.current;
     if (compactReaderMode || metrics.clientWidth <= 960) {
-      zoom.requestZoom(ZoomMode.FitWidth);
+      if (curZoomState?.zoomLevel !== ZoomMode.FitWidth) {
+        curZoom.requestZoom(ZoomMode.FitWidth);
+      }
       return true;
     }
 
@@ -262,13 +278,20 @@ function PdfToolbar({
       1.38,
       Math.max(1.05, Number(((metrics.clientWidth - 96) / 620).toFixed(2))),
     );
-    zoom.requestZoom(comfortableScale);
+    if (
+      typeof curZoomState?.zoomLevel === "number" &&
+      Math.abs((curZoomState?.currentZoomLevel ?? 0) - comfortableScale) < 0.01
+    ) {
+      return true;
+    }
+
+    curZoom.requestZoom(comfortableScale);
     return true;
-  }, [compactReaderMode, documentId, viewport, zoom]);
+  }, [compactReaderMode, documentId]);
 
   // Khởi tạo zoom thông minh theo độ rộng vùng đọc ngay khi viewport EmbedPDF mount xong
   useEffect(() => {
-    if (!zoom || !viewport || initialZoomAppliedRef.current) return;
+    if (!viewport || initialZoomAppliedRef.current) return;
 
     const initializeZoom = () => {
       if (initialZoomAppliedRef.current) return;
@@ -283,11 +306,24 @@ function PdfToolbar({
         initializeZoom();
       }
     });
-  }, [applySmartPdfZoom, documentId, viewport, zoom]);
+  }, [applySmartPdfZoom, documentId, viewport]);
 
-  // Tự điều chỉnh tỉ lệ khi chuyển chế độ Toàn màn hình, đóng/mở AI Agent hoặc Mục lục nếu chưa khóa Zoom thủ công
+  // Tự điều chỉnh tỉ lệ chỉ khi trạng thái Toàn màn hình, AI Agent hoặc Mục lục thực sự thay đổi
   useEffect(() => {
-    if (!initialZoomAppliedRef.current || userLockedZoomRef.current) return;
+    const prev = prevZoomLayoutFlagsRef.current;
+    const changed =
+      prev.effectiveFullscreen !== effectiveFullscreen ||
+      prev.isRightSidebarCollapsed !== isRightSidebarCollapsed ||
+      prev.isTocOpen !== isTocOpen;
+    prevZoomLayoutFlagsRef.current = {
+      effectiveFullscreen,
+      isRightSidebarCollapsed,
+      isTocOpen,
+    };
+
+    if (!changed || !initialZoomAppliedRef.current || userLockedZoomRef.current) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       applySmartPdfZoom();
     }, 320);
@@ -1095,6 +1131,74 @@ function AnnotationQuickMenu({
  * Quản lý sự kiện Nhảy trang (Jump-to-Page) và Lắng nghe Click-outside để tắt Highlight
  * của hệ thống RAG Phase 2.
  */
+function computeViewportScrollTarget(
+  viewportEl: HTMLElement | null | undefined,
+  targetEl: HTMLElement | null | undefined,
+  options: {
+    center: boolean;
+    paddingTop?: number;
+  }
+): { nextScrollTop: number; remainingDelta: number } | null {
+  if (!viewportEl || !targetEl) return null;
+  const vpRect = viewportEl.getBoundingClientRect();
+  const targetRect = targetEl.getBoundingClientRect();
+  if (vpRect.height <= 0 || targetRect.height <= 0) return null;
+
+  const paddingTop = options.paddingTop ?? 16;
+  const currentOffsetTop = targetRect.top - vpRect.top;
+  const desiredOffsetTop = options.center
+    ? Math.max(paddingTop, (vpRect.height - targetRect.height) / 2)
+    : paddingTop;
+  const delta = currentOffsetTop - desiredOffsetTop;
+  const maxScrollTop = Math.max(
+    0,
+    viewportEl.scrollHeight - viewportEl.clientHeight
+  );
+  const nextScrollTop = Math.min(
+    maxScrollTop,
+    Math.max(0, viewportEl.scrollTop + delta)
+  );
+  return {
+    nextScrollTop,
+    remainingDelta: nextScrollTop - viewportEl.scrollTop,
+  };
+}
+
+function scrollTargetIntoViewport(
+  viewportEl: HTMLElement | null | undefined,
+  targetEl: HTMLElement | null | undefined,
+  options: {
+    center: boolean;
+    behavior: ScrollBehavior;
+    paddingTop?: number;
+  }
+): boolean {
+  const computed = computeViewportScrollTarget(viewportEl, targetEl, options);
+  if (!viewportEl || !computed) return false;
+  if (Math.abs(computed.remainingDelta) <= 4) {
+    return true;
+  }
+
+  viewportEl.scrollTo({
+    top: computed.nextScrollTop,
+    behavior: options.behavior,
+  });
+  return true;
+}
+
+function isTargetVisibleInViewport(
+  viewportEl: HTMLElement | null | undefined,
+  targetEl: HTMLElement | null | undefined
+): boolean {
+  if (!viewportEl || !targetEl) return false;
+  const vpRect = viewportEl.getBoundingClientRect();
+  const targetRect = targetEl.getBoundingClientRect();
+  if (vpRect.height <= 0 || targetRect.height <= 0) return false;
+  const visibleTop = Math.max(vpRect.top, targetRect.top);
+  const visibleBottom = Math.min(vpRect.bottom, targetRect.bottom);
+  return visibleBottom - visibleTop >= Math.min(24, targetRect.height * 0.5);
+}
+
 function PdfCitationManager({
   documentId,
   backendDocumentId,
@@ -1102,7 +1206,9 @@ function PdfCitationManager({
   documentId: string;
   backendDocumentId: string;
 }) {
-  const { provides: scroll } = useScroll(documentId);
+  const viewportElementRef = useViewportElement();
+  const { provides: scrollProvides } = useScrollCapability();
+  const docState = useDocumentState(documentId);
   const {
     activeTarget,
     activeHighlight,
@@ -1111,37 +1217,52 @@ function PdfCitationManager({
     clearHighlight,
   } = useCitationNavigation();
 
-  // 1. Nhảy trang và thiết lập vùng tô sáng (Highlight Overlay) khi có activeTarget
-  useEffect(() => {
-    if (!activeTarget || !scroll) return;
+  const mountStateRef = useRef<{
+    docId: string;
+    mountedAt: number;
+    layoutReady: boolean;
+    layoutReadyAt: number;
+    lastScale: number | undefined;
+    lastScaleChangedAt: number;
+  }>({
+    docId: "",
+    mountedAt: 0,
+    layoutReady: false,
+    layoutReadyAt: 0,
+    lastScale: undefined,
+    lastScaleChangedAt: 0,
+  });
 
-    // Bỏ qua nếu lệnh trỏ tới tài liệu khác
+  useEffect(() => {
+    const now = Date.now();
+    mountStateRef.current = {
+      docId: documentId,
+      mountedAt: now,
+      layoutReady: false,
+      layoutReadyAt: 0,
+      lastScale: undefined,
+      lastScaleChangedAt: now,
+    };
+    if (!scrollProvides?.onLayoutReady) return;
+    return scrollProvides.onLayoutReady((event) => {
+      if (event.documentId === documentId) {
+        mountStateRef.current.layoutReady = true;
+        mountStateRef.current.layoutReadyAt = Date.now();
+      }
+    });
+  }, [scrollProvides, documentId]);
+
+  // 1A. Thiết lập vùng tô sáng (Highlight Overlay) duy nhất 1 lần cho mỗi activeTarget
+  useEffect(() => {
+    if (!activeTarget) return;
     if (activeTarget.documentId && activeTarget.documentId !== backendDocumentId) {
       return;
     }
 
-    const pageNo = activeTarget.pageNo || 1;
-    const pageIndex = Math.max(0, pageNo - 1);
+    const pageNo = Math.max(1, Math.trunc(activeTarget.pageNo || 1));
+    const pageIndex = pageNo - 1;
     const bboxes = Array.isArray(activeTarget.bboxes) ? activeTarget.bboxes : [];
 
-    // Bước 1 (Đưa trang vào Viewport):
-    // Gọi scrollToPage chuẩn của @embedpdf/plugin-scroll (không truyền pageCoordinates phức tạp)
-    const triggerScroll = () => {
-      try {
-        scroll.scrollToPage({
-          pageNumber: pageNo,
-          behavior: "smooth",
-        });
-      } catch (err) {
-        console.warn("[PdfCitationManager] scrollToPage warning:", err);
-      }
-    };
-
-    triggerScroll();
-    // Dự phòng khi scroller vừa mount chưa kịp tính layout hoặc virtualItems
-    const retryTimer = setTimeout(triggerScroll, 80);
-
-    // Thiết lập vùng tô sáng để CitationHighlightLayer hiển thị và thực hiện Bước 2
     if (bboxes.length > 0) {
       setHighlight({
         documentId: backendDocumentId,
@@ -1152,19 +1273,201 @@ function PdfCitationManager({
     } else {
       clearHighlight();
     }
+  }, [activeTarget, backendDocumentId, setHighlight, clearHighlight]);
 
-    // Consume activeTarget sau khi đã xử lý để tránh lặp lại khi chuyển Tab
-    consumeActiveTarget();
+  // 1B. Nhảy trang và căn giữa highlight trong Viewport (tách riêng khỏi setHighlight để tránh loop)
+  useEffect(() => {
+    const scroll = scrollProvides?.forDocument(documentId) ?? null;
+    if (!activeTarget || !scroll) return;
+
+    const effectStart = Date.now();
+    if (
+      mountStateRef.current.docId !== documentId ||
+      mountStateRef.current.mountedAt === 0
+    ) {
+      mountStateRef.current = {
+        docId: documentId,
+        mountedAt: effectStart,
+        layoutReady: false,
+        layoutReadyAt: 0,
+        lastScale: docState?.scale,
+        lastScaleChangedAt: effectStart,
+      };
+    } else if (mountStateRef.current.lastScale !== docState?.scale) {
+      mountStateRef.current.lastScale = docState?.scale;
+      mountStateRef.current.lastScaleChangedAt = effectStart;
+    }
+
+    // Bỏ qua nếu lệnh trỏ tới tài liệu khác
+    if (activeTarget.documentId && activeTarget.documentId !== backendDocumentId) {
+      return;
+    }
+
+    const pageNo = Math.max(1, Math.trunc(activeTarget.pageNo || 1));
+    const pageIndex = pageNo - 1;
+    const bboxes = Array.isArray(activeTarget.bboxes) ? activeTarget.bboxes : [];
+
+    let disposed = false;
+    let consumed = false;
+    let stablePasses = 0;
+    let localRafDrained = false;
+    let smoothStartedAt: number | null = null;
+    let smoothCenteredHl = false;
+
+    const getViewportDomTargets = () => {
+      const viewportEl = viewportElementRef?.current ?? null;
+      const hlEl =
+        viewportEl?.querySelector<HTMLElement>(
+          '[data-active-citation-highlight="true"]'
+        ) ?? null;
+      const pageEl =
+        viewportEl?.querySelector<HTMLElement>(
+          `[data-pdf-page-index="${pageIndex}"]`
+        ) ?? null;
+      return { viewportEl, hlEl, pageEl };
+    };
+
+    const isWarmOpen = () => {
+      const { viewportEl } = getViewportDomTargets();
+      const layout = scroll.getLayout?.();
+      const hasVirtualItems = Boolean(
+        layout?.virtualItems && layout.virtualItems.length > 0
+      );
+      const now = Date.now();
+      const hasScrollableDom = Boolean(
+        viewportEl &&
+          (viewportEl.scrollHeight > viewportEl.clientHeight || hasVirtualItems)
+      );
+      return (
+        mountStateRef.current.layoutReady &&
+        hasScrollableDom &&
+        now - mountStateRef.current.mountedAt >= 1200 &&
+        now - mountStateRef.current.lastScaleChangedAt >= 500
+      );
+    };
+
+    const finishJump = () => {
+      if (disposed || consumed) return;
+      consumed = true;
+      consumeActiveTarget();
+    };
+
+    const useSmooth = isWarmOpen();
+
+    const tickJump = (forceFinish = false) => {
+      if (disposed || consumed) return;
+      try {
+        const { viewportEl, hlEl, pageEl } = getViewportDomTargets();
+        const bestTarget = hlEl ?? pageEl;
+        const hasNeededHighlight = bboxes.length === 0 || Boolean(hlEl);
+        const now = Date.now();
+        const settled =
+          localRafDrained &&
+          mountStateRef.current.layoutReady &&
+          now - mountStateRef.current.mountedAt >= 550 &&
+          now - mountStateRef.current.lastScaleChangedAt >= 280;
+
+        if (!viewportEl || !bestTarget) {
+          stablePasses = 0;
+          if (!useSmooth || smoothStartedAt === null) {
+            scroll.scrollToPage({
+              pageNumber: pageNo,
+              behavior: useSmooth ? "smooth" : "auto",
+            });
+            if (useSmooth) smoothStartedAt = now;
+          }
+        } else {
+          const computed = computeViewportScrollTarget(viewportEl, bestTarget, {
+            center: Boolean(hlEl),
+          });
+          const needsMove =
+            !isTargetVisibleInViewport(viewportEl, bestTarget) ||
+            Boolean(computed && Math.abs(computed.remainingDelta) > 48);
+
+          if (needsMove) {
+            stablePasses = 0;
+            if (!useSmooth) {
+              scrollTargetIntoViewport(viewportEl, bestTarget, {
+                center: Boolean(hlEl),
+                behavior: "auto",
+              });
+            } else {
+              const shouldTriggerSmooth =
+                smoothStartedAt === null ||
+                (Boolean(hlEl) && !smoothCenteredHl) ||
+                now - smoothStartedAt >= 480;
+              if (shouldTriggerSmooth) {
+                scrollTargetIntoViewport(viewportEl, bestTarget, {
+                  center: Boolean(hlEl),
+                  behavior: "smooth",
+                });
+                smoothStartedAt = now;
+                if (hlEl) smoothCenteredHl = true;
+              }
+            }
+          } else if (settled && hasNeededHighlight) {
+            // Đợi ổn định qua 2 nhịp (~140ms/nhịp) sau khi toàn bộ rAF của ZoomPlugin & setLayoutReady hoàn tất
+            stablePasses += 1;
+            if (stablePasses >= 2) {
+              finishJump();
+              return;
+            }
+          }
+        }
+
+        if (forceFinish) {
+          if (viewportEl && bestTarget) {
+            scrollTargetIntoViewport(viewportEl, bestTarget, {
+              center: Boolean(hlEl),
+              behavior: "auto",
+            });
+          }
+          finishJump();
+        }
+      } catch (err) {
+        console.warn("[PdfCitationManager] scrollToPage warning:", err);
+      }
+    };
+
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      if (disposed) return;
+      raf2 = window.requestAnimationFrame(() => {
+        if (disposed) return;
+        localRafDrained = true;
+        tickJump(false);
+      });
+    });
+
+    tickJump(false);
+
+    const unsubLayout = scrollProvides?.onLayoutReady?.((event) => {
+      if (event.documentId === documentId) {
+        mountStateRef.current.layoutReady = true;
+        mountStateRef.current.layoutReadyAt = Date.now();
+        window.requestAnimationFrame(() => tickJump(false));
+      }
+    });
+
+    const intervalId = window.setInterval(() => tickJump(false), 140);
+    const safetyId = window.setTimeout(() => tickJump(true), 4000);
 
     return () => {
-      clearTimeout(retryTimer);
+      disposed = true;
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      unsubLayout?.();
+      window.clearInterval(intervalId);
+      window.clearTimeout(safetyId);
     };
   }, [
     activeTarget,
+    documentId,
     backendDocumentId,
-    scroll,
-    setHighlight,
-    clearHighlight,
+    docState?.scale,
+    viewportElementRef,
+    scrollProvides,
     consumeActiveTarget,
   ]);
 
@@ -1207,7 +1510,8 @@ function CitationHighlightLayer({
   renderedWidth: number;
   renderedHeight: number;
 }) {
-  const { activeHighlight } = useCitationNavigation();
+  const viewportElementRef = useViewportElement();
+  const { activeHighlight, activeTarget } = useCitationNavigation();
   const docState = useDocumentState(documentId);
   const firstBoxRef = useRef<HTMLDivElement | null>(null);
 
@@ -1219,28 +1523,41 @@ function CitationHighlightLayer({
       activeHighlight.bboxes.length > 0
   );
 
-  // Bước 2: Cuộn thẳng tới DOM của Khung Highlight đầu tiên bằng scrollIntoView
+  // Bước 2: Căn giữa khung Highlight đầu tiên trong Viewport (không gọi global scrollIntoView để tránh xung đột cuộn)
   useEffect(() => {
     if (!isCurrentPage) return;
 
     const scrollToHighlight = () => {
+      const viewportEl = viewportElementRef?.current ?? null;
       const el =
         firstBoxRef.current ||
-        document.querySelector<HTMLElement>('[data-active-citation-highlight="true"]');
-      if (el) {
-        el.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-          inline: "nearest",
-        });
-      }
+        viewportEl?.querySelector<HTMLElement>(
+          '[data-active-citation-highlight="true"]'
+        ) ||
+        document.querySelector<HTMLElement>(
+          '[data-active-citation-highlight="true"]'
+        );
+      if (!el || !viewportEl) return;
+
+      const isColdTargetPending = Boolean(
+        activeTarget && activeTarget.documentId === backendDocumentId
+      );
+      scrollTargetIntoViewport(viewportEl, el, {
+        center: true,
+        behavior: isColdTargetPending ? "auto" : "smooth",
+      });
     };
 
-    // Chờ trang hoàn tất paint/layout và sau retryTimer (80ms) của Bước 1 để không bị ghi đè cuộn
     const timer = setTimeout(scrollToHighlight, 160);
 
     return () => clearTimeout(timer);
-  }, [isCurrentPage, activeHighlight]);
+  }, [
+    isCurrentPage,
+    activeHighlight,
+    activeTarget,
+    backendDocumentId,
+    viewportElementRef,
+  ]);
 
   if (!isCurrentPage || !activeHighlight) {
     return null;
@@ -1714,6 +2031,148 @@ function PdfTocSidebarBridge({
   );
 }
 
+const PDF_FETCH_TIMEOUT_MS = 25000;
+const PDF_RENDER_WATCHDOG_MS = 25000;
+
+interface PdfFallbackHeaderProps {
+  onClose: () => void;
+  compactReaderMode: boolean;
+  fileName: string;
+  effectiveFullscreen: boolean;
+  onToggleFullscreen?: () => void;
+}
+
+function PdfFallbackHeader({
+  onClose,
+  compactReaderMode,
+  fileName,
+  effectiveFullscreen,
+  onToggleFullscreen,
+}: PdfFallbackHeaderProps) {
+  return (
+    <DocumentViewerHeader
+      onBack={onClose}
+      backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+      backAriaLabel={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
+      badgeLabel="PDF"
+      badgeClassName="border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+      fileName={fileName}
+      actionsSlot={
+        onToggleFullscreen ? (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            aria-pressed={effectiveFullscreen}
+            aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Chế độ tập trung"}
+            title={effectiveFullscreen ? "Thu nhỏ về mặc định (Esc)" : "Chế độ tập trung"}
+            className="flex h-8.5 w-8.5 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+          >
+            {effectiveFullscreen ? (
+              <Minimize2 aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <Maximize2 aria-hidden="true" className="h-4 w-4" />
+            )}
+          </button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+interface PdfRenderWaitingViewProps extends PdfFallbackHeaderProps {
+  message: string;
+  pdfUrl: string | null;
+  onRetry: () => void;
+}
+
+function PdfRenderWaitingView({
+  message,
+  pdfUrl,
+  onRetry,
+  onClose,
+  compactReaderMode,
+  fileName,
+  effectiveFullscreen,
+  onToggleFullscreen,
+}: PdfRenderWaitingViewProps) {
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setTimedOut(true);
+    }, PDF_RENDER_WATCHDOG_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden">
+      <PdfFallbackHeader
+        onClose={onClose}
+        compactReaderMode={compactReaderMode}
+        fileName={fileName}
+        effectiveFullscreen={effectiveFullscreen}
+        onToggleFullscreen={onToggleFullscreen}
+      />
+
+      {timedOut ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] p-6 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <AlertCircle aria-hidden="true" className="h-6 w-6" />
+          </div>
+          <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+            Quá thời gian kết xuất tài liệu PDF
+          </p>
+          <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400">
+            Trình kết xuất PDF phản hồi chậm hoặc tệp có cấu trúc quá nặng. Bạn có thể thử tải lại hoặc mở trực tiếp tệp trên tab trình duyệt.
+          </p>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+            >
+              {compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+            </button>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-full bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] transition-colors cursor-pointer"
+            >
+              Thử lại
+            </button>
+            {pdfUrl && (
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors"
+              >
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Mở tệp trực tiếp</span>
+              </a>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] text-neutral-600 dark:text-neutral-400">
+          <Loader2
+            aria-hidden="true"
+            className="h-8 w-8 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400"
+          />
+          <p className="text-sm font-medium">{message}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PdfLoadState {
+  key: string;
+  url: string | null;
+  buffer: ArrayBuffer | null;
+  error: string | null;
+}
+
 export default function DocumentPdfViewer({
   document,
   onClose,
@@ -1729,9 +2188,14 @@ export default function DocumentPdfViewer({
   onToggleExternalFullscreen,
   className = "",
 }: DocumentPdfViewerProps) {
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [isLoadingUrl, setIsLoadingUrl] = useState<boolean>(true);
-  const [urlError, setUrlError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const currentLoadKey = `${document.id}:${reloadNonce}`;
+  const [loadState, setLoadState] = useState<PdfLoadState>({
+    key: "",
+    url: null,
+    buffer: null,
+    error: null,
+  });
   const [isTocOpen, setIsTocOpen] = useState<boolean>(false);
 
   const { isFocusMode, toggleFocusMode } = useFocusMode();
@@ -1739,58 +2203,109 @@ export default function DocumentPdfViewer({
   const handleToggleFullscreen = compactReaderMode
     ? onToggleExternalFullscreen
     : toggleFocusMode;
-  const { engine, isLoading: isEngineLoading, error: engineError } = usePdfiumEngine();
+  const { engine, isLoading: isEngineLoading, error: engineError } =
+    useSafePdfiumEngine({ reloadToken: reloadNonce });
 
-  const fetchPdfViewUrl = useCallback(async () => {
-    setIsLoadingUrl(true);
-    setUrlError(null);
-    try {
-      const res = await documentsApi.getViewUrl(document.id);
-      setPdfUrl(res.downloadUrl);
-    } catch (err: unknown) {
-      console.error(`Không thể lấy URL PDF cho document ${document.id}:`, err);
-      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
-      setUrlError(
-        errorObj?.response?.data?.message || errorObj?.message || "Không thể tải đường dẫn tài liệu PDF"
-      );
-    } finally {
-      setIsLoadingUrl(false);
-    }
-  }, [document.id]);
+  const handleRetryLoad = useCallback(() => {
+    setReloadNonce((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     let ignore = false;
-    documentsApi
-      .getViewUrl(document.id)
-      .then((res) => {
-        if (!ignore) {
-          setPdfUrl(res.downloadUrl);
-          setIsLoadingUrl(false);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!ignore) {
-          console.error(`Không thể lấy URL PDF cho document ${document.id}:`, err);
-          const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
-          setUrlError(
-            errorObj?.response?.data?.message || errorObj?.message || "Không thể tải đường dẫn tài liệu PDF"
+    const abortController = new AbortController();
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      abortController.abort();
+    }, PDF_FETCH_TIMEOUT_MS);
+
+    let signedUrl: string | null = null;
+
+    const loadPdfBuffer = async () => {
+      try {
+        const res = await documentsApi.getViewUrl(document.id);
+        if (ignore) return;
+        signedUrl = res.downloadUrl;
+
+        const response = await fetch(res.downloadUrl, {
+          signal: abortController.signal,
+        });
+        if (!response.ok) {
+          throw new Error(
+            `Không thể tải dữ liệu PDF từ bộ nhớ đám mây (HTTP ${response.status}).`,
           );
-          setIsLoadingUrl(false);
         }
-      });
+
+        const contentType = (
+          response.headers.get("content-type") ?? ""
+        ).toLowerCase();
+        if (contentType.startsWith("text/html")) {
+          throw new Error(
+            "Liên kết tệp PDF trả về trang HTML không hợp lệ thay vì dữ liệu PDF.",
+          );
+        }
+
+        const buffer = await response.arrayBuffer();
+        if (ignore) return;
+
+        if (!buffer || buffer.byteLength === 0) {
+          throw new Error("Tệp PDF trống hoặc không thể đọc dữ liệu nhị phân.");
+        }
+
+        setLoadState({
+          key: currentLoadKey,
+          url: res.downloadUrl,
+          buffer,
+          error: null,
+        });
+      } catch (err: unknown) {
+        if (ignore) return;
+        const isAbort =
+          err instanceof Error && err.name === "AbortError";
+        const errorObj = err as {
+          response?: { data?: { message?: string } };
+          message?: string;
+        };
+        const message =
+          isAbort && timedOut
+            ? "Quá thời gian tải tệp PDF từ đám mây. Vui lòng kiểm tra mạng và thử lại."
+            : errorObj?.response?.data?.message ||
+              errorObj?.message ||
+              "Không thể tải đường dẫn tài liệu PDF";
+        console.warn(`Không thể tải PDF cho document ${document.id}:`, message);
+        setLoadState({
+          key: currentLoadKey,
+          url: signedUrl,
+          buffer: null,
+          error: message,
+        });
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+
+    void loadPdfBuffer();
+
     return () => {
       ignore = true;
+      window.clearTimeout(timeoutId);
+      abortController.abort();
     };
-  }, [document.id]);
+  }, [document.id, currentLoadKey]);
 
-  // Đăng ký các plugins của EmbedPDF Headless khi đã có URL tài liệu
+  const isLoadingDocument = loadState.key !== currentLoadKey;
+  const pdfUrl = loadState.key === currentLoadKey ? loadState.url : null;
+  const pdfBuffer = loadState.key === currentLoadKey ? loadState.buffer : null;
+  const urlError = loadState.key === currentLoadKey ? loadState.error : null;
+
+  // Đăng ký các plugins của EmbedPDF Headless khi đã tải xong ArrayBuffer PDF
   const plugins = useMemo(() => {
-    if (!pdfUrl) return [];
+    if (!pdfBuffer) return [];
     return [
       createPluginRegistration(DocumentManagerPluginPackage, {
         initialDocuments: [
           {
-            url: pdfUrl,
+            buffer: pdfBuffer.slice(0),
             name: document.file_name,
           },
         ],
@@ -1818,46 +2333,27 @@ export default function DocumentPdfViewer({
         defaultFileName: document.file_name,
       }),
     ];
-  }, [pdfUrl, document.file_name]);
+  }, [pdfBuffer, document.file_name]);
 
-  const isPreparing = isLoadingUrl || isEngineLoading;
+  const isPreparing = isLoadingDocument || isEngineLoading;
   const fatalError = urlError || (engineError ? engineError.message : null);
 
   return (
     <div
       className={`flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-neutral-100 dark:bg-[#0B0D12] ${className}`}
     >
-      {/* Thanh Header phụ trợ khi đang tải hoặc gặp lỗi (trước khi PdfToolbar được mount) */}
+      {/* Thanh Header phụ trợ khi đang tải hoặc gặp lỗi */}
       {(isPreparing || fatalError) && (
-        <DocumentViewerHeader
-          onBack={onClose}
-          backLabel={compactReaderMode ? "Đóng nguồn" : "Quay lại"}
-          backAriaLabel={compactReaderMode ? "Đóng trình xem nguồn" : "Quay lại danh sách tài liệu"}
-          badgeLabel="PDF"
-          badgeClassName="border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+        <PdfFallbackHeader
+          onClose={onClose}
+          compactReaderMode={compactReaderMode}
           fileName={document.file_name}
-          actionsSlot={
-            handleToggleFullscreen ? (
-              <button
-                type="button"
-                onClick={handleToggleFullscreen}
-                aria-pressed={effectiveFullscreen}
-                aria-label={effectiveFullscreen ? "Thu nhỏ về mặc định" : "Chế độ tập trung"}
-                title={effectiveFullscreen ? "Thu nhỏ về mặc định (Esc)" : "Chế độ tập trung"}
-                className="flex h-8.5 w-8.5 items-center justify-center rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/85 dark:bg-white/[0.06] text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-              >
-                {effectiveFullscreen ? (
-                  <Minimize2 aria-hidden="true" className="h-4 w-4" />
-                ) : (
-                  <Maximize2 aria-hidden="true" className="h-4 w-4" />
-                )}
-              </button>
-            ) : undefined
-          }
+          effectiveFullscreen={effectiveFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
         />
       )}
 
-      {/* Trạng thái đang khởi tạo WebAssembly Engine hoặc đang lấy Presigned URL */}
+      {/* Trạng thái đang khởi tạo WebAssembly Engine hoặc tải Buffer PDF */}
       {isPreparing && !fatalError && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] text-neutral-600 dark:text-neutral-400">
           <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
@@ -1877,69 +2373,133 @@ export default function DocumentPdfViewer({
           </div>
           <p className="text-sm font-semibold text-neutral-900 dark:text-white">Không thể mở tài liệu PDF</p>
           <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400">{fatalError}</p>
-          <button
-            type="button"
-            onClick={fetchPdfViewUrl}
-            className="mt-1 rounded-full bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#4338CA] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
-          >
-            Thử lại
-          </button>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+            >
+              {compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+            </button>
+            <button
+              type="button"
+              onClick={handleRetryLoad}
+              className="rounded-full bg-[#4F46E5] px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#4338CA] active:scale-[0.97] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer"
+            >
+              Thử lại
+            </button>
+            {pdfUrl && (
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors"
+              >
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Mở tệp trực tiếp</span>
+              </a>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Trình xem EmbedPDF Headless (Không bọc viền lồng nhau - Tràn sát khung container) */}
-      {!isPreparing && !fatalError && engine && pdfUrl && plugins.length > 0 && (
-        <EmbedPDF engine={engine} plugins={plugins}>
+      {/* Trình xem EmbedPDF Headless (luôn giữ Header Quay lại cho đến khi trang đầu kết xuất xong) */}
+      {!isPreparing && !fatalError && engine && pdfBuffer && plugins.length > 0 && (
+        <EmbedPDF key={`${document.id}-${reloadNonce}`} engine={engine} plugins={plugins}>
           {({ activeDocumentId }) =>
-            activeDocumentId && (
+            !activeDocumentId ? (
+              <PdfRenderWaitingView
+                message="Đang nạp tài liệu vào bộ kết xuất PDF…"
+                pdfUrl={pdfUrl}
+                onRetry={handleRetryLoad}
+                onClose={onClose}
+                compactReaderMode={compactReaderMode}
+                fileName={document.file_name}
+                effectiveFullscreen={effectiveFullscreen}
+                onToggleFullscreen={handleToggleFullscreen}
+              />
+            ) : (
               <DocumentContent documentId={activeDocumentId}>
                 {({ isLoading, isError, isLoaded }) => (
                   <div className="flex h-full w-full flex-col overflow-hidden">
                     {isLoading && (
-                      <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] text-neutral-600 dark:text-neutral-400">
-                        <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin motion-reduce:animate-none text-indigo-600 dark:text-indigo-400" />
-                        <p className="text-sm font-medium">Đang kết xuất các trang PDF…</p>
-                      </div>
+                      <PdfRenderWaitingView
+                        message="Đang kết xuất các trang PDF…"
+                        pdfUrl={pdfUrl}
+                        onRetry={handleRetryLoad}
+                        onClose={onClose}
+                        compactReaderMode={compactReaderMode}
+                        fileName={document.file_name}
+                        effectiveFullscreen={effectiveFullscreen}
+                        onToggleFullscreen={handleToggleFullscreen}
+                      />
                     )}
 
                     {isError && (
-                      <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] p-6 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                          <FileText className="h-6 w-6" />
+                      <>
+                        <PdfFallbackHeader
+                          onClose={onClose}
+                          compactReaderMode={compactReaderMode}
+                          fileName={document.file_name}
+                          effectiveFullscreen={effectiveFullscreen}
+                          onToggleFullscreen={handleToggleFullscreen}
+                        />
+                        <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-neutral-50/80 dark:bg-[#0F1218] p-6 text-center">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                            <FileText className="h-6 w-6" />
+                          </div>
+                          <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+                            Lỗi đọc dữ liệu tệp PDF
+                          </p>
+                          <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400">
+                            Tệp PDF có thể bị hỏng hoặc phiên truy cập đã hết hạn.
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={onClose}
+                              className="rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+                            >
+                              {compactReaderMode ? "Đóng nguồn" : "Quay lại"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleRetryLoad}
+                              className="rounded-full bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] transition-colors cursor-pointer"
+                            >
+                              Tải lại tài liệu
+                            </button>
+                            {pdfUrl && (
+                              <a
+                                href={pdfUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors"
+                              >
+                                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>Mở tệp trực tiếp</span>
+                              </a>
+                            )}
+                          </div>
                         </div>
-                        <p className="text-sm font-semibold text-neutral-900 dark:text-white">
-                          Lỗi đọc dữ liệu tệp PDF
-                        </p>
-                        <p className="max-w-md text-xs text-neutral-500 dark:text-neutral-400">
-                          Tệp PDF có thể bị hỏng hoặc phiên truy cập đã hết hạn.
-                        </p>
-                        <div className="mt-1 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-white/[0.06] px-4 py-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
-                          >
-                            Quay lại
-                          </button>
-                          <button
-                            type="button"
-                            onClick={fetchPdfViewUrl}
-                            className="rounded-full bg-[#4F46E5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338CA] transition-colors cursor-pointer"
-                          >
-                            Tải lại tài liệu
-                          </button>
-                        </div>
-                      </div>
+                      </>
+                    )}
+
+                    {!isLoading && !isError && !isLoaded && (
+                      <PdfRenderWaitingView
+                        message="Đang chuẩn bị trang PDF…"
+                        pdfUrl={pdfUrl}
+                        onRetry={handleRetryLoad}
+                        onClose={onClose}
+                        compactReaderMode={compactReaderMode}
+                        fileName={document.file_name}
+                        effectiveFullscreen={effectiveFullscreen}
+                        onToggleFullscreen={handleToggleFullscreen}
+                      />
                     )}
 
                     {isLoaded && (
                       <>
-                        {/* Quản lý sự kiện Nhảy trang RAG & Highlight */}
-                        <PdfCitationManager
-                          documentId={activeDocumentId}
-                          backendDocumentId={document.id}
-                        />
-
                         {/* Thanh công cụ hợp nhất duy nhất ở trên cùng */}
                         <PdfToolbar
                           documentId={activeDocumentId}
@@ -1990,6 +2550,11 @@ export default function DocumentPdfViewer({
                               backgroundColor: "transparent",
                             }}
                           >
+                            {/* Quản lý sự kiện Nhảy trang RAG & Highlight bên trong Viewport để truy cập viewport DOM */}
+                            <PdfCitationManager
+                              documentId={activeDocumentId}
+                              backendDocumentId={document.id}
+                            />
                             <PdfWorkspaceContextBridge
                               documentId={activeDocumentId}
                               backendDocumentId={document.id}

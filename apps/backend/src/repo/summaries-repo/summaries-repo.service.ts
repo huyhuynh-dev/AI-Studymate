@@ -1,6 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Prisma, Summary } from '../../generated/prisma/client.js';
+import {
+    buildMultiTokenWhere,
+    extractSummarySearchText,
+    matchesAllTokens,
+    tokenizeSearchKeywords,
+} from '../workspace-search.helper.js';
 
 @Injectable()
 export class SummariesRepoService {
@@ -122,48 +128,100 @@ export class SummariesRepoService {
         query?: string;
         limit?: number;
     }) {
-        const keyword = params.query?.trim();
-        return await this.prisma.summary.findMany({
-            where: {
-                conversation: {
-                    user_id: params.userId,
-                    ...(params.subjectId ? { subject_id: params.subjectId } : {}),
-                },
-                ...(params.conversationId ? { conversation_id: params.conversationId } : {}),
-                ...(keyword
-                    ? {
-                          title: {
-                              contains: keyword,
-                              mode: 'insensitive',
-                          },
-                      }
-                    : {}),
-            },
-            orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
-            take: params.limit ?? 5,
-            select: {
-                id: true,
-                title: true,
-                conversation_id: true,
-                updated_at: true,
-                document: {
-                    select: {
-                        file_name: true,
-                    },
-                },
-                conversation: {
-                    select: {
-                        id: true,
-                        title: true,
-                        subject: {
-                            select: {
-                                name: true,
+        const takeLimit = params.limit ?? 5;
+        const tokens = tokenizeSearchKeywords(params.query);
+        const tokenWhere = buildMultiTokenWhere<Prisma.SummaryWhereInput>(
+            params.query,
+            (token) => ({
+                OR: [
+                    { title: { contains: token, mode: 'insensitive' } },
+                    {
+                        document: {
+                            is: {
+                                file_name: { contains: token, mode: 'insensitive' },
                             },
+                        },
+                    },
+                    {
+                        conversation: {
+                            title: { contains: token, mode: 'insensitive' },
+                        },
+                    },
+                ],
+            }),
+        );
+        const baseWhere: Prisma.SummaryWhereInput = {
+            conversation: {
+                user_id: params.userId,
+                ...(params.subjectId ? { subject_id: params.subjectId } : {}),
+            },
+            ...(params.conversationId ? { conversation_id: params.conversationId } : {}),
+        };
+        const baseSelect = {
+            id: true,
+            title: true,
+            conversation_id: true,
+            updated_at: true,
+            document: {
+                select: {
+                    file_name: true,
+                },
+            },
+            conversation: {
+                select: {
+                    id: true,
+                    title: true,
+                    subject: {
+                        select: {
+                            name: true,
                         },
                     },
                 },
             },
+        } as const;
+
+        const scalarMatches = await this.prisma.summary.findMany({
+            where: {
+                ...baseWhere,
+                ...tokenWhere,
+            },
+            orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+            take: takeLimit,
+            select: baseSelect,
         });
+
+        if (tokens.length === 0 || scalarMatches.length >= takeLimit) {
+            return scalarMatches;
+        }
+
+        const matchedIds = scalarMatches.map((item) => item.id);
+        const candidates = await this.prisma.summary.findMany({
+            where: {
+                ...baseWhere,
+                ...(matchedIds.length > 0 ? { id: { notIn: matchedIds } } : {}),
+            },
+            orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+            take: 40,
+            select: {
+                ...baseSelect,
+                content_json: true,
+            },
+        });
+
+        const bodyMatches = candidates
+            .filter((item) => {
+                const haystack = [
+                    item.title,
+                    item.document?.file_name ?? '',
+                    item.conversation?.title ?? '',
+                    extractSummarySearchText(item.content_json),
+                ].join(' ');
+                return matchesAllTokens(haystack, tokens);
+            })
+            .slice(0, takeLimit - scalarMatches.length)
+            .map(({ content_json: _ignored, ...rest }) => rest);
+
+        return [...scalarMatches, ...bodyMatches];
     }
 
     async getSummaryById(id: string): Promise<Summary | null> {

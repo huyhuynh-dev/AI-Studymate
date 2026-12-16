@@ -12,6 +12,10 @@ import { ConversationsRepoService } from '../repo/conversations-repo/conversatio
 import { DocumentsRepoService } from '../repo/documents-repo/documents-repo.service.js';
 import { SummaryService } from '../ai/summary.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import {
+    sanitizeAsciiFileName,
+    sanitizeDisplayFileName,
+} from '../storage/content-disposition.helper.js';
 import { PdfExportService } from './pdf-export.service.js';
 import { CreateSummaryDto, SummaryScope } from './dto/create-summary.dto.js';
 import { CreateManualNoteDto } from './dto/create-manual-note.dto.js';
@@ -49,7 +53,7 @@ export class SummariesService {
     ) { }
 
     private sanitizeFileName(fileName: string): string {
-        return fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+        return sanitizeAsciiFileName(fileName, 'Ghi_chu_hoc_tap');
     }
 
     private extractCleanFileNameFromStorageKey(storageKey: string): string {
@@ -365,9 +369,14 @@ export class SummariesService {
         const summary = await this.verifySummary(summaryId, userId);
         const trimmedTitle = summary.title.trim();
         const displayTitle = trimmedTitle || 'Ghi chú chưa có tiêu đề';
-        const safeBaseName =
-            this.sanitizeFileName(trimmedTitle || 'Ghi-chu-hoc-tap') || 'Ghi-chu-hoc-tap';
-        const downloadFileName = `${safeBaseName}.pdf`;
+        const safeAsciiBaseName = this.sanitizeFileName(
+            trimmedTitle || 'Ghi-chu-hoc-tap',
+        );
+        const safeDisplayBaseName = sanitizeDisplayFileName(
+            trimmedTitle || 'Ghi chú học tập',
+            'Ghi chú học tập',
+        ).replace(/\.pdf$/i, '');
+        const downloadFileName = `${safeDisplayBaseName}.pdf`;
 
         // Nếu đã có PDF được sinh trước đó và file tồn tại trên R2
         if (summary.pdf_storage_key) {
@@ -387,7 +396,7 @@ export class SummariesService {
         const html = this.pdfExportService.convertBlockNoteToHtml(displayTitle, resolvedBlocks);
         const pdfBuffer = await this.pdfExportService.renderHtmlToPdf(html);
 
-        const safeTitle = safeBaseName.slice(0, 50);
+        const safeTitle = safeAsciiBaseName.slice(0, 50);
         const storageKey = `users/${userId}/conversations/${summary.conversation_id}/summaries/${summary.id}-${safeTitle}.pdf`;
 
         await this.storageService.uploadObjectBuffer(storageKey, pdfBuffer, 'application/pdf');

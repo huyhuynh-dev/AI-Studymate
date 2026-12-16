@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, use, useMemo, useRef, useCallback } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import ConversationHeader from "@/components/conversations/ConversationHeader";
 import ConversationHeaderTabs, {
@@ -34,25 +33,28 @@ function TabLazyFallback() {
   );
 }
 
-const SummaryTab = dynamic(() => import("@/components/conversations/SummaryTab/SummaryTab"), {
-  ssr: false,
+import { createSafeDynamic } from "@/components/ui/DynamicChunkBoundary";
+
+const SummaryTab = createSafeDynamic({
+  loader: () => import("@/components/conversations/SummaryTab/SummaryTab"),
   loading: () => <TabLazyFallback />,
+  errorTitle: "Không thể tải mục Ghi chú",
 });
-const FlashcardsTab = dynamic(() => import("@/components/conversations/FlashcardTab"), {
-  ssr: false,
+const FlashcardsTab = createSafeDynamic({
+  loader: () => import("@/components/conversations/FlashcardTab"),
   loading: () => <TabLazyFallback />,
+  errorTitle: "Không thể tải mục Flashcard",
 });
-const QuizTab = dynamic(() => import("@/components/conversations/QuizTab"), {
-  ssr: false,
+const QuizTab = createSafeDynamic({
+  loader: () => import("@/components/conversations/QuizTab"),
   loading: () => <TabLazyFallback />,
+  errorTitle: "Không thể tải mục Trắc nghiệm",
 });
-const AnalyticsDashboardView = dynamic(
-  () => import("@/components/analytics/AnalyticsDashboardView"),
-  {
-    ssr: false,
-    loading: () => <TabLazyFallback />,
-  },
-);
+const AnalyticsDashboardView = createSafeDynamic({
+  loader: () => import("@/components/analytics/AnalyticsDashboardView"),
+  loading: () => <TabLazyFallback />,
+  errorTitle: "Không thể tải dữ liệu phân tích",
+});
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
@@ -521,7 +523,8 @@ export default function ConversationPage({ params }: ConversationPageProps) {
         targetTab === "documents" ||
         targetTab === "summary" ||
         targetTab === "flashcard" ||
-        targetTab === "quiz"
+        targetTab === "quiz" ||
+        targetTab === "analytics"
       ) {
         clearTabUnseen(targetTab);
         setFocusMode(false);
@@ -591,6 +594,9 @@ export default function ConversationPage({ params }: ConversationPageProps) {
     errorMessage: documentsError,
     clearError: clearDocumentsError,
     uploadFiles,
+    retryUploadItem,
+    dismissUploadItem,
+    retryDocumentProcessing,
     importGoogleDoc,
     renameDocument,
     deleteDocument,
@@ -872,6 +878,9 @@ export default function ConversationPage({ params }: ConversationPageProps) {
                     errorMessage={documentsError}
                     onClearError={clearDocumentsError}
                     onUpload={uploadFiles}
+                    onRetryUploadItem={retryUploadItem}
+                    onDismissUploadItem={dismissUploadItem}
+                    onRetryDocument={retryDocumentProcessing}
                     onImportGoogleDoc={importGoogleDoc}
                     onRename={renameDocument}
                     onDelete={deleteDocument}
@@ -939,7 +948,7 @@ export default function ConversationPage({ params }: ConversationPageProps) {
                   className="w-full flex-1 min-h-0"
                 />
               ) : (
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 sm:p-6 space-y-4">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:p-6 sm:pb-24 space-y-4">
                   {goalActionFeedback && (
                     <div
                       role="alert"

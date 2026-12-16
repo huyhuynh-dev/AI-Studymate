@@ -317,7 +317,7 @@ export default function SummaryListView({
         if (activeMenu) setActiveMenu(null);
         if (createMenuPos) setCreateMenuPos(null);
       }}
-      className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:p-6 sm:pb-24"
+      className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:p-6 sm:pb-24"
     >
       <div className="flex flex-col gap-6">
         {/* Header 2 vế chuẩn Apple HIG — đồng bộ với Tab Nguồn tri thức */}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Clock,
@@ -67,18 +67,27 @@ export function ChatHeader({
   headerRightSlot,
   onClose,
 }: ChatHeaderProps) {
-  const { openPopover, closePopover } = useSidebarPopoverCoordinator();
+  const { activePopover, openPopover, closePopover } =
+    useSidebarPopoverCoordinator();
   const [overflowPos, setOverflowPos] = useState<FloatingMenuPosition | null>(
     null,
   );
-  const overflowOpen = overflowPos !== null;
+  const overflowOpen = activePopover === "overflow" && overflowPos !== null;
+  const prevFullscreenRef = useRef(isFullscreen);
+
+  useEffect(() => {
+    if (prevFullscreenRef.current !== isFullscreen) {
+      prevFullscreenRef.current = isFullscreen;
+      closePopover();
+    }
+  }, [isFullscreen, closePopover]);
 
   const handleToggleOverflow = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (overflowOpen) {
+      closePopover("overflow");
       setOverflowPos(null);
       return;
     }
-    closePopover();
     const rect = e.currentTarget.getBoundingClientRect();
     setOverflowPos(
       computeFloatingMenuPosition(rect, {
@@ -87,6 +96,7 @@ export function ChatHeader({
         gap: 6,
       }),
     );
+    openPopover("overflow");
   };
 
   return (
@@ -174,7 +184,7 @@ export function ChatHeader({
       <FloatingActionMenu
         isOpen={overflowOpen}
         position={overflowPos}
-        onClose={() => setOverflowPos(null)}
+        onClose={() => closePopover("overflow")}
         ariaLabel="Tùy chọn trợ lý AI"
         widthClass="w-52"
         opaque
@@ -182,7 +192,7 @@ export function ChatHeader({
         <FloatingActionMenuItem
           icon={<History className="h-3.5 w-3.5" />}
           onClick={() => {
-            setOverflowPos(null);
+            closePopover("overflow");
             if (isFullscreen && onToggleFullscreenHistory) {
               onToggleFullscreenHistory();
             } else {
@@ -205,7 +215,7 @@ export function ChatHeader({
               )
             }
             onClick={() => {
-              setOverflowPos(null);
+              closePopover("overflow");
               openPopover("jobs");
             }}
           >
@@ -225,7 +235,7 @@ export function ChatHeader({
               )
             }
             onClick={() => {
-              setOverflowPos(null);
+              closePopover("overflow");
               onToggleFullscreen();
             }}
           >

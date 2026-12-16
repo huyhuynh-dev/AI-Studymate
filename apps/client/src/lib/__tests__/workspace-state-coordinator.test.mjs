@@ -292,4 +292,64 @@ describe('WorkspaceStateCoordinator', () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0].location.tab, 'quiz');
   });
+
+  it('dừng hẳn sau khi hết backoff khi mất mạng và tự đồng bộ lại qua notifyOnline hoặc thao tác mới', async () => {
+    let online = false;
+    const sent = [];
+    const fake = createFakeTimers();
+    const coordinator = new WorkspaceStateCoordinator({
+      transport: {
+        putState: async (p) => {
+          sent.push(p);
+          if (!online) {
+            throw new Error('Network Error');
+          }
+          return { locationApplied: true };
+        },
+        putStateKeepalive: () => {},
+      },
+      generateSourceId: () => 'src-fixed-offline',
+      timers: fake.timers,
+      retryDelaysMs: [1000, 3000, 8000],
+    });
+
+    coordinator.bindUser(USER_A);
+    coordinator.markSettled();
+    coordinator.reportTab(SUBJ_1, CONV_1, 'quiz');
+
+    // Lần đầu sau debounce (400ms) + 3 lần retry (1s + 3s + 8s) = tổng 4 request rồi dừng
+    await fake.advanceBy(500);
+    assert.equal(sent.length, 1);
+    await fake.advanceBy(1000);
+    assert.equal(sent.length, 2);
+    await fake.advanceBy(3000);
+    assert.equal(sent.length, 3);
+    await fake.advanceBy(8000);
+    assert.equal(sent.length, 4);
+
+    // Thời gian trôi thêm 60 giây khi vẫn mất mạng -> KHÔNG được lặp thêm bất kỳ request nào
+    await fake.advanceBy(60000);
+    assert.equal(sent.length, 4);
+
+    // Khi có mạng trở lại và gọi notifyOnline() -> tự gửi bản nháp còn dang dở
+    online = true;
+    coordinator.notifyOnline();
+    await fake.advanceBy(500);
+    assert.equal(sent.length, 5);
+    assert.equal(sent[4].location.tab, 'quiz');
+
+    // Nếu tiếp tục lỗi rồi người dùng thao tác mới -> reset retry và gửi lại
+    online = false;
+    coordinator.reportTab(SUBJ_1, CONV_1, 'flashcard');
+    await fake.advanceBy(15000);
+    assert.equal(sent.length, 9); // +4 lần (1 lần chính + 3 retry)
+    await fake.advanceBy(30000);
+    assert.equal(sent.length, 9);
+
+    online = true;
+    coordinator.reportTab(SUBJ_1, CONV_1, 'summary');
+    await fake.advanceBy(500);
+    assert.equal(sent.length, 10);
+    assert.equal(sent[9].location.tab, 'summary');
+  });
 });

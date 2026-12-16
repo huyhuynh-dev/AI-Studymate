@@ -46,7 +46,12 @@ import {
   getAISlashMenuItems,
 } from "@blocknote/xl-ai";
 import { en } from "@blocknote/core/locales";
-import { en as aiEn } from "@blocknote/xl-ai/locales";
+import { aiVi } from "./blocknoteAiViLocale";
+import {
+  wrapHtmlStreamToolsProvider,
+  type SafeStreamToolDescriptor,
+  type SafeStreamToolsProviderLike,
+} from "./blocknoteAiSafeTools";
 import { Clock, ExternalLink, FileText, NotebookPen } from "lucide-react";
 import {
   FloatingActionMenu,
@@ -106,22 +111,6 @@ type StreamToolsProviderParam = NonNullable<
   Parameters<typeof AIExtension>[0]
 >["streamToolsProvider"];
 
-interface StreamToolChunk {
-  operation?: { type?: string };
-  isPossiblyPartial?: boolean;
-  [key: string]: unknown;
-}
-
-interface StreamToolExecutor {
-  execute: (chunk: StreamToolChunk, abortSignal?: AbortSignal) => Promise<boolean>;
-}
-
-interface StreamToolDescriptor {
-  name: string;
-  executor: () => StreamToolExecutor;
-  [key: string]: unknown;
-}
-
 interface AiExtensionHandle {
   store?: {
     subscribe?: (
@@ -148,66 +137,36 @@ function isJsonRecord(value: unknown): value is JsonRecord {
 }
 
 /**
- * Bọc streamToolsProvider chuẩn của BlockNote HTML format:
- * Khi thao tác "add" đang được stream dở dang (isPossiblyPartial = true), nếu chèn sớm bảng <table>
- * chưa đóng hết hàng/cột rồi ở chunk kế tiếp gọi updateToReplaceSteps (changeset diff) để thêm cột/hàng,
- * ProseMirror changeset của @blocknote/xl-ai 0.56.0 sẽ quăng lỗi:
- * "unexpected, openEnd > 0 and size > 1, this should have been split into two steps".
- * Giải pháp: đợi từng operation "add" nhận đủ nội dung (!chunk.isPossiblyPartial) rồi chèn 1 lần qua insertBlocks.
+ * Bọc streamToolsProvider chuẩn của BlockNote HTML format qua `wrapHtmlStreamToolsProvider`:
+ * - Bảo vệ cả `add` (chờ HTML đầy đủ trước khi chèn) lẫn `update` (tự động thay bằng `add` + `delete`
+ *   khi đổi cấu trúc block, đặc biệt `paragraph` -> `table`, tránh lỗi `"Cannot join paragraph onto table"`).
  */
 const createSafeHtmlStreamToolsProvider = (): StreamToolsProviderParam => {
-  const baseProvider = aiDocumentFormats.html.getStreamToolsProvider() as unknown as {
-    getStreamTools: (
-      editor: unknown,
-      selectionInfo?: unknown,
-      onBlockUpdate?: (blockId: string) => void,
-    ) => StreamToolDescriptor[];
-  };
+  const baseProvider =
+    aiDocumentFormats.html.getStreamToolsProvider() as unknown as SafeStreamToolsProviderLike;
 
-  return {
-    getStreamTools: (
-      editor: unknown,
-      selectionInfo?: unknown,
-      onBlockUpdate?: (blockId: string) => void,
-    ) => {
-      const tools = baseProvider.getStreamTools(
-        editor,
-        selectionInfo,
-        onBlockUpdate,
-      );
-      return tools.map((tool) => {
-        if (tool.name === "add") {
-          return {
-            ...tool,
-            executor: () => {
-              const baseExecutor = tool.executor();
-              return {
-                execute: async (
-                  chunk: StreamToolChunk,
-                  abortSignal?: AbortSignal,
-                ) => {
-                  if (chunk.operation?.type !== "add") {
-                    return false;
-                  }
-                  if (chunk.isPossiblyPartial) {
-                    return true;
-                  }
-                  return baseExecutor.execute(
-                    {
-                      ...chunk,
-                      isUpdateToPreviousOperation: false,
-                    },
-                    abortSignal,
-                  );
-                },
-              };
-            },
-          };
-        }
-        return tool;
-      });
+  const wrapped = wrapHtmlStreamToolsProvider(
+    baseProvider,
+    (editor, onBlockUpdate) => {
+      const typedEditor = editor as Parameters<
+        typeof aiDocumentFormats.html.tools.add
+      >[0];
+      return {
+        addTool: aiDocumentFormats.html.tools.add(typedEditor, {
+          idsSuffixed: false,
+          withDelays: false,
+          onBlockUpdate,
+        }) as unknown as SafeStreamToolDescriptor,
+        deleteTool: aiDocumentFormats.html.tools.delete(typedEditor, {
+          idsSuffixed: false,
+          withDelays: false,
+          onBlockUpdate,
+        }) as unknown as SafeStreamToolDescriptor,
+      };
     },
-  } as unknown as StreamToolsProviderParam;
+  );
+
+  return wrapped as unknown as StreamToolsProviderParam;
 };
 
 // Formatting toolbar with the `AIToolbarButton` added
@@ -831,7 +790,7 @@ function InnerBlockNoteEditor({
           url_placeholder: "Nhập đường dẫn https://…",
         },
       },
-      ai: aiEn,
+      ai: aiVi,
       math: mathLocales.en,
       diagram: diagramLocales.en,
     },

@@ -26,6 +26,18 @@ describe('canonical-url.helper', () => {
     expect(canonicalizeUrl('not-a-url')).toBeNull();
   });
 
+  it('bảo toàn ngoặc đơn cân bằng cuối URL (Wikipedia) nhưng vẫn cắt ngoặc bao ngoài thừa', () => {
+    expect(
+      canonicalizeUrl('https://en.wikipedia.org/wiki/Transformer_(deep_learning)'),
+    ).toBe('https://en.wikipedia.org/wiki/Transformer_(deep_learning)');
+    expect(
+      canonicalizeUrl('(https://en.wikipedia.org/wiki/Transformer_(deep_learning));'),
+    ).toBe('https://en.wikipedia.org/wiki/Transformer_(deep_learning)');
+    expect(canonicalizeUrl('(https://example.com/docs)')).toBe(
+      'https://example.com/docs',
+    );
+  });
+
   it('parseRawUrlsInput tách dấu phẩy và xuống dòng, phát hiện URL lỗi và trùng lặp nội bộ', () => {
     const input = `
       https://www.arxiv.org/abs/1706.03762?utm_medium=social,
@@ -33,12 +45,16 @@ describe('canonical-url.helper', () => {
       ftp://bad.org/a
       not_valid
       https://react.dev/learn
+      https://en.wikipedia.org/wiki/Transformer_(deep_learning)
     `;
 
     const parsed = parseRawUrlsInput(input);
-    expect(parsed.valid).toHaveLength(2);
+    expect(parsed.valid).toHaveLength(3);
     expect(parsed.valid[0].canonicalUrl).toBe('https://arxiv.org/abs/1706.03762');
     expect(parsed.valid[1].canonicalUrl).toBe('https://react.dev/learn');
+    expect(parsed.valid[2].canonicalUrl).toBe(
+      'https://en.wikipedia.org/wiki/Transformer_(deep_learning)',
+    );
     expect(parsed.duplicatesInInput).toHaveLength(1);
     expect(parsed.invalid).toHaveLength(2);
   });

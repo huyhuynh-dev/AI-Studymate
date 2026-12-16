@@ -86,6 +86,14 @@ function buildSectionReasons(params: {
   return reasons.slice(0, 3);
 }
 
+function formatInlineReason(reason: string): string {
+  const trimmed = reason.trim();
+  if (!trimmed) return trimmed;
+  // Giữ nguyên các từ viết tắt đầu chuỗi (ví dụ "AI...", "RAG...") và viết hoa giữa câu ("hỏi AI 6 lần").
+  if (/^[A-Z0-9]{2,}/.test(trimmed)) return trimmed;
+  return `${trimmed.charAt(0).toLowerCase()}${trimmed.slice(1)}`;
+}
+
 function resolveConfidenceFactor(confidence: MasteryConfidence): number {
   if (confidence === 'high') return 1.0;
   if (confidence === 'medium') return 0.85;
@@ -621,7 +629,7 @@ export function buildCoachingInsights(input: {
       ruleId: 'top_attention',
       tone: 'focus',
       message: `"${top.title}" đang là mục cần ưu tiên nhất${
-        top.reasons[0] ? ` (${top.reasons[0].toLowerCase()})` : ''
+        top.reasons[0] ? ` (${formatInlineReason(top.reasons[0])})` : ''
       }.`,
     });
   }

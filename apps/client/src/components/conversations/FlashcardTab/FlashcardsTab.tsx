@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { RotateCw, X } from "lucide-react";
 import { useFocusMode } from "@/components/layout";
 import {
   DirectionalViewTransition,
@@ -19,9 +20,10 @@ import { CardEditorModal } from "./editor/CardEditorModal";
 import { useDecks } from "@/hooks/useDecks";
 import { useFlashcards } from "@/hooks/useFlashcards";
 import { flashcardApi } from "@/services/flashcard.api";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import { StudyView } from "./study/StudyView";
 import type { AiConfig, AiDocument, CardDraft, Deck, DeckStats, Flashcard } from "./types";
-import { ConfirmDialog, cx } from "./ui";
+import { Button, ConfirmDialog, cx } from "./ui";
 
 export interface FlashcardsTabProps {
   conversationId?: string;
@@ -66,6 +68,9 @@ export default function FlashcardsTab({
   const activeDeckId = view.name !== "decks" ? view.deckId : undefined;
   const {
     cards: deckCards,
+    hasLoaded: hasLoadedCards,
+    isLoading: isCardsLoading,
+    error: cardsError,
     createCard,
     updateCard,
     deleteCard,
@@ -125,7 +130,10 @@ export default function FlashcardsTab({
           ? {
               mode: view.mode,
               progress: 0,
-              remaining: deckCards.length,
+              remaining:
+                deckCards.length > 0
+                  ? deckCards.length
+                  : (activeDeckStats?.dueToday ?? activeDeckStats?.total ?? 0),
               isCardRevealed: false,
             }
           : null,
@@ -301,30 +309,83 @@ export default function FlashcardsTab({
   /* ---------- màn hình hiện tại ---------- */
   let content;
   if (view.name === "study" && activeDeck) {
-    const dueCards = deckCards.filter((c) => c.dueInDays <= 0);
-    const studyCards = view.mode === "due" && dueCards.length > 0 ? dueCards : deckCards;
-    const ids = studyCards.map((c) => c.id);
+    const scopedCards = deckCards.filter((c) => c.deckId === activeDeck.id);
+    const exitStudy = () => {
+      setFocusMode(false);
+      refreshDecks();
+      navigateWithViewTransition("back", () =>
+        setView({ name: "detail", deckId: activeDeck.id }),
+      );
+    };
 
-    content = (
-      <StudyView
-        key={`${view.deckId}-${view.mode}-${view.nonce}`}
-        initialIds={ids}
-        cards={deckCards}
-        onPersist={async (c, rating, timeTakenMs) => {
-          await reviewCard(c.id, rating, timeTakenMs);
-          refreshDecks();
-        }}
-        onEditCard={(card) => setCardEditor({ open: true, card, deckId: card.deckId })}
-        onExit={() => {
-          setFocusMode(false);
-          refreshDecks();
-          navigateWithViewTransition("back", () =>
-            setView({ name: "detail", deckId: activeDeck.id }),
-          );
-        }}
-        onStudyExtra={() => startStudy(activeDeck.id, "extra")}
-      />
-    );
+    if ((!hasLoadedCards || isCardsLoading) && scopedCards.length === 0) {
+      content = (
+        <div
+          className="flex flex-1 flex-col gap-6"
+          aria-busy="true"
+          aria-label="Đang tải thẻ ôn tập"
+        >
+          <div className="flex items-center justify-between rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white/80 dark:bg-[#161922]/80 px-4 py-2.5">
+            <Button variant="secondary" size="sm" icon={<X aria-hidden="true" className="h-3.5 w-3.5" />} onClick={exitStudy}>
+              Kết thúc
+            </Button>
+            <div className="h-3 w-48 animate-pulse motion-reduce:animate-none rounded-full bg-neutral-200/80 dark:bg-white/[0.08]" />
+            <div className="h-8 w-8 rounded-full bg-neutral-200/60 dark:bg-white/[0.06]" />
+          </div>
+          <div className="flex flex-1 items-center justify-center">
+            <div className="w-full max-w-2xl space-y-4 rounded-[28px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161922] p-8 shadow-xs animate-pulse motion-reduce:animate-none">
+              <div className="mx-auto h-5 w-24 rounded-full bg-neutral-200/70 dark:bg-white/[0.08]" />
+              <div className="mx-auto h-7 w-3/4 rounded-xl bg-neutral-200/80 dark:bg-white/[0.08]" />
+              <div className="mx-auto h-5 w-1/2 rounded-xl bg-neutral-200/60 dark:bg-white/[0.06]" />
+            </div>
+          </div>
+        </div>
+      );
+    } else if (cardsError && scopedCards.length === 0) {
+      content = (
+        <div className="flex flex-1 items-center justify-center">
+          <div
+            role="alert"
+            className="flex max-w-md flex-col items-center gap-4 rounded-[28px] border border-rose-500/20 bg-white dark:bg-[#161922] p-8 text-center shadow-xs"
+          >
+            <p className="text-sm font-medium text-rose-600 dark:text-rose-400">
+              {extractClientApiError(cardsError, "Không thể tải danh sách thẻ để ôn tập.")}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Button variant="secondary" onClick={exitStudy}>
+                Quay lại
+              </Button>
+              <Button
+                variant="primary"
+                icon={<RotateCw aria-hidden="true" className="h-4 w-4" />}
+                onClick={() => void refreshCards()}
+              >
+                Thử lại
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    } else {
+      const dueCards = scopedCards.filter((c) => c.dueInDays <= 0);
+      const studyCards = view.mode === "due" && dueCards.length > 0 ? dueCards : scopedCards;
+      const ids = studyCards.map((c) => c.id);
+
+      content = (
+        <StudyView
+          key={`${view.deckId}-${view.mode}-${view.nonce}`}
+          initialIds={ids}
+          cards={scopedCards}
+          onPersist={async (c, rating, timeTakenMs) => {
+            await reviewCard(c.id, rating, timeTakenMs);
+            refreshDecks();
+          }}
+          onEditCard={(card) => setCardEditor({ open: true, card, deckId: card.deckId })}
+          onExit={exitStudy}
+          onStudyExtra={() => startStudy(activeDeck.id, "extra")}
+        />
+      );
+    }
   } else if (view.name === "detail" && activeDeck) {
     const fallbackStats: DeckStats = {
       total: deckCards.length,
@@ -414,7 +475,15 @@ export default function FlashcardsTab({
   }
 
   return (
-    <div className={cx("relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain p-4 sm:p-6", className)}>
+    <div
+      className={cx(
+        "relative isolate flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-y-contain",
+        view.name === "study"
+          ? "p-4 sm:p-6"
+          : "p-4 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:p-6 sm:pb-24",
+        className,
+      )}
+    >
       <div className="flex min-h-0 flex-1 flex-col">
         <DirectionalViewTransition key={view.name}>
           <div className="flex min-h-0 flex-1 flex-col">

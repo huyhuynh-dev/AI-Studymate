@@ -4,6 +4,7 @@ import { useState } from "react";
 import type React from "react";
 import { Layers, PenLine, Target, Minus, Plus } from "lucide-react";
 import { StudyMateAiIcon, StudyMateAiSimpleIcon } from "@/components/ui/StudyMateAiIcon";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import type {
   AIGenerateOptions,
   BloomLevel,
@@ -253,7 +254,7 @@ export function CreateQuizDialog({ open, initialSource, decks, documents, weakSu
         });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không thể tạo đề. Vui lòng thử lại.");
+      setError(extractClientApiError(e, "Không thể tạo đề. Vui lòng thử lại."));
     } finally { setBusy(false); }
   };
 
@@ -405,7 +406,11 @@ export function CreateQuizDialog({ open, initialSource, decks, documents, weakSu
                   setDocIds(selection === "all" ? documents.map((document) => document.id) : selection)
                 }
               />
-              {noSelection && <p role="alert" className="mt-1.5 text-[13px] text-[var(--qz-danger)]">Chọn ít nhất 1 tài liệu để AI soạn đề.</p>}
+              {noSelection && (
+                <p role="alert" className="mt-1.5 text-[13px] font-medium text-[var(--qz-danger)]">
+                  Chưa chọn tài liệu nào. Hãy chọn ít nhất 1 tài liệu hoặc chuyển sang tab “Tất cả”.
+                </p>
+              )}
             </>
           )
         )}

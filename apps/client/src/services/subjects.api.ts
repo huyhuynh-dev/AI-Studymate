@@ -1,5 +1,5 @@
-import { isAxiosError } from 'axios';
 import { axiosClient } from '@/lib/axios.client';
+import { extractClientApiError } from '@/lib/api-error.helper';
 import { Subject, CreateSubjectDto, UpdateSubjectDto } from '@/types';
 
 export interface ApiErrorResponse {
@@ -9,20 +9,7 @@ export interface ApiErrorResponse {
 }
 
 export function extractApiErrorMessage(error: unknown, defaultMessage = 'Đã có lỗi xảy ra'): string {
-  if (isAxiosError(error)) {
-    const data = error.response?.data as ApiErrorResponse | undefined;
-    if (data?.message) {
-      return Array.isArray(data.message) ? data.message.join(', ') : data.message;
-    }
-    if (data?.error) {
-      return data.error;
-    }
-    return error.message || defaultMessage;
-  }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return defaultMessage;
+  return extractClientApiError(error, defaultMessage);
 }
 
 interface RawSubjectResponse {

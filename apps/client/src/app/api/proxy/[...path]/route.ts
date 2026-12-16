@@ -109,8 +109,17 @@ async function handleProxy(
       })
     );
   } catch (error: unknown) {
-    if (req.signal.aborted) {
+    if (isClientAbortError(req, error)) {
       return new NextResponse(null, { status: 499 });
+    }
+    if (isUpstreamConnectionError(error)) {
+      const reason =
+        error instanceof Error ? error.message : String(error ?? 'Upstream disconnected');
+      console.warn('[Proxy Upstream]:', reason);
+      return NextResponse.json(
+        { error: 'Máy chủ backend hiện không phản hồi hoặc đã ngắt kết nối.' },
+        { status: 503 }
+      );
     }
     console.error('[Proxy Error]:', error);
     return NextResponse.json(
@@ -118,6 +127,43 @@ async function handleProxy(
       { status: 500 }
     );
   }
+}
+
+function getNestedErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const errObj = error as { code?: unknown; cause?: unknown };
+  if (typeof errObj.code === 'string') return errObj.code;
+  if (errObj.cause && typeof errObj.cause === 'object') {
+    const causeCode = (errObj.cause as { code?: unknown }).code;
+    if (typeof causeCode === 'string') return causeCode;
+  }
+  return undefined;
+}
+
+function isClientAbortError(req: NextRequest, error: unknown): boolean {
+  if (req.signal.aborted) return true;
+  if (error instanceof Error && error.name === 'AbortError') return true;
+  const code = getNestedErrorCode(error);
+  return code === 'ERR_CANCELED' || code === 'ABORT_ERR';
+}
+
+function isUpstreamConnectionError(error: unknown): boolean {
+  const code = getNestedErrorCode(error);
+  if (
+    code === 'ECONNREFUSED' ||
+    code === 'ECONNRESET' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EPIPE' ||
+    code === 'ENOTFOUND' ||
+    code === 'UND_ERR_SOCKET' ||
+    code === 'UND_ERR_CONNECT_TIMEOUT'
+  ) {
+    return true;
+  }
+  return (
+    error instanceof TypeError &&
+    /fetch failed/i.test(error.message)
+  );
 }
 
 // Bắt tất cả các phương thức HTTP
