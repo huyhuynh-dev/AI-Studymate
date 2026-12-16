@@ -178,6 +178,65 @@ describe('TavilyService & Helper Functions', () => {
       expect(res.totalResults).toBe(0);
       expect(res.results).toEqual([]);
       expect(res.message).toBe('Tìm kiếm Internet bị lỗi.');
+      expect(res.error).toBe(true);
+    });
+
+    it('tự động tắt exactMatch khi query không có cụm trích dẫn kép "..."', async () => {
+      mockSearch.mockClear();
+      mockSearch.mockResolvedValueOnce({
+        results: [
+          {
+            title: 'Node.js Event Loop Official Docs',
+            url: 'https://nodejs.org/en/learn/asynchronous-work/event-loop-timers-and-nexttick',
+            content: 'The event loop is what allows Node.js to perform non-blocking I/O operations.',
+          },
+        ],
+      });
+
+      const service = new TavilyService(mockConfigService);
+      const res = await service.search({
+        query: 'Node.js Event Loop',
+        exactMatch: true,
+        language: 'vi',
+      });
+
+      expect(mockSearch).toHaveBeenCalledTimes(1);
+      expect(mockSearch.mock.calls[0][1].exactMatch).toBe(false);
+      expect(res.totalResults).toBe(1);
+      expect(res.error).toBeUndefined();
+    });
+
+    it('thử lại không dùng filter hạn chế khi Tavily API trả lỗi 400 validation', async () => {
+      mockSearch.mockClear();
+      const error400 = Object.assign(
+        new Error('Request failed with status code 400'),
+        { status: 400 },
+      );
+      mockSearch.mockRejectedValueOnce(error400).mockResolvedValueOnce({
+        results: [
+          {
+            title: 'Fallback Search Result',
+            url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Event_loop',
+            content: 'JavaScript has a runtime model based on an event loop.',
+          },
+        ],
+      });
+
+      const service = new TavilyService(mockConfigService);
+      const res = await service.search({
+        query: '"Event Loop" architecture',
+        exactMatch: true,
+        language: 'vi',
+        includeDomains: ['invalid-only-domain.example'],
+      });
+
+      expect(mockSearch).toHaveBeenCalledTimes(2);
+      expect(mockSearch.mock.calls[0][1].exactMatch).toBe(true);
+      expect(mockSearch.mock.calls[1][1].exactMatch).toBe(false);
+      expect(mockSearch.mock.calls[1][1].language).toBeUndefined();
+      expect(mockSearch.mock.calls[1][1].includeDomains).toBeUndefined();
+      expect(res.totalResults).toBe(1);
+      expect(res.error).toBeUndefined();
     });
   });
 });

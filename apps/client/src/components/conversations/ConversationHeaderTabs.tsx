@@ -205,7 +205,7 @@ export default function ConversationHeaderTabs({
               onClick={() => activateTab(tab.id, tab.disabled)}
               onKeyDown={(e) => handleKeyDown(e, index)}
               title={tab.tooltip || tab.label}
-              className={`group relative z-10 min-w-0 flex min-h-10 sm:min-h-9 items-center justify-center gap-1.5 sm:gap-2 py-2 px-1.5 sm:px-3 text-xs sm:text-[13.5px] font-heading rounded-xl transition-[color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
+              className={`group relative z-10 min-w-0 flex flex-col sm:flex-row min-h-12 sm:min-h-9 items-center justify-center gap-0.5 sm:gap-2 py-1.5 sm:py-2 px-1 sm:px-3 text-[11px] leading-[1.15] sm:text-[13.5px] sm:leading-normal font-heading rounded-xl transition-[color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] cursor-pointer ${
                 tab.disabled
                   ? "opacity-40 pointer-events-none"
                   : isActive
@@ -225,11 +225,15 @@ export default function ConversationHeaderTabs({
 
               {/* Responsive Tab Label */}
               <span className="truncate hidden sm:inline">{tab.label}</span>
-              <span className="truncate sm:hidden">{tab.shortLabel || tab.label}</span>
+              <span className="max-w-full whitespace-nowrap text-center tracking-[-0.01em] sm:hidden">
+                {tab.shortLabel || tab.label}
+              </span>
 
               {/* Optional Mini Status Badge */}
               {tab.badge && (
-                <span className="shrink-0 flex items-center">{tab.badge}</span>
+                <span className="shrink-0 flex items-center sm:static absolute top-1 right-1.5">
+                  {tab.badge}
+                </span>
               )}
             </button>
           );

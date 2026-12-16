@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import useSWR from 'swr';
 import { documentsApi, extractDocumentApiError } from '@/services/documents.api';
 import { DocumentItem, UploadProgressItem } from '@/types';
@@ -66,6 +66,14 @@ const EXTENSION_TO_MIME_MAP: Record<string, string> = {
 
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 
+function isRetryableUploadError(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } })?.response?.status;
+  if (typeof status !== 'number') {
+    return true;
+  }
+  return status === 408 || status === 429 || status >= 500;
+}
+
 export function resolveFileMimeType(file: File): string {
   const rawType = file.type?.trim().toLowerCase() || '';
   const ext = file.name.split('.').pop()?.trim().toLowerCase() || '';
@@ -84,6 +92,22 @@ export function resolveFileMimeType(file: File): string {
 export function useDocuments(conversationId?: string | null) {
   const [uploadQueue, setUploadQueue] = useState<Record<string, UploadProgressItem>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const retryableFilesRef = useRef<Map<string, File>>(new Map());
+  const uploadQueueRef = useRef<Record<string, UploadProgressItem>>({});
+  const updateUploadQueue = useCallback(
+    (
+      updater: (
+        prev: Record<string, UploadProgressItem>,
+      ) => Record<string, UploadProgressItem>,
+    ) => {
+      setUploadQueue((prev) => {
+        const next = updater(prev);
+        uploadQueueRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
 
   // Kiểm tra xem có document nào đang trong tiến trình xử lý ngầm (ocr/embed/reindex) hay không
   const shouldPoll = useCallback((docs?: DocumentItem[]) => {
@@ -109,135 +133,220 @@ export function useDocuments(conversationId?: string | null) {
     }
   );
 
-  const clearError = () => setErrorMessage(null);
+  const clearError = useCallback(() => setErrorMessage(null), []);
+
+  const runUploadAttempt = useCallback(
+    async (
+      file: File,
+      tempId: string,
+      onProgress?: (percent: number) => void,
+    ) => {
+      if (!conversationId) return;
+
+      // Validate phía Client — vẫn tạo thẻ lỗi để người dùng thấy rõ tệp nào bị từ chối và gỡ bỏ được
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        const msg = `Tệp "${file.name}" vượt quá dung lượng tối đa 50MB.`;
+        retryableFilesRef.current.delete(tempId);
+        updateUploadQueue((prev) => ({
+          ...prev,
+          [tempId]: {
+            id: tempId,
+            fileName: file.name,
+            fileSize: file.size,
+            progress: 0,
+            status: 'error',
+            errorMessage: msg,
+            retryable: false,
+          },
+        }));
+        throw new Error(msg);
+      }
+
+      const resolvedMimeType = resolveFileMimeType(file);
+      if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(resolvedMimeType)) {
+        const msg = `Định dạng tệp "${file.name}" không được hỗ trợ. Chỉ chấp nhận PDF, Word, Excel, PowerPoint, Markdown, HTML, TXT, LOG, JSON, XML, YAML, CSV, TOML và PNG, JPG, WEBP.`;
+        retryableFilesRef.current.delete(tempId);
+        updateUploadQueue((prev) => ({
+          ...prev,
+          [tempId]: {
+            id: tempId,
+            fileName: file.name,
+            fileSize: file.size,
+            progress: 0,
+            status: 'error',
+            errorMessage: msg,
+            retryable: false,
+          },
+        }));
+        throw new Error(msg);
+      }
+
+      retryableFilesRef.current.set(tempId, file);
+      setUploadQueue((prev) => ({
+        ...prev,
+        [tempId]: {
+          id: tempId,
+          fileName: file.name,
+          fileSize: file.size,
+          progress: 0,
+          status: 'uploading',
+          errorMessage: undefined,
+          retryable: true,
+        },
+      }));
+
+      try {
+        // Bước 1: Khởi tạo tải lên (Init Upload)
+        const initRes = await documentsApi.initUpload({
+          conversationId,
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: resolvedMimeType,
+        });
+
+        // Bước 2: Tải trực tiếp lên Cloudflare R2
+        await documentsApi.uploadToR2(
+          initRes.uploadUrl,
+          file,
+          (percent) => {
+            onProgress?.(percent);
+            setUploadQueue((prev) => {
+              if (!prev[tempId]) return prev;
+              return {
+                ...prev,
+                [tempId]: {
+                  ...prev[tempId],
+                  progress: percent,
+                },
+              };
+            });
+          },
+          resolvedMimeType,
+        );
+
+        // Đánh dấu chuyển sang bước kiểm chứng
+        setUploadQueue((prev) => {
+          if (!prev[tempId]) return prev;
+          return {
+            ...prev,
+            [tempId]: {
+              ...prev[tempId],
+              progress: 100,
+              status: 'verifying',
+            },
+          };
+        });
+
+        // Bước 3: Xác nhận hoàn tất tải lên (Complete Upload)
+        const newDoc = await documentsApi.completeUpload(initRes.documentId, {
+          conversationId,
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: resolvedMimeType,
+          storageKey: initRes.storageKey,
+        });
+
+        // Giải phóng File reference ngay sau khi hoàn tất
+        retryableFilesRef.current.delete(tempId);
+
+        // Cập nhật danh sách tài liệu ngay lập tức
+        mutate((current) => (current ? [newDoc, ...current] : [newDoc]), {
+          revalidate: true,
+        });
+
+        setUploadQueue((prev) => {
+          if (!prev[tempId]) return prev;
+          return {
+            ...prev,
+            [tempId]: {
+              ...prev[tempId],
+              status: 'completed',
+              retryable: false,
+            },
+          };
+        });
+
+        setTimeout(() => {
+          setUploadQueue((prev) => {
+            const next = { ...prev };
+            delete next[tempId];
+            return next;
+          });
+        }, 1000);
+
+        return newDoc;
+      } catch (err: unknown) {
+        const canRetry = isRetryableUploadError(err);
+        if (!canRetry) {
+          retryableFilesRef.current.delete(tempId);
+        }
+        const { message: errText } = extractDocumentApiError(
+          err,
+          'Lỗi không xác định khi tải tệp lên',
+        );
+        setUploadQueue((prev) => {
+          if (!prev[tempId]) return prev;
+          return {
+            ...prev,
+            [tempId]: {
+              ...prev[tempId],
+              status: 'error',
+              errorMessage: errText,
+              retryable: canRetry,
+            },
+          };
+        });
+        throw new Error(errText);
+      }
+    },
+    [conversationId, mutate],
+  );
 
   const uploadFile = async (
     file: File,
-    onProgress?: (percent: number) => void
+    onProgress?: (percent: number) => void,
   ) => {
-    if (!conversationId) return;
-
-    // Validate phía Client
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      throw new Error(`Tệp "${file.name}" vượt quá dung lượng tối đa 50MB.`);
-    }
-
-    const resolvedMimeType = resolveFileMimeType(file);
-    if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(resolvedMimeType)) {
-      throw new Error(
-        `Định dạng tệp "${file.name}" không được hỗ trợ. Chỉ chấp nhận PDF, Word, Excel, PowerPoint, Markdown, HTML, TXT, LOG, JSON, XML, YAML, CSV, TOML và PNG, JPG, WEBP.`
-      );
-    }
-
-    const tempId = `${Date.now()}-${file.name}`;
-    setUploadQueue((prev) => ({
-      ...prev,
-      [tempId]: {
-        id: tempId,
-        fileName: file.name,
-        fileSize: file.size,
-        progress: 0,
-        status: 'uploading',
-      },
-    }));
-
-    try {
-      // Bước 1: Khởi tạo tải lên (Init Upload)
-      const initRes = await documentsApi.initUpload({
-        conversationId,
-        fileName: file.name,
-        fileSize: file.size,
-        mimeType: resolvedMimeType,
-      });
-
-      // Bước 2: Tải trực tiếp lên Cloudflare R2
-      await documentsApi.uploadToR2(
-        initRes.uploadUrl,
-        file,
-        (percent) => {
-          onProgress?.(percent);
-          setUploadQueue((prev) => {
-            if (!prev[tempId]) return prev;
-            return {
-              ...prev,
-              [tempId]: {
-                ...prev[tempId],
-                progress: percent,
-              },
-            };
-          });
-        },
-        resolvedMimeType
-      );
-
-      // Đánh dấu chuyển sang bước kiểm chứng
-      setUploadQueue((prev) => {
-        if (!prev[tempId]) return prev;
-        return {
-          ...prev,
-          [tempId]: {
-            ...prev[tempId],
-            progress: 100,
-            status: 'verifying',
-          },
-        };
-      });
-
-      // Bước 3: Xác nhận hoàn tất tải lên (Complete Upload)
-      const newDoc = await documentsApi.completeUpload(initRes.documentId, {
-        conversationId,
-        fileName: file.name,
-        fileSize: file.size,
-        mimeType: resolvedMimeType,
-        storageKey: initRes.storageKey,
-      });
-
-      // Cập nhật danh sách tài liệu ngay lập tức
-      mutate((current) => (current ? [newDoc, ...current] : [newDoc]), {
-        revalidate: true,
-      });
-
-      // Đánh dấu thành công và xóa khỏi hàng đợi tải sau 1 giây
-      setUploadQueue((prev) => {
-        if (!prev[tempId]) return prev;
-        return {
-          ...prev,
-          [tempId]: {
-            ...prev[tempId],
-            status: 'completed',
-          },
-        };
-      });
-
-      setTimeout(() => {
-        setUploadQueue((prev) => {
-          const next = { ...prev };
-          delete next[tempId];
-          return next;
-        });
-      }, 1000);
-
-      return newDoc;
-    } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
-      const errText =
-        axiosErr?.response?.data?.message ||
-        axiosErr?.message ||
-        'Lỗi không xác định khi tải tệp lên';
-      setUploadQueue((prev) => {
-        if (!prev[tempId]) return prev;
-        return {
-          ...prev,
-          [tempId]: {
-            ...prev[tempId],
-            status: 'error',
-            errorMessage: errText,
-          },
-        };
-      });
-      throw new Error(errText);
-    }
+    const tempId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${file.name}`;
+    return runUploadAttempt(file, tempId, onProgress);
   };
+
+  const retryUploadItem = useCallback(
+    async (itemId: string) => {
+      const targetFile = retryableFilesRef.current.get(itemId);
+      if (!targetFile) return;
+      clearError();
+      try {
+        await runUploadAttempt(targetFile, itemId);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Lỗi tải tệp lên';
+        setErrorMessage(message);
+      }
+    },
+    [runUploadAttempt],
+  );
+
+  const dismissUploadItem = useCallback(
+    (itemId: string) => {
+      retryableFilesRef.current.delete(itemId);
+      const removedItem = uploadQueueRef.current[itemId];
+      const remainingCount = Object.keys(uploadQueueRef.current).filter(
+        (id) => id !== itemId,
+      ).length;
+      updateUploadQueue((prev) => {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
+      if (removedItem?.errorMessage) {
+        setErrorMessage((currentErr) =>
+          currentErr === removedItem.errorMessage || remainingCount === 0
+            ? null
+            : currentErr,
+        );
+      }
+    },
+    [updateUploadQueue],
+  );
 
   const uploadFiles = async (files: File[]) => {
     clearError();
@@ -311,6 +420,48 @@ export function useDocuments(conversationId?: string | null) {
       throw err;
     }
   };
+
+  const retryDocumentProcessing = useCallback(
+    async (documentId: string): Promise<DocumentItem> => {
+      const previous = data;
+      mutate(
+        (current) =>
+          current?.map((doc) => {
+            if (doc.id !== documentId) return doc;
+            const isReindexOnly = doc.ocr_status === 'done';
+            return {
+              ...doc,
+              ...(isReindexOnly ? {} : { ocr_status: 'pending' }),
+              embed_status: 'pending',
+              processing_error: null,
+              sync_error: null,
+            };
+          }) ?? [],
+        { revalidate: false },
+      );
+
+      try {
+        const updatedDoc = await documentsApi.retryProcessing(documentId);
+        mutate(
+          (current) =>
+            current?.map((doc) =>
+              doc.id === documentId ? { ...doc, ...updatedDoc } : doc,
+            ) ?? [updatedDoc],
+          { revalidate: true },
+        );
+        return updatedDoc;
+      } catch (err: unknown) {
+        mutate(previous, { revalidate: true });
+        const { message } = extractDocumentApiError(
+          err,
+          'Không thể thử lại xử lý tài liệu.',
+        );
+        setErrorMessage(message);
+        throw err;
+      }
+    },
+    [data, mutate],
+  );
 
   const downloadDocument = async (documentId: string, fileName: string) => {
     try {
@@ -389,6 +540,9 @@ export function useDocuments(conversationId?: string | null) {
     clearError,
     uploadFile,
     uploadFiles,
+    retryUploadItem,
+    dismissUploadItem,
+    retryDocumentProcessing,
     importGoogleDoc,
     renameDocument,
     deleteDocument,

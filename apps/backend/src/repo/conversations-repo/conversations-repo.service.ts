@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { buildMultiTokenWhere } from '../workspace-search.helper.js';
 
 @Injectable()
 export class ConversationsRepoService {
@@ -43,19 +44,24 @@ export class ConversationsRepoService {
         query?: string;
         limit?: number;
     }) {
-        const keyword = params.query?.trim();
+        const tokenWhere = buildMultiTokenWhere<Prisma.ConversationWhereInput>(
+            params.query,
+            (token) => ({
+                OR: [
+                    { title: { contains: token, mode: 'insensitive' } },
+                    {
+                        subject: {
+                            name: { contains: token, mode: 'insensitive' },
+                        },
+                    },
+                ],
+            }),
+        );
         return await this.prisma.conversation.findMany({
             where: {
                 user_id: params.userId,
                 ...(params.subjectId ? { subject_id: params.subjectId } : {}),
-                ...(keyword
-                    ? {
-                          title: {
-                              contains: keyword,
-                              mode: 'insensitive',
-                          },
-                      }
-                    : {}),
+                ...tokenWhere,
             },
             orderBy: { updated_at: 'desc' },
             take: params.limit ?? 5,
@@ -133,7 +139,7 @@ export class ConversationsRepoService {
 
     async findBySubjectId(subjectId: string): Promise<any[]> {
         try {
-            const conversations = await this.prisma.conversation.findMany({
+            return await this.prisma.conversation.findMany({
                 where: { subject_id: subjectId },
                 orderBy: { created_at: 'desc' },
                 select: {
@@ -145,12 +151,6 @@ export class ConversationsRepoService {
                     updated_at: true,
                 },
             });
-
-            if (conversations.length === 0) {
-                throw new NotFoundException('Không tìm thấy cuộc trò chuyện nào trong không gian học tập này');
-            }
-
-            return conversations;
         } catch (error) {
             if (
                 error instanceof Prisma.PrismaClientKnownRequestError &&

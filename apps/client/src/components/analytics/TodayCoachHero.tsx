@@ -16,8 +16,11 @@ import type {
 } from '@/types';
 import { BentoCard } from '@/components/analytics/AnalyticsPrimitives';
 import { formatCount, formatMinutes } from '@/components/analytics/analytics-helpers';
+import { extractClientApiError } from '@/lib/api-error.helper';
 
-const GOAL_PRESETS = [10, 15, 20, 30, 45] as const;
+const GOAL_PRESETS = [10, 15, 20, 30, 45, 60] as const;
+const MIN_DAILY_GOAL_MINUTES = 5;
+const MAX_DAILY_GOAL_MINUTES = 240;
 
 export interface TodayCoachHeroProps {
   todayPlan: TodayStudyPlan;
@@ -50,6 +53,10 @@ export default function TodayCoachHero({
 }: TodayCoachHeroProps) {
   const [goalPickerOpen, setGoalPickerOpen] = useState(false);
   const [savingGoal, setSavingGoal] = useState(false);
+  const [customGoalInput, setCustomGoalInput] = useState(
+    String(todayPlan.dailyGoalMinutes || 15)
+  );
+  const [goalError, setGoalError] = useState<string | null>(null);
 
   const primaryTask = todayPlan.tasks[0] ?? null;
   const secondaryTasks = todayPlan.tasks.slice(1);
@@ -64,13 +71,42 @@ export default function TodayCoachHero({
 
   const handleSelectGoal = async (minutes: number) => {
     if (!onUpdateDailyGoal) return;
+    setGoalError(null);
     setSavingGoal(true);
     try {
       await onUpdateDailyGoal(minutes);
+      setCustomGoalInput(String(minutes));
       setGoalPickerOpen(false);
+    } catch (err: unknown) {
+      // Lỗi đã được callback cha đẩy lên banner/toast; bắt gọn tại đây tránh uncaught promise rejection.
+      setGoalError(
+        extractClientApiError(
+          err,
+          'Không thể cập nhật mục tiêu học hằng ngày. Vui lòng thử lại.'
+        )
+      );
     } finally {
       setSavingGoal(false);
     }
+  };
+
+  const handleSubmitCustomGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customGoalInput.trim();
+    const parsed = Number(trimmed);
+    if (
+      !trimmed ||
+      !Number.isFinite(parsed) ||
+      !Number.isInteger(parsed) ||
+      parsed < MIN_DAILY_GOAL_MINUTES ||
+      parsed > MAX_DAILY_GOAL_MINUTES
+    ) {
+      setGoalError(
+        `Mục tiêu mỗi ngày cần là số nguyên từ ${MIN_DAILY_GOAL_MINUTES} đến ${MAX_DAILY_GOAL_MINUTES} phút.`
+      );
+      return;
+    }
+    await handleSelectGoal(parsed);
   };
 
   return (
@@ -204,7 +240,11 @@ export default function TodayCoachHero({
             <button
               type="button"
               aria-expanded={goalPickerOpen}
-              onClick={() => setGoalPickerOpen((prev) => !prev)}
+              onClick={() => {
+                setGoalError(null);
+                setCustomGoalInput(String(goalMinutes));
+                setGoalPickerOpen((prev) => !prev);
+              }}
               disabled={savingGoal}
               className="inline-flex min-h-9 sm:h-7 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#5E5C6E] hover:bg-[#EFF4FF] hover:text-[#0B1C30] dark:text-[#9DA3AF] dark:hover:bg-white/[0.08] dark:hover:text-[#EFF0F6] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-colors duration-150 cursor-pointer"
             >
@@ -217,9 +257,9 @@ export default function TodayCoachHero({
         {goalPickerOpen && onUpdateDailyGoal ? (
           <div className="rounded-2xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8F9FF] dark:bg-[#1D212B]/80 p-3 space-y-2.5">
             <p className="text-xs font-medium text-[#464555] dark:text-[#9DA3AF]">
-              Chọn số phút mục tiêu mỗi ngày:
+              Chọn hoặc nhập số phút mục tiêu mỗi ngày:
             </p>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
               {GOAL_PRESETS.map((preset) => {
                 const selected = preset === goalMinutes;
                 return (
@@ -240,6 +280,46 @@ export default function TodayCoachHero({
                 );
               })}
             </div>
+            <form
+              onSubmit={(e) => void handleSubmitCustomGoal(e)}
+              noValidate
+              className="flex items-center gap-1.5"
+            >
+              <label htmlFor="custom-daily-goal-input" className="sr-only">
+                Số phút mục tiêu tùy chỉnh (5 đến 240 phút)
+              </label>
+              <input
+                id="custom-daily-goal-input"
+                type="number"
+                min={MIN_DAILY_GOAL_MINUTES}
+                max={MAX_DAILY_GOAL_MINUTES}
+                step={1}
+                disabled={savingGoal}
+                value={customGoalInput}
+                onChange={(e) => {
+                  setCustomGoalInput(e.target.value);
+                  if (goalError) setGoalError(null);
+                }}
+                placeholder="Nhập phút (5–240)"
+                aria-invalid={Boolean(goalError)}
+                className="h-9 min-w-0 flex-1 rounded-xl border border-[#C7C4D8] dark:border-white/[0.14] bg-white dark:bg-[#242938] px-2.5 text-xs tabular-nums text-[#0B1C30] dark:text-[#EFF0F6] focus:border-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30"
+              />
+              <button
+                type="submit"
+                disabled={savingGoal}
+                className="h-9 shrink-0 rounded-xl bg-primary hover:bg-primary-hover px-3 text-xs font-semibold text-white disabled:opacity-40 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] transition-[background-color,transform] duration-150 cursor-pointer"
+              >
+                {savingGoal ? 'Đang lưu…' : 'Lưu'}
+              </button>
+            </form>
+            {goalError ? (
+              <p
+                role="alert"
+                className="text-[11px] font-medium text-[#BA1A1A] dark:text-[#F87171]"
+              >
+                {goalError}
+              </p>
+            ) : null}
           </div>
         ) : (
           <div className="flex items-center gap-4 py-1">

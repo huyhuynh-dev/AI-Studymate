@@ -8,11 +8,14 @@ import {
   FileUp,
   AlertCircle,
   Loader2,
+  RefreshCw,
   X,
 } from "lucide-react";
+import { subscribeWorkspaceSync } from "@/lib/workspace-sync";
+import { UnsavedChangesDialog } from "@/components/ui";
 import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
 import type { DocumentItem, CreateSummaryRequest, SummaryItem } from "@/types";
-import { useSummaries } from "@/hooks/useSummaries";
+import { useSummaries, type AutoSaveStatus } from "@/hooks/useSummaries";
 import { useBeforeUnloadWarning } from "@/hooks/useBeforeUnloadWarning";
 import { useFocusMode } from "@/components/layout";
 import { useCitationNavigation } from "@/contexts/CitationNavigationContext";
@@ -81,14 +84,26 @@ export default function SummaryTab({
   const [autoFocusNoteId, setAutoFocusNoteId] = useState<string | null>(null);
   const [titleSyncKey, setTitleSyncKey] = useState(0);
   const [refineRevision, setRefineRevision] = useState(0);
+  const [externalNoteUpdate, setExternalNoteUpdate] = useState<{
+    title?: string;
+    deleted?: boolean;
+  } | null>(null);
 
   // Lazy Draft state: chỉ tạo bản ghi trong DB khi người dùng nhập ít nhất 1 ký tự hoặc thêm media
   const [isDraftMode, setIsDraftMode] = useState(false);
   const [draftSessionKey, setDraftSessionKey] = useState<string | null>(null);
+  const [draftHasDirtyContent, setDraftHasDirtyContent] = useState(false);
+  const [draftSaveError, setDraftSaveError] = useState<string | null>(null);
   const draftTitleRef = useRef("");
   const draftBlocksRef = useRef<unknown[]>([]);
   const draftResolvedIdRef = useRef<string | null>(null);
   const draftCreatePromiseRef = useRef<Promise<SummaryItem | undefined> | null>(null);
+
+  // Cảnh báo khi có thay đổi chưa lưu do lỗi mạng / offline (chuẩn [D-08])
+  const [isUnsavedDialogOpen, setIsUnsavedDialogOpen] = useState(false);
+  const [isSavingBeforeLeave, setIsSavingBeforeLeave] = useState(false);
+  const [unsavedDialogError, setUnsavedDialogError] = useState<string | null>(null);
+  const pendingLeaveActionRef = useRef<(() => void) | null>(null);
 
   // Zoom state
   const [zoomPercent, setZoomPercent] = useState<number>(100);
@@ -114,6 +129,7 @@ export default function SummaryTab({
     isCreatingNote,
     isExportingPdf,
     autoSaveStatus,
+    autoSaveError,
     errorMessage,
     clearError,
     createManualNote,
@@ -121,9 +137,12 @@ export default function SummaryTab({
     refineSummary,
     autoSaveNote,
     flushPendingSave,
+    hasPendingSave,
+    discardPendingChanges,
     exportPdf,
     renameSummary,
     deleteSummary,
+    refreshSummaries,
   } = useSummaries(conversationId);
 
   // Lọc bỏ các ghi chú thủ công hoàn toàn trống rỗng đã lỡ lưu trước đây
@@ -166,9 +185,109 @@ export default function SummaryTab({
     [effectiveSummary, documents],
   );
 
-  useBeforeUnloadWarning(
-    autoSaveStatus === "unsaved" || autoSaveStatus === "saving",
+  const isDraftPendingView = Boolean(
+    viewMode === "detail" && effectiveSummary && effectiveSummary.id === DRAFT_SUMMARY_ID,
   );
+  const effectiveAutoSaveStatus: AutoSaveStatus = isDraftPendingView
+    ? draftSaveError
+      ? "error"
+      : draftHasDirtyContent
+        ? "unsaved"
+        : autoSaveStatus
+    : autoSaveStatus;
+
+  useBeforeUnloadWarning(
+    effectiveAutoSaveStatus === "unsaved" ||
+      effectiveAutoSaveStatus === "saving" ||
+      effectiveAutoSaveStatus === "error",
+  );
+
+  // Đồng bộ trực tiếp ghi chú đang mở khi AI hoặc Undo vừa cập nhật note trên server
+  const isNoteLocallyDirty =
+    viewMode === "detail" &&
+    (effectiveAutoSaveStatus === "unsaved" ||
+      effectiveAutoSaveStatus === "saving" ||
+      effectiveAutoSaveStatus === "error" ||
+      hasPendingSave());
+
+  const effectiveSummaryRef = useRef(effectiveSummary);
+  effectiveSummaryRef.current = effectiveSummary;
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
+  const isNoteLocallyDirtyRef = useRef(isNoteLocallyDirty);
+  isNoteLocallyDirtyRef.current = isNoteLocallyDirty;
+  const refreshSummariesRef = useRef(refreshSummaries);
+  refreshSummariesRef.current = refreshSummaries;
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
+  useEffect(() => {
+    setExternalNoteUpdate(null);
+  }, [effectiveSummary?.id]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+
+    const unsubscribe = subscribeWorkspaceSync(
+      conversationId,
+      ["summary"],
+      (event) => {
+        if (viewModeRef.current !== "detail") return;
+        const current = effectiveSummaryRef.current;
+        if (!current || current.id === DRAFT_SUMMARY_ID) return;
+        if (event.entityId !== current.id) return;
+
+        const eventTitle =
+          "title" in event && typeof event.title === "string"
+            ? event.title
+            : current.title;
+
+        if (event.action === "deleted") {
+          setExternalNoteUpdate({
+            title: eventTitle,
+            deleted: true,
+          });
+          return;
+        }
+
+        if (isNoteLocallyDirtyRef.current) {
+          setExternalNoteUpdate({
+            title: eventTitle,
+            deleted: false,
+          });
+          return;
+        }
+
+        void refreshSummariesRef.current().then(() => {
+          if (cancelled) return;
+          setRefineRevision((prev) => prev + 1);
+          setTitleSyncKey((prev) => prev + 1);
+          setExternalNoteUpdate(null);
+          onNotifyRef.current?.(
+            "success",
+            "Ghi chú vừa được cập nhật theo thay đổi mới từ AI.",
+          );
+        });
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [conversationId]);
+
+  const handleReloadExternalNoteUpdate = useCallback(async () => {
+    const activeId = effectiveSummary?.id;
+    if (activeId && activeId !== DRAFT_SUMMARY_ID) {
+      discardPendingChanges(activeId);
+    }
+    await refreshSummaries();
+    setRefineRevision((prev) => prev + 1);
+    setTitleSyncKey((prev) => prev + 1);
+    setExternalNoteUpdate(null);
+  }, [discardPendingChanges, effectiveSummary?.id, refreshSummaries]);
 
   // Tự động mở chi tiết bản tóm tắt khi được điều hướng từ Badge trong AI Chat hoặc khôi phục trạng thái
   useEffect(() => {
@@ -299,16 +418,21 @@ export default function SummaryTab({
 
     const initialTitle = draftTitleRef.current.trim();
     const initialBlocks = draftBlocksRef.current;
-    const promise = createManualNote({
-      ...(initialTitle ? { title: initialTitle } : {}),
-      ...(initialBlocks.length > 0 ? { contentJson: initialBlocks } : {}),
-    });
+    const promise = createManualNote(
+      {
+        ...(initialTitle ? { title: initialTitle } : {}),
+        ...(initialBlocks.length > 0 ? { contentJson: initialBlocks } : {}),
+      },
+      { silentError: true },
+    );
     draftCreatePromiseRef.current = promise;
 
     try {
       const created = await promise;
       if (created) {
         draftResolvedIdRef.current = created.id;
+        setDraftHasDirtyContent(false);
+        setDraftSaveError(null);
         setIsDraftMode(false);
         setSelectedSummaryId(created.id);
 
@@ -323,11 +447,33 @@ export default function SummaryTab({
         }
         return created.id;
       }
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Không thể tạo ghi chú khi đang ngoại tuyến.";
+      setDraftSaveError(msg);
+      return undefined;
     } finally {
       draftCreatePromiseRef.current = null;
     }
     return undefined;
   }, [autoSaveNote, createManualNote, setSelectedSummaryId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleOnline = () => {
+      if (
+        isDraftMode &&
+        !draftResolvedIdRef.current &&
+        hasMeaningfulNoteContent(draftTitleRef.current, draftBlocksRef.current)
+      ) {
+        void ensureDraftPersisted();
+      }
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [ensureDraftPersisted, isDraftMode]);
 
   const handleEditorAutoSave = useCallback(
     (summaryId: string, patch: { title?: string; contentJson?: unknown[] }) => {
@@ -348,28 +494,150 @@ export default function SummaryTab({
         draftBlocksRef.current = patch.contentJson;
       }
 
-      if (hasMeaningfulNoteContent(draftTitleRef.current, draftBlocksRef.current)) {
+      const hasMeaningful = hasMeaningfulNoteContent(
+        draftTitleRef.current,
+        draftBlocksRef.current,
+      );
+      setDraftHasDirtyContent(hasMeaningful);
+      setDraftSaveError(null);
+
+      if (hasMeaningful) {
         void ensureDraftPersisted();
       }
     },
     [autoSaveNote, ensureDraftPersisted],
   );
 
-  // Mở trang ghi chú mới ở chế độ Lazy Draft (không tạo thẻ trống vào DB cho tới khi có ít nhất 1 ký tự)
-  const handleCreateManualNote = () => {
-    void flushPendingSave();
+  const attemptSaveCurrentNote = useCallback(async (): Promise<{
+    ok: boolean;
+    error: string | null;
+  }> => {
+    if (isDraftPendingView && !draftResolvedIdRef.current) {
+      if (!hasMeaningfulNoteContent(draftTitleRef.current, draftBlocksRef.current)) {
+        return { ok: true, error: null };
+      }
+      const createdId = await ensureDraftPersisted();
+      if (!createdId) {
+        return {
+          ok: false,
+          error:
+            draftSaveError ||
+            "Không thể lưu ghi chú mới vì mất kết nối mạng. Vui lòng kiểm tra mạng trước khi rời đi.",
+        };
+      }
+    }
+
+    const flushed = await flushPendingSave();
+    if (!flushed) {
+      return {
+        ok: false,
+        error:
+          autoSaveError ||
+          "Không thể lưu thay đổi lên máy chủ do mất kết nối mạng.",
+      };
+    }
+
+    return { ok: true, error: null };
+  }, [
+    autoSaveError,
+    draftSaveError,
+    ensureDraftPersisted,
+    flushPendingSave,
+    isDraftPendingView,
+  ]);
+
+  const runWithUnsavedGuard = useCallback(
+    async (action: () => void) => {
+      const hasUnsaved =
+        viewMode === "detail" &&
+        (hasPendingSave() ||
+          (isDraftPendingView &&
+            hasMeaningfulNoteContent(draftTitleRef.current, draftBlocksRef.current)));
+
+      if (!hasUnsaved) {
+        action();
+        return;
+      }
+
+      const { ok, error } = await attemptSaveCurrentNote();
+      if (ok) {
+        action();
+        return;
+      }
+
+      pendingLeaveActionRef.current = action;
+      setUnsavedDialogError(error);
+      setIsUnsavedDialogOpen(true);
+    },
+    [attemptSaveCurrentNote, hasPendingSave, isDraftPendingView, viewMode],
+  );
+
+  const handleConfirmSaveAndLeave = useCallback(async () => {
+    setIsSavingBeforeLeave(true);
+    setUnsavedDialogError(null);
+    try {
+      const { ok, error } = await attemptSaveCurrentNote();
+      if (!ok) {
+        setUnsavedDialogError(
+          error || "Vẫn chưa thể lưu thay đổi. Vui lòng kiểm tra kết nối mạng.",
+        );
+        return;
+      }
+      setIsUnsavedDialogOpen(false);
+      const nextAction = pendingLeaveActionRef.current;
+      pendingLeaveActionRef.current = null;
+      nextAction?.();
+    } finally {
+      setIsSavingBeforeLeave(false);
+    }
+  }, [attemptSaveCurrentNote]);
+
+  const handleConfirmDiscardAndLeave = useCallback(() => {
     draftTitleRef.current = "";
     draftBlocksRef.current = [];
     draftResolvedIdRef.current = null;
     draftCreatePromiseRef.current = null;
-    const nextKey = `draft-${Date.now()}`;
-    navigateWithViewTransition("forward", () => {
-      setDraftSessionKey(nextKey);
-      setIsDraftMode(true);
-      setAutoFocusNoteId(DRAFT_SUMMARY_ID);
-      setSelectedSummaryId(null);
-      setIsTtsOpen(false);
-      setViewMode("detail");
+    setDraftHasDirtyContent(false);
+    setDraftSaveError(null);
+    discardPendingChanges(
+      effectiveSummary && effectiveSummary.id !== DRAFT_SUMMARY_ID
+        ? effectiveSummary.id
+        : undefined,
+    );
+    setRefineRevision((prev) => prev + 1);
+    setTitleSyncKey((prev) => prev + 1);
+    setIsUnsavedDialogOpen(false);
+    setUnsavedDialogError(null);
+    const nextAction = pendingLeaveActionRef.current;
+    pendingLeaveActionRef.current = null;
+    nextAction?.();
+  }, [discardPendingChanges, effectiveSummary]);
+
+  const handleCancelUnsavedDialog = useCallback(() => {
+    if (isSavingBeforeLeave) return;
+    setIsUnsavedDialogOpen(false);
+    setUnsavedDialogError(null);
+    pendingLeaveActionRef.current = null;
+  }, [isSavingBeforeLeave]);
+
+  // Mở trang ghi chú mới ở chế độ Lazy Draft (không tạo thẻ trống vào DB cho tới khi có ít nhất 1 ký tự)
+  const handleCreateManualNote = () => {
+    void runWithUnsavedGuard(() => {
+      draftTitleRef.current = "";
+      draftBlocksRef.current = [];
+      draftResolvedIdRef.current = null;
+      draftCreatePromiseRef.current = null;
+      setDraftHasDirtyContent(false);
+      setDraftSaveError(null);
+      const nextKey = `draft-${Date.now()}`;
+      navigateWithViewTransition("forward", () => {
+        setDraftSessionKey(nextKey);
+        setIsDraftMode(true);
+        setAutoFocusNoteId(DRAFT_SUMMARY_ID);
+        setSelectedSummaryId(null);
+        setIsTtsOpen(false);
+        setViewMode("detail");
+      });
     });
   };
 
@@ -408,29 +676,41 @@ export default function SummaryTab({
 
   // Click vào 1 trang ghi chú từ danh sách hoặc dropdown switcher
   const handleSelectSummary = (summaryId: string) => {
-    void flushPendingSave();
-    navigateWithViewTransition("forward", () => {
-      setIsDraftMode(false);
-      setDraftSessionKey(null);
+    void runWithUnsavedGuard(() => {
+      draftTitleRef.current = "";
+      draftBlocksRef.current = [];
       draftResolvedIdRef.current = null;
-      setAutoFocusNoteId(null);
-      setIsTtsOpen(false);
-      setSelectedSummaryId(summaryId);
-      setViewMode("detail");
+      draftCreatePromiseRef.current = null;
+      setDraftHasDirtyContent(false);
+      setDraftSaveError(null);
+      navigateWithViewTransition("forward", () => {
+        setIsDraftMode(false);
+        setDraftSessionKey(null);
+        setAutoFocusNoteId(null);
+        setIsTtsOpen(false);
+        setSelectedSummaryId(summaryId);
+        setViewMode("detail");
+      });
     });
   };
 
   // Quay lại danh sách tổng quan
   const handleBackToList = () => {
-    void flushPendingSave();
-    navigateWithViewTransition("back", () => {
-      setIsDraftMode(false);
-      setDraftSessionKey(null);
+    void runWithUnsavedGuard(() => {
+      draftTitleRef.current = "";
+      draftBlocksRef.current = [];
       draftResolvedIdRef.current = null;
-      setAutoFocusNoteId(null);
-      setIsTtsOpen(false);
-      setFocusMode(false);
-      setViewMode("list");
+      draftCreatePromiseRef.current = null;
+      setDraftHasDirtyContent(false);
+      setDraftSaveError(null);
+      navigateWithViewTransition("back", () => {
+        setIsDraftMode(false);
+        setDraftSessionKey(null);
+        setAutoFocusNoteId(null);
+        setIsTtsOpen(false);
+        setFocusMode(false);
+        setViewMode("list");
+      });
     });
   };
 
@@ -555,7 +835,8 @@ export default function SummaryTab({
               onRenameSummary={handleRenameFromToolbar}
               onDeleteSummary={handleDeleteSummary}
               onNotify={onNotify}
-              autoSaveStatus={isDraftPending ? "saved" : autoSaveStatus}
+              autoSaveStatus={effectiveAutoSaveStatus}
+              onRetrySave={() => void attemptSaveCurrentNote()}
               zoomPercent={zoomPercent}
               onZoomIn={handleZoomIn}
               onZoomOut={handleZoomOut}
@@ -566,6 +847,53 @@ export default function SummaryTab({
 
             {/* Vùng soạn thảo Ghi chú BlockNote + TTS neo bên trong để không che RightSidebar */}
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+              {externalNoteUpdate && (
+                <div
+                  role="status"
+                  className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs ${
+                    externalNoteUpdate.deleted
+                      ? "border-rose-200 dark:border-rose-900/50 bg-rose-50/90 dark:bg-rose-950/35 text-rose-700 dark:text-rose-300"
+                      : "border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/90 dark:bg-indigo-950/35 text-indigo-800 dark:text-indigo-200"
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="[overflow-wrap:anywhere]">
+                      {externalNoteUpdate.deleted
+                        ? "Ghi chú này vừa bị xóa bởi AI hoặc thao tác hoàn tác."
+                        : "Có bản cập nhật mới từ AI cho ghi chú này — nội dung bạn đang gõ vẫn được giữ nguyên."}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {externalNoteUpdate.deleted ? (
+                      <button
+                        type="button"
+                        onClick={handleConfirmDiscardAndLeave}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                      >
+                        Quay lại danh sách
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleReloadExternalNoteUpdate()}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-[#4F46E5] px-2.5 text-xs font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                      >
+                        <RefreshCw aria-hidden="true" className="h-3 w-3" />
+                        <span>Tải lại bản mới</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExternalNoteUpdate(null)}
+                      className="inline-flex h-7 cursor-pointer items-center rounded-lg px-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <SummaryEditor
                 summaryId={effectiveSummary.id}
                 editorInstanceKey={editorInstanceKey}
@@ -620,6 +948,30 @@ export default function SummaryTab({
               isSubmitting={isRefining}
               onClose={() => setIsRefineModalOpen(false)}
               onSubmit={handleRefineSummary}
+            />
+
+            {/* Cảnh báo thay đổi chưa lưu khi rời ghi chú trong trạng thái ngoại tuyến / lỗi lưu */}
+            <UnsavedChangesDialog
+              isOpen={isUnsavedDialogOpen}
+              title="Ghi chú có thay đổi chưa lưu"
+              subtitle="Không thể đồng bộ lên máy chủ lúc này"
+              description={
+                <>
+                  Nội dung bạn vừa chỉnh sửa trên{" "}
+                  <strong className="font-semibold text-[#11192E] dark:text-white">
+                    {getNoteDisplayTitle(effectiveSummary.title)}
+                  </strong>{" "}
+                  chưa được lưu lên đám mây. Nếu rời khỏi đây bây giờ, các chỉnh sửa chưa đồng bộ sẽ bị mất.
+                </>
+              }
+              saveLabel="Lưu lại"
+              discardLabel="Bỏ thay đổi"
+              continueLabel="Tiếp tục soạn"
+              isSaving={isSavingBeforeLeave}
+              errorMessage={unsavedDialogError}
+              onSaveAndClose={handleConfirmSaveAndLeave}
+              onDiscardAndClose={handleConfirmDiscardAndLeave}
+              onClose={handleCancelUnsavedDialog}
             />
           </div>
         </DirectionalViewTransition>

@@ -35,6 +35,7 @@ import {
   evaluatePasswordStrength,
   validatePasswordPolicy,
 } from '@/lib/password-policy';
+import { validateEmailFormat } from '@/lib/auth-validation';
 
 // ─────────────────────────────────────────────
 // Apple Step Indicator
@@ -615,14 +616,9 @@ export default function ResetPasswordPage() {
     setSuccessMessage(null);
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setErrorMessage('Vui lòng nhập địa chỉ email của bạn.');
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      setErrorMessage('Địa chỉ email không đúng định dạng.');
+    const emailError = validateEmailFormat(trimmedEmail);
+    if (emailError) {
+      setErrorMessage(emailError);
       return;
     }
 

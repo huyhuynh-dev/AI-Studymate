@@ -117,14 +117,14 @@ export function renderEphemeralUiContextBlock(
 
   // 1. Location
   const subjectPart = ctx.location.subjectName
-    ? `Subject "${sanitizeContextText(ctx.location.subjectName, 60)}"`
+    ? `Subject "${sanitizeContextText(ctx.location.subjectName, 50)}"${ctx.location.subjectId ? ` (subjectId: "${ctx.location.subjectId}")` : ''}`
     : ctx.location.subjectId
-      ? `Subject (${ctx.location.subjectId})`
+      ? `Subject (subjectId: "${ctx.location.subjectId}")`
       : '';
   const convPart = ctx.location.conversationTitle
-    ? `Conversation "${sanitizeContextText(ctx.location.conversationTitle, 60)}"`
+    ? `Conversation "${sanitizeContextText(ctx.location.conversationTitle, 50)}"${ctx.location.conversationId ? ` (conversationId: "${ctx.location.conversationId}")` : ''}`
     : ctx.location.conversationId
-      ? `Conversation (${ctx.location.conversationId})`
+      ? `Conversation (conversationId: "${ctx.location.conversationId}")`
       : '';
   const locationParts = [subjectPart, convPart].filter(Boolean);
   coreLines.push(
@@ -168,7 +168,7 @@ export function renderEphemeralUiContextBlock(
   }
   if (ctx.guards.hideFlashcardAnswerGuard) {
     guardLines.push(
-      '[GUARD: FLASHCARD_ANSWER_HIDDEN] Front of flashcard is shown and answer is not yet revealed. Give helpful hints without spoiling the exact answer unless explicitly asked to reveal.',
+      '[GUARD: FLASHCARD_ANSWER_HIDDEN] Front of flashcard is shown and answer is not yet revealed. Do NOT reveal, confirm, or spoil the exact back answer even if asked directly; only give Socratic memory hints until the student clicks "Hiện đáp án" on screen.',
     );
   }
   if (options?.clarificationCompleted) {

@@ -75,9 +75,10 @@ const WorkspaceRestoreContext = createContext<WorkspaceRestoreContextValue>({
 function hasExplicitConversationQuery(): boolean {
   if (typeof window === "undefined") return false;
   const params = new URLSearchParams(window.location.search);
+  // Chỉ coi các đích chi tiết tường minh (docId/deckId/open-*) là lý do bỏ qua chờ khôi phục bối cảnh;
+  // riêng `?tab=` được đồng bộ tự động lên URL nên vẫn cần đợi snapshot server để khôi phục PDF/tài liệu sau F5.
   return Boolean(
-    params.get("tab") ||
-      params.get("docId") ||
+    params.get("docId") ||
       params.get("deckId") ||
       window.sessionStorage.getItem("studymate:open-summary-id") ||
       window.sessionStorage.getItem("studymate:open-deck-id") ||
@@ -146,12 +147,17 @@ export function WorkspaceRestoreProvider({
     const handlePageHide = () => {
       workspaceStateCoordinator.flushKeepalive();
     };
+    const handleOnline = () => {
+      workspaceStateCoordinator.notifyOnline();
+    };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("online", handleOnline);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("online", handleOnline);
     };
   }, []);
 

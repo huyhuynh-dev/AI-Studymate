@@ -25,6 +25,7 @@ import {
   evaluatePasswordStrength,
   validatePasswordPolicy,
 } from '@/lib/password-policy';
+import { validateEmailFormat } from '@/lib/auth-validation';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -76,8 +77,12 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!trimmedEmail) {
-      setErrorMessage('Vui lòng nhập địa chỉ email học tập.');
+    const emailError = validateEmailFormat(
+      trimmedEmail,
+      'Vui lòng nhập địa chỉ email học tập.'
+    );
+    if (emailError) {
+      setErrorMessage(emailError);
       return;
     }
 
@@ -155,7 +160,7 @@ export default function RegisterPage() {
       <AuthDivider text="HOẶC TIẾP TỤC VỚI EMAIL" />
 
       {/* Form Submission */}
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* Apple Callout Feedback Banners */}
         {errorMessage && (
           <div

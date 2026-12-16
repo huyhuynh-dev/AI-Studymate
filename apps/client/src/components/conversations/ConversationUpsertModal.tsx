@@ -42,7 +42,7 @@ function ConversationDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = title.trim();
+    const trimmed = (inputRef.current?.value ?? "").trim();
     if (!trimmed) {
       setError("Vui lòng nhập tên phiên học");
       inputRef.current?.focus();
@@ -116,7 +116,7 @@ function ConversationDialog({
             maxLength={255}
             autoComplete="off"
             disabled={isSubmitting}
-            value={title}
+            defaultValue={initialTitle}
             onChange={(e) => {
               setTitle(e.target.value);
               if (error) setError("");

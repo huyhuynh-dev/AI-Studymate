@@ -19,6 +19,7 @@ import {
   NotebookText,
   SquarePen,
   Cloud,
+  CloudOff,
 } from "lucide-react";
 import type { SummaryItem } from "@/types";
 import type { AutoSaveStatus } from "@/hooks/useSummaries";
@@ -57,6 +58,7 @@ interface SummaryToolbarProps {
   onDeleteSummary: (summaryId: string) => void | Promise<void>;
   onNotify?: (variant: "success" | "error", message: string) => void;
   autoSaveStatus: AutoSaveStatus;
+  onRetrySave?: () => void;
   // Zoom controls
   zoomPercent: number;
   onZoomIn: () => void;
@@ -90,6 +92,7 @@ export default function SummaryToolbar({
   onDeleteSummary,
   onNotify,
   autoSaveStatus,
+  onRetrySave,
   zoomPercent,
   onZoomIn,
   onZoomOut,
@@ -272,46 +275,74 @@ export default function SummaryToolbar({
           )}
         </button>
 
-        {/* Trạng thái Auto-save tối giản (icon đám mây / chấm trạng thái — tránh đè chữ khi mở RightSidebar) */}
-        <div
-          role="status"
-          aria-live="polite"
-          aria-label={
-            isDraft
-              ? "Bản nháp — tự động lưu khi bạn bắt đầu viết"
-              : autoSaveStatus === "saving"
+        {/* Trạng thái Auto-save tối giản (cho phép nhấn để thử lưu lại khi ngoại tuyến / có thay đổi chưa lưu) */}
+        {autoSaveStatus === "error" || autoSaveStatus === "unsaved" ? (
+          <button
+            type="button"
+            onClick={onRetrySave}
+            aria-label={
+              autoSaveStatus === "error"
+                ? "Lưu thất bại do mất kết nối — Nhấn để thử lưu lại"
+                : "Có thay đổi chưa lưu — Nhấn để lưu ngay"
+            }
+            title={
+              autoSaveStatus === "error"
+                ? "Không thể đồng bộ lên máy chủ (ngoại tuyến). Thay đổi đang được giữ tạm — Nhấn để thử lưu lại"
+                : "Có thay đổi chưa lưu — Nhấn để lưu ngay"
+            }
+            className={`flex h-7 items-center gap-1 rounded-full px-2 text-[11px] font-medium transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] ${
+              autoSaveStatus === "error"
+                ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15"
+                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15"
+            }`}
+          >
+            {autoSaveStatus === "error" ? (
+              <>
+                <CloudOff aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Chưa lưu</span>
+              </>
+            ) : (
+              <>
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400 ring-2 ring-amber-400/20" />
+                <span className="hidden sm:inline">Đang chờ lưu</span>
+              </>
+            )}
+          </button>
+        ) : (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={
+              autoSaveStatus === "saving"
                 ? "Đang tự động lưu"
-                : autoSaveStatus === "unsaved"
-                  ? "Có thay đổi chưa lưu"
+                : isDraft
+                  ? "Bản nháp — tự động lưu khi bạn bắt đầu viết"
                   : "Đã lưu tự động"
-          }
-          title={
-            isDraft
-              ? "Bản nháp — tự động lưu khi bạn bắt đầu viết"
-              : autoSaveStatus === "saving"
+            }
+            title={
+              autoSaveStatus === "saving"
                 ? "Đang tự động lưu…"
-                : autoSaveStatus === "unsaved"
-                  ? "Có thay đổi chưa lưu"
+                : isDraft
+                  ? "Bản nháp — tự động lưu khi bạn bắt đầu viết"
                   : "Đã lưu tự động"
-          }
-          className="flex h-7 w-7 items-center justify-center rounded-full text-text-muted shrink-0"
-        >
-          {autoSaveStatus === "saving" ? (
-            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-500" />
-          ) : autoSaveStatus === "unsaved" ? (
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-400 ring-2 ring-amber-400/20" />
-          ) : (
-            <span className="relative inline-flex items-center justify-center">
-              <Cloud aria-hidden="true" className="h-3.5 w-3.5 text-neutral-400 dark:text-neutral-500" />
-              <span
-                aria-hidden="true"
-                className={`absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-white dark:ring-[#12151C] ${
-                  isDraft ? "bg-neutral-300 dark:bg-neutral-600" : "bg-emerald-500"
-                }`}
-              />
-            </span>
-          )}
-        </div>
+            }
+            className="flex h-7 w-7 items-center justify-center rounded-full text-text-muted shrink-0"
+          >
+            {autoSaveStatus === "saving" ? (
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-indigo-500" />
+            ) : (
+              <span className="relative inline-flex items-center justify-center">
+                <Cloud aria-hidden="true" className="h-3.5 w-3.5 text-neutral-400 dark:text-neutral-500" />
+                <span
+                  aria-hidden="true"
+                  className={`absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-white dark:ring-[#12151C] ${
+                    isDraft ? "bg-neutral-300 dark:bg-neutral-600" : "bg-emerald-500"
+                  }`}
+                />
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Cụm Bên Phải: Zoom pill (sm+) + Focus Mode (md+) + TTS + Tải PDF (md+) + Menu 3 chấm */}

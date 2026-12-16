@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CardTypeEnum, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { buildMultiTokenWhere } from '../workspace-search.helper.js';
 
 @Injectable()
 export class DeckFlashcardRepoService {
@@ -406,7 +407,15 @@ export class DeckFlashcardRepoService {
         query?: string;
         limit?: number;
     }) {
-        const keyword = params.query?.trim();
+        const tokenWhere = buildMultiTokenWhere<Prisma.FlashcardDeckWhereInput>(
+            params.query,
+            (token) => ({
+                OR: [
+                    { name: { contains: token, mode: 'insensitive' } },
+                    { description: { contains: token, mode: 'insensitive' } },
+                ],
+            }),
+        );
         return await this.prisma.flashcardDeck.findMany({
             where: {
                 user_id: params.userId,
@@ -418,14 +427,7 @@ export class DeckFlashcardRepoService {
                           },
                       }
                     : {}),
-                ...(keyword
-                    ? {
-                          OR: [
-                              { name: { contains: keyword, mode: 'insensitive' } },
-                              { description: { contains: keyword, mode: 'insensitive' } },
-                          ],
-                      }
-                    : {}),
+                ...tokenWhere,
             },
             orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
             take: params.limit ?? 5,

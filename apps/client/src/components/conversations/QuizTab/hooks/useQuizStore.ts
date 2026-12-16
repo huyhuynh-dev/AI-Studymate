@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import type { QuizApi } from "../data/quizApi";
 import { subscribeWorkspaceSync } from "@/lib/workspace-sync";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import { shuffle } from "../utils";
 
 /** Quản lý danh sách đề + lượt làm bài, đồng bộ với QuizApi (cập nhật lạc quan, lưu nháp có debounce). */
@@ -51,7 +52,7 @@ export function useQuizStore(api: QuizApi, conversationId: string) {
       setAttempts(Object.fromEntries(entries));
       setWeakSummary(summary);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không thể tải danh sách bài kiểm tra");
+      setError(extractClientApiError(e, "Không thể tải danh sách bài kiểm tra"));
     } finally {
       setLoading(false);
     }
@@ -174,11 +175,17 @@ export function useQuizStore(api: QuizApi, conversationId: string) {
     },
 
     async submitAttempt(att: QuizAttempt, timeSpentSec: number, hasEssay: boolean) {
+      const prevStatus = att.status === "grading" ? "in_progress" : att.status;
       if (hasEssay) putAttempt({ ...att, status: "grading", timeSpentSec });
-      const res = await api.submitAttempt(att.id, timeSpentSec, Object.values(att.answers));
-      putAttempt(res);
-      void refreshWeakSummary();
-      return res;
+      try {
+        const res = await api.submitAttempt(att.id, timeSpentSec, Object.values(att.answers));
+        putAttempt(res);
+        void refreshWeakSummary();
+        return res;
+      } catch (err) {
+        putAttempt({ ...att, status: prevStatus, timeSpentSec });
+        throw err;
+      }
     },
 
     async overrideEvaluation(att: QuizAttempt, questionId: string, status: Exclude<EvaluationStatus, "pending">) {

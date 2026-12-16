@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -99,6 +100,11 @@ export function HistoryMenu({
     setMenuPos({ top, left, width, maxHeight });
   }, [getContainerRect, getHeaderBottom]);
 
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    updateMenuPosition();
+  }, [isOpen, updateMenuPosition]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -169,7 +175,7 @@ export function HistoryMenu({
             aria-haspopup="menu"
             aria-expanded={isOpen}
             onClick={() => {
-              if (isOpen) {
+              if (isOpen && menuPos) {
                 close();
               } else {
                 updateMenuPosition();

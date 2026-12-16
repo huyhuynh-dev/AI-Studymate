@@ -76,6 +76,29 @@ export function extractArxivId(rawUrl: string): string | null {
 }
 
 /**
+ * Loại bỏ ký tự bọc ngoài URL (ngoặc nhọn, dấu nháy, dấu `;`, ngoặc đơn bao ngoài)
+ * nhưng giữ nguyên dấu `)` ở cuối khi ngoặc đơn cân bằng (như URL Wikipedia `..._(deep_learning)`).
+ */
+function stripOuterWrapperPunctuation(rawValue: string): string {
+  let result = rawValue.trim().replace(/^[<("'`]+/, '').trim();
+  if (!result) return '';
+
+  let prev = '';
+  while (result !== prev) {
+    prev = result;
+    result = result.replace(/[>"'`;]+$/, '').trim();
+    while (result.endsWith(')')) {
+      const openCount = (result.match(/\(/g) ?? []).length;
+      const closeCount = (result.match(/\)/g) ?? []).length;
+      if (closeCount <= openCount) break;
+      result = result.slice(0, -1).trim();
+    }
+  }
+
+  return result;
+}
+
+/**
  * Chuẩn hóa URL phục vụ khử trùng lặp và tra cứu Global Cache:
  * - Chỉ cho phép http/https và không chứa thông tin đăng nhập user:pass
  * - Lowercase scheme + host, bỏ tiền tố www. và cổng mặc định (:80/:443)
@@ -87,10 +110,7 @@ export function canonicalizeUrl(rawUrl: string): string | null {
     return null;
   }
 
-  const trimmed = rawUrl
-    .trim()
-    .replace(/^[<("'`]+|[>)"'`]+$/g, '')
-    .trim();
+  const trimmed = stripOuterWrapperPunctuation(rawUrl);
 
   if (!trimmed) {
     return null;
@@ -165,7 +185,7 @@ export function parseRawUrlsInput(rawText: string): ParsedRawUrlsResult {
 
   const tokens = rawText
     .split(/[\r\n,\s]+/)
-    .map((item) => item.trim().replace(/^[<("'`]+|[>)"'`;]+$/g, '').trim())
+    .map((item) => stripOuterWrapperPunctuation(item))
     .filter(Boolean);
 
   const valid: ParsedWebUrlEntry[] = [];

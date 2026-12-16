@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback } from 'react';
-import type { AxiosError } from 'axios';
 import useSWR from 'swr';
+import { extractClientApiError } from '@/lib/api-error.helper';
 import { analyticsApi } from '@/services/analytics.api';
 import { workspaceSwrKeys } from '@/lib/workspace-sync';
 import type {
@@ -13,18 +13,7 @@ import type {
 
 function extractAnalyticsError(err: unknown, fallback: string): string {
   if (!err) return '';
-  const axiosErr = err as AxiosError<{ message?: string | string[] }>;
-  const serverMessage = axiosErr.response?.data?.message;
-  if (Array.isArray(serverMessage) && serverMessage.length > 0) {
-    return serverMessage[0];
-  }
-  if (typeof serverMessage === 'string' && serverMessage.trim()) {
-    return serverMessage;
-  }
-  if (err instanceof Error && err.message) {
-    return err.message;
-  }
-  return fallback;
+  return extractClientApiError(err, fallback, { firstArrayItemOnly: true });
 }
 
 export function useConversationAnalytics(

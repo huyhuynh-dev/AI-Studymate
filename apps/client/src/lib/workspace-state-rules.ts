@@ -115,7 +115,11 @@ export function resolveConversationRestorePlan(
     effectiveTab = explicit.queryTab;
     // Chỉ coi query ?tab= là ghi đè khi khác với tab đã lưu trong intent,
     // để F5 sau khi đồng bộ URL ?tab= vẫn khôi phục được mục chi tiết tương ứng.
-    if (!intent?.tab || intent.tab !== explicit.queryTab) {
+    const matchesMissingTabDocumentsIntent =
+      !intent?.tab &&
+      explicit.queryTab === 'documents' &&
+      Boolean(intent?.document);
+    if (!matchesMissingTabDocumentsIntent && (!intent?.tab || intent.tab !== explicit.queryTab)) {
       hasExplicitOverrideTab = true;
     }
   } else if (isValidUuid(explicit.queryDocId)) {

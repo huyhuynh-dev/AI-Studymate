@@ -56,12 +56,32 @@ const TRACKING_QUERY_PARAMS = new Set([
   "__hsfp",
 ]);
 
+/**
+ * Loại bỏ ký tự bọc ngoài token/URL (dấu nháy, `< >`, `;`, dấu mở ngoặc đầu)
+ * nhưng giữ nguyên dấu `)` ở cuối khi ngoặc đơn cân bằng (ví dụ URL Wikipedia `..._(deep_learning)`).
+ */
+function stripOuterWrapperPunctuation(rawValue: string): string {
+  let result = rawValue.trim().replace(/^[<("'`]+/, "").trim();
+  if (!result) return "";
+
+  let prev = "";
+  while (result !== prev) {
+    prev = result;
+    result = result.replace(/[>"'`;]+$/, "").trim();
+    while (result.endsWith(")")) {
+      const openCount = (result.match(/\(/g) ?? []).length;
+      const closeCount = (result.match(/\)/g) ?? []).length;
+      if (closeCount <= openCount) break;
+      result = result.slice(0, -1).trim();
+    }
+  }
+
+  return result;
+}
+
 export function canonicalizeWebUrl(rawUrl: string): string | null {
   if (typeof rawUrl !== "string") return null;
-  const trimmed = rawUrl
-    .trim()
-    .replace(/^[<("'`]+|[>)"'`;]+$/g, "")
-    .trim();
+  const trimmed = stripOuterWrapperPunctuation(rawUrl);
   if (!trimmed) return null;
 
   let parsed: URL;
@@ -138,7 +158,7 @@ export function parseMultiUrlInput(rawText: string): ClientMultiUrlParseResult {
 
   const tokens = rawText
     .split(/[\r\n,\s]+/)
-    .map((t) => t.trim().replace(/^[<("'`]+|[>)"'`;]+$/g, "").trim())
+    .map((t) => stripOuterWrapperPunctuation(t))
     .filter(Boolean);
 
   const valid: ClientParsedUrlEntry[] = [];

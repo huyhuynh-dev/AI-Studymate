@@ -27,6 +27,7 @@ import {
 } from "@/contexts/WorkspaceRestoreContext";
 import type { WorkspacePageType } from "@/contexts/workspace-context.types";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useIsMobileViewport } from "@/hooks/useIsMobileViewport";
 import { isValidUuid } from "@/lib/workspace-state-rules";
 import { workspaceStateCoordinator } from "@/lib/workspace-state.singleton";
 import { usePathname, useRouter } from "next/navigation";
@@ -55,7 +56,9 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
         setIsViewingDocument,
         isRightSidebarCollapsed,
         setIsRightSidebarCollapsed,
+        hydrateDesktopRightSidebarCollapsed,
     } = useFocusMode();
+    const isMobileViewport = useIsMobileViewport();
     const { sidePanelTarget, closeSidePanelCitation } = useCitationNavigation();
     const workspaceStore = useWorkspaceContextStore();
     const {
@@ -137,13 +140,13 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
         }
     }, [workspaceStore, sidePanelTarget]);
 
-    // Áp trạng thái thu gọn sidebar đã lưu một lần từ server (không kích hoạt ghi ngược)
+    // Áp trạng thái thu gọn sidebar đã lưu một lần từ server (không mở sheet AI tự động trên mobile)
     useEffect(() => {
         if (!restoredLayout || appliedRestoredLayoutRef.current) return;
         appliedRestoredLayoutRef.current = true;
         setIsLeftCollapsed(restoredLayout.leftSidebarCollapsed);
-        setIsRightSidebarCollapsed(restoredLayout.rightSidebarCollapsed);
-    }, [restoredLayout, setIsRightSidebarCollapsed]);
+        hydrateDesktopRightSidebarCollapsed(restoredLayout.rightSidebarCollapsed);
+    }, [restoredLayout, hydrateDesktopRightSidebarCollapsed]);
 
     // Đồng bộ vị trí route hiện tại vào WorkspaceStateCoordinator khi bootstrap đã xong
     useEffect(() => {
@@ -361,10 +364,12 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                             compact={isFocusMode || isViewingDocument}
                             onClick={() => {
                                 setIsRightSidebarCollapsed(false);
-                                workspaceStateCoordinator.reportLayout({
-                                    leftSidebarCollapsed: isLeftCollapsed,
-                                    rightSidebarCollapsed: false,
-                                });
+                                if (!isMobileViewport) {
+                                    workspaceStateCoordinator.reportLayout({
+                                        leftSidebarCollapsed: isLeftCollapsed,
+                                        rightSidebarCollapsed: false,
+                                    });
+                                }
                             }}
                         />
                     )}
@@ -405,10 +410,12 @@ function MainLayoutContent({ children }: { children: React.ReactNode }) {
                             onToggleCollapse={() => {
                                 const nextRight = !effectiveRightCollapsed;
                                 setIsRightSidebarCollapsed(nextRight);
-                                workspaceStateCoordinator.reportLayout({
-                                    leftSidebarCollapsed: isLeftCollapsed,
-                                    rightSidebarCollapsed: nextRight,
-                                });
+                                if (!isMobileViewport) {
+                                    workspaceStateCoordinator.reportLayout({
+                                        leftSidebarCollapsed: isLeftCollapsed,
+                                        rightSidebarCollapsed: nextRight,
+                                    });
+                                }
                             }}
                             subjectId={currentSubjectId}
                         />

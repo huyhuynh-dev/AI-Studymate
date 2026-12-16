@@ -28,6 +28,7 @@ import {
   handleChatStreamDataPart,
   parseWorkspaceActionDataPart,
   publishWorkspaceSync,
+  type WorkspaceActionEvent,
 } from "@/lib/workspace-sync";
 import { chatSessionsApi } from "@/services/chatSessions.api";
 import { documentsApi } from "@/services/documents.api";
@@ -233,6 +234,9 @@ export default function RightSidebar({
   } = useAgentJobs(conversationId);
   const refreshJobsRef = useRef(refreshJobs);
   refreshJobsRef.current = refreshJobs;
+  const applyWorkspaceActionRef = useRef<
+    ((action: WorkspaceActionEvent) => void) | null
+  >(null);
 
   // ── Chat state (activeChatId = id của ChatSession đang mở) ──
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -428,6 +432,17 @@ export default function RightSidebar({
     return documents.find((d) => d.id === sidePanelTarget.documentId) ?? null;
   }, [documents, sidePanelTarget?.documentId]);
 
+  const retryAttachedDocument = useCallback(
+    async (documentId: string) => {
+      const updated = await documentsApi.retryProcessing(documentId);
+      if (updated) {
+        updateDocumentInCache(updated);
+      }
+      return updated;
+    },
+    [updateDocumentInCache]
+  );
+
   // ── Attachments ──
   const {
     files: attachedFiles,
@@ -438,9 +453,14 @@ export default function RightSidebar({
     addWorkspaceDoc,
     addWorkspaceDocs,
     removeFile,
+    retryFile,
     clearFiles,
     restoreFiles,
-  } = useAttachments({ uploadFile, documents });
+  } = useAttachments({
+    uploadFile,
+    retryDocument: retryAttachedDocument,
+    documents,
+  });
 
   // ── Vercel AI SDK useChat ──
   const transport = useMemo(() => {
@@ -509,63 +529,7 @@ export default function RightSidebar({
       handleChatStreamDataPart(dataPart);
       const workspaceAction = parseWorkspaceActionDataPart(dataPart);
       if (workspaceAction) {
-        if (workspaceAction.type === "theme_changed") {
-          setTheme(workspaceAction.theme, { persistLocal: true });
-        } else if (workspaceAction.type === "job_enqueued") {
-          void refreshJobsRef.current();
-        } else if (workspaceAction.type === "navigate") {
-          const target = workspaceAction.target;
-          if (target.page === "profile") {
-            router.push("/profile");
-          } else if (target.page === "home") {
-            router.push("/home");
-          } else if (target.page === "subject" && target.subjectId) {
-            router.push(`/home/${target.subjectId}`);
-          } else if (
-            target.conversationId &&
-            target.conversationId !== conversationId
-          ) {
-            const sub = target.subjectId || routeSubjectId;
-            if (sub) {
-              router.push(`/home/${sub}/${target.conversationId}`);
-            }
-          } else if (typeof window !== "undefined") {
-            if (target.resourceType === "summary" && target.resourceId) {
-              window.dispatchEvent(
-                new CustomEvent("studymate:open-summary", {
-                  detail: { summaryId: target.resourceId },
-                }),
-              );
-            } else if (target.resourceType === "deck" && target.resourceId) {
-              window.dispatchEvent(
-                new CustomEvent("studymate:open-flashcard-deck", {
-                  detail: { deckId: target.resourceId },
-                }),
-              );
-            } else if (target.resourceType === "quiz" && target.resourceId) {
-              window.dispatchEvent(
-                new CustomEvent("studymate:open-quiz", {
-                  detail: { quizId: target.resourceId },
-                }),
-              );
-            } else if (
-              target.resourceType === "document" &&
-              target.resourceId
-            ) {
-              window.dispatchEvent(
-                new CustomEvent("studymate:open-document", {
-                  detail: { documentId: target.resourceId },
-                }),
-              );
-            } else if (target.tab) {
-              window.dispatchEvent(
-                new CustomEvent("studymate:switch-tab", {
-                  detail: { tab: target.tab },
-                }),
-              );
-            }
-          }
-        }
+        applyWorkspaceActionRef.current?.(workspaceAction);
       }
       if (
         dataPart &&
@@ -626,7 +590,15 @@ export default function RightSidebar({
       }
     },
     onError: (err) => {
-      console.error("[RightSidebar] useChat onError:", err);
+      const msg = err?.message || "";
+      const isExpectedNetworkInterrupt =
+        err?.name === "AbortError" ||
+        /failed to fetch|networkerror|load failed|aborted/i.test(msg);
+      if (isExpectedNetworkInterrupt) {
+        console.warn("[RightSidebar] useChat network interrupted:", msg);
+      } else {
+        console.error("[RightSidebar] useChat onError:", err);
+      }
       setIsLoadingSuggestions(false);
       setLiveAgentStatus(null);
     },
@@ -702,6 +674,14 @@ export default function RightSidebar({
       filesToSend: AttachedFile[],
       isNewChat: boolean
     ) => {
+      if (filesToSend.some((f) => f.status !== "ready")) {
+        console.warn(
+          "[RightSidebar] Chặn executeDirectSend vì còn tệp đính kèm chưa sẵn sàng:",
+          filesToSend
+        );
+        return;
+      }
+
       // Trích xuất danh sách documentId từ các tài liệu đã hoàn tất xử lý (ready)
       const readyDocIds = filesToSend
         .filter((f) => f.documentId && f.status === "ready")
@@ -1069,6 +1049,16 @@ export default function RightSidebar({
       const text = rawText.trim();
       if ((!text && attachedFiles.length === 0) || isSending) return;
 
+      // Bảo vệ BUG-007: Chặn gửi tuyệt đối khi còn tệp đính kèm đang tải, đang xử lý hoặc bị lỗi
+      const unreadyFiles = attachedFiles.filter((f) => f.status !== "ready");
+      if (unreadyFiles.length > 0) {
+        console.warn(
+          "[RightSidebar] Chặn gửi tin nhắn vì có tệp đính kèm chưa sẵn sàng:",
+          unreadyFiles.map((f) => ({ name: f.name, status: f.status }))
+        );
+        return;
+      }
+
       // Xóa ngay các câu hỏi gợi ý cũ khi người dùng gửi câu hỏi mới hoặc bấm chọn gợi ý
       setSuggestions([]);
       setIsLoadingSuggestions(false);
@@ -1116,26 +1106,7 @@ export default function RightSidebar({
           return;
         }
 
-        // Kiểm tra xem có tệp đính kèm nào đang tải lên hoặc đang xử lý không
-        const pendingFiles = attachedFiles.filter(
-          (f) => f.status === "uploading" || f.status === "processing"
-        );
-
-        if (pendingFiles.length > 0) {
-          console.log("[RightSidebar] Có tệp đang tải/xử lý, đưa vào hàng đợi gửi hoãn:", pendingFiles);
-          setPendingSubmission({
-            text,
-            attachedFiles: [...attachedFiles],
-            sessionId,
-            isNewChat,
-            timestamp: Date.now(),
-          });
-          setInputValue("");
-          clearFiles();
-          return;
-        }
-
-        // Nếu tất cả tài liệu đã sẵn sàng (hoặc không đính kèm tệp) -> Gửi trực tiếp
+        // Toàn bộ tệp đính kèm đã ở trạng thái ready (hoặc không có tệp đính kèm) -> Gửi trực tiếp
         await executeDirectSend(text, sessionId, attachedFiles, isNewChat);
       } catch (error) {
         console.error("Lỗi khi gửi tin nhắn:", error);
@@ -1147,8 +1118,8 @@ export default function RightSidebar({
       attachedFiles,
       isSending,
       conversationId,
+      effectiveSubjectId,
       createSession,
-      clearFiles,
       executeDirectSend,
     ]
   );
@@ -1252,43 +1223,100 @@ export default function RightSidebar({
     [addToolApprovalResponse],
   );
 
-  const handleUndoAction = useCallback(
-    async (actionLogId: string) => {
-      await chatSessionsApi.undoAgentAction(actionLogId);
-      if (conversationId) {
-        const occurredAt = new Date().toISOString();
-        publishWorkspaceSync({
-          resource: "summary",
-          action: "updated",
-          conversationId,
-          entityId: actionLogId,
-          occurredAt,
-        });
-        publishWorkspaceSync({
-          resource: "flashcard",
-          action: "updated",
-          conversationId,
-          entityId: actionLogId,
-          targetKind: "deck",
-          occurredAt,
-        });
-        publishWorkspaceSync({
-          resource: "quiz",
-          action: "updated",
-          conversationId,
-          entityId: actionLogId,
-          occurredAt,
-        });
-        publishWorkspaceSync({
-          resource: "document",
-          action: "updated",
-          conversationId,
-          entityId: actionLogId,
-          occurredAt,
-        });
+  const applyWorkspaceAction = useCallback(
+    (workspaceAction: WorkspaceActionEvent) => {
+      if (workspaceAction.type === "theme_changed") {
+        setTheme(workspaceAction.theme, { persistLocal: true });
+      } else if (workspaceAction.type === "job_enqueued") {
+        void refreshJobsRef.current();
+      } else if (workspaceAction.type === "navigate") {
+        const target = workspaceAction.target;
+        const hasValidTargetSubject = Boolean(
+          target.subjectId && isValidUuid(target.subjectId),
+        );
+        const hasValidTargetConv = Boolean(
+          target.conversationId && isValidUuid(target.conversationId),
+        );
+        const hasValidTargetResource = Boolean(
+          target.resourceId && isValidUuid(target.resourceId),
+        );
+
+        if (target.page === "profile") {
+          router.push("/profile");
+        } else if (target.page === "home") {
+          router.push("/home");
+        } else if (target.page === "subject" && hasValidTargetSubject) {
+          router.push(`/home/${target.subjectId}`);
+        } else if (
+          hasValidTargetConv &&
+          target.conversationId !== conversationId
+        ) {
+          const sub = hasValidTargetSubject
+            ? target.subjectId
+            : routeSubjectId;
+          if (sub && isValidUuid(sub)) {
+            const tabSuffix = target.tab
+              ? `?tab=${encodeURIComponent(target.tab)}`
+              : "";
+            router.push(`/home/${sub}/${target.conversationId}${tabSuffix}`);
+          }
+        } else if (typeof window !== "undefined") {
+          if (target.resourceType === "summary" && hasValidTargetResource) {
+            window.dispatchEvent(
+              new CustomEvent("studymate:open-summary", {
+                detail: { summaryId: target.resourceId },
+              }),
+            );
+          } else if (target.resourceType === "deck" && hasValidTargetResource) {
+            window.dispatchEvent(
+              new CustomEvent("studymate:open-flashcard-deck", {
+                detail: { deckId: target.resourceId },
+              }),
+            );
+          } else if (target.resourceType === "quiz" && hasValidTargetResource) {
+            window.dispatchEvent(
+              new CustomEvent("studymate:open-quiz", {
+                detail: { quizId: target.resourceId },
+              }),
+            );
+          } else if (
+            target.resourceType === "document" &&
+            hasValidTargetResource
+          ) {
+            window.dispatchEvent(
+              new CustomEvent("studymate:open-document", {
+                detail: { documentId: target.resourceId },
+              }),
+            );
+          } else if (target.tab) {
+            window.dispatchEvent(
+              new CustomEvent("studymate:switch-tab", {
+                detail: { tab: target.tab },
+              }),
+            );
+          }
+        }
       }
     },
-    [conversationId],
+    [conversationId, routeSubjectId, router, setTheme],
+  );
+  applyWorkspaceActionRef.current = applyWorkspaceAction;
+
+  const handleUndoAction = useCallback(
+    async (actionLogId: string) => {
+      const result = await chatSessionsApi.undoAgentAction(actionLogId);
+      if (Array.isArray(result.syncEvents)) {
+        for (const event of result.syncEvents) {
+          publishWorkspaceSync(event);
+        }
+      }
+      if (Array.isArray(result.workspaceActions)) {
+        for (const action of result.workspaceActions) {
+          applyWorkspaceAction(action);
+        }
+      }
+    },
+    [applyWorkspaceAction],
   );
 
   const handleEditUserPrompt = useCallback((promptText: string) => {
@@ -1715,6 +1743,7 @@ export default function RightSidebar({
             }
             attachedFiles={attachedFiles}
             onRemoveFile={removeFile}
+            onRetryFile={(fileId) => void retryFile(fileId)}
             onSelectLocalFile={openLocalPicker}
             onPasteFiles={uploadLocalFiles}
             availableDocs={documents}

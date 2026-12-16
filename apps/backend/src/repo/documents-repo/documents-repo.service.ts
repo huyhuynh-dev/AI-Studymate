@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Document, Prisma } from '../../generated/prisma/client.js';
+import { buildMultiTokenWhere } from '../workspace-search.helper.js';
 
 export type DocumentResponse = Omit<Document, 'file_size'> & { file_size: number };
 
@@ -55,7 +56,15 @@ export class DocumentsRepoService {
         query?: string;
         limit?: number;
     }) {
-        const keyword = params.query?.trim();
+        const tokenWhere = buildMultiTokenWhere<Prisma.DocumentWhereInput>(
+            params.query,
+            (token) => ({
+                OR: [
+                    { file_name: { contains: token, mode: 'insensitive' } },
+                    { raw_text: { contains: token, mode: 'insensitive' } },
+                ],
+            }),
+        );
         return await this.prisma.document.findMany({
             where: {
                 user_id: params.userId,
@@ -67,14 +76,7 @@ export class DocumentsRepoService {
                           },
                       }
                     : {}),
-                ...(keyword
-                    ? {
-                          file_name: {
-                              contains: keyword,
-                              mode: 'insensitive',
-                          },
-                      }
-                    : {}),
+                ...tokenWhere,
             },
             orderBy: { uploaded_at: 'desc' },
             take: params.limit ?? 5,

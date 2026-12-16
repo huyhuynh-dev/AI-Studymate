@@ -117,5 +117,28 @@ describe('workspace-state-rules', () => {
     );
     assert.equal(planSyncedTabWithExplicitDoc.tab, 'documents');
     assert.equal(planSyncedTabWithExplicitDoc.documentToRestore, null);
+
+    // Sau F5 khi URL đã tự đồng bộ ?tab=documents, vẫn khôi phục đúng file PDF & trang đang xem
+    const planReloadDocumentsTabWithPdf = resolveConversationRestorePlan(
+      { queryTab: 'documents' },
+      { tab: 'documents', document: { docId: DOC_1, page: 3 }, chatSessionId: CHAT_1 },
+    );
+    assert.equal(planReloadDocumentsTabWithPdf.tab, 'documents');
+    assert.deepEqual(planReloadDocumentsTabWithPdf.documentToRestore, {
+      docId: DOC_1,
+      page: 3,
+    });
+    assert.equal(planReloadDocumentsTabWithPdf.chatSessionIdToRestore, CHAT_1);
+
+    // Ngay cả khi server snapshot có document nhưng chưa lưu tab, ?tab=documents vẫn giữ documentToRestore
+    const planReloadDocWithoutIntentTab = resolveConversationRestorePlan(
+      { queryTab: 'documents' },
+      { document: { docId: DOC_1, page: 2 } },
+    );
+    assert.equal(planReloadDocWithoutIntentTab.tab, 'documents');
+    assert.deepEqual(planReloadDocWithoutIntentTab.documentToRestore, {
+      docId: DOC_1,
+      page: 2,
+    });
   });
 });

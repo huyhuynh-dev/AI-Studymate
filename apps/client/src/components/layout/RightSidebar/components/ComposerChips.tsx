@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, BookOpen, FileText, Loader2, X } from "lucide-react";
+import { AlertCircle, BookOpen, FileText, Loader2, RotateCw, X } from "lucide-react";
 import type { AttachedFile } from "../types";
 
 export function ContextChip({ label, title }: { label: string; title?: string }) {
@@ -17,9 +17,10 @@ export function ContextChip({ label, title }: { label: string; title?: string })
 interface FileChipProps {
   file: AttachedFile;
   onRemove: (id: string) => void;
+  onRetry?: (id: string) => void;
 }
 
-export function FileChip({ file, onRemove }: FileChipProps) {
+export function FileChip({ file, onRemove, onRetry }: FileChipProps) {
   const isUploading = file.status === "uploading";
   const isProcessing = file.status === "processing";
   const isError = file.status === "error";
@@ -78,6 +79,7 @@ export function FileChip({ file, onRemove }: FileChipProps) {
   }
 
   if (isError) {
+    const canRetry = Boolean(onRetry && (file.file || file.documentId));
     return (
       <span
         title={file.errorMessage || "Tải lên thất bại"}
@@ -88,6 +90,17 @@ export function FileChip({ file, onRemove }: FileChipProps) {
           {file.name}
         </span>
         <span className="text-[10px] text-[#BA1A1A] font-normal">Lỗi</span>
+        {canRetry && (
+          <button
+            type="button"
+            aria-label={`Thử lại ${file.name}`}
+            title="Thử lại"
+            onClick={() => onRetry?.(file.id)}
+            className="flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[#BA1A1A] dark:text-rose-300 transition-colors hover:bg-rose-100 dark:hover:bg-rose-900/50 focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+          >
+            <RotateCw aria-hidden="true" className="h-2.5 w-2.5" />
+          </button>
+        )}
         <button
           type="button"
           aria-label={`Gỡ ${file.name}`}

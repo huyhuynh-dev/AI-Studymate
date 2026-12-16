@@ -218,3 +218,33 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
 });
 
 MarkdownRenderer.displayName = "MarkdownRenderer";
+
+export const InlineMathMarkdown = React.memo(function InlineMathMarkdown({
+  content,
+}: {
+  content: string;
+}) {
+  return (
+    <span className="inline [&_.katex]:text-[1em]">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[
+          [rehypeKatex, { output: "htmlAndMathml", throwOnError: false }],
+        ]}
+        components={{
+          p: ({ children }) => <span>{children}</span>,
+          a: ({ children }) => <span className="underline">{children}</span>,
+          code: ({ children }) => (
+            <code className="rounded bg-slate-100 dark:bg-white/[0.08] px-1 py-0.5 font-mono text-[11.5px]">
+              {children}
+            </code>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </span>
+  );
+});
+
+InlineMathMarkdown.displayName = "InlineMathMarkdown";

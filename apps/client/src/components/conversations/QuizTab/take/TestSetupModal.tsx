@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Lightbulb, Timer } from "lucide-react";
+import { AlertCircle, Lightbulb, Timer } from "lucide-react";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import type { FeedbackMode, Quiz, TestSetup } from "../types";
 import { Button, Modal, Switch, TextInput } from "../ui/primitives";
 import { cx } from "../utils";
@@ -40,21 +41,28 @@ export function TestSetupModal({ quiz, retryIds, onClose, onStart }: {
   const [shuffleQ, setShuffleQ] = useState(false);
   const [shuffleO, setShuffleO] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const count = retryIds?.length ?? quiz.questions.length;
 
   const start = async () => {
     setBusy(true);
+    setError(null);
     try {
       await onStart({ mode, timeLimitSec: timed ? Math.max(1, minutes) * 60 : null, shuffleQuestions: shuffleQ, shuffleOptions: shuffleO, onlyQuestionIds: retryIds });
-    } finally { setBusy(false); }
+    } catch (err) {
+      setError(extractClientApiError(err, "Không thể tải bài kiểm tra. Vui lòng thử lại."));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Modal
-      open onClose={onClose}
+      open onClose={busy ? () => undefined : onClose}
+      dismissable={!busy}
       title="Cấu hình lượt làm bài"
       description={retryIds ? `${quiz.title} · làm lại ${count} câu chưa đúng` : quiz.title}
-      footer={<><Button variant="tertiary" onClick={onClose} disabled={busy}>Hủy</Button><Button variant="primary" size="lg" loading={busy} onClick={start}>Vào làm bài ngay</Button></>}
+      footer={<><Button variant="tertiary" onClick={onClose} disabled={busy}>Hủy</Button><Button variant="primary" size="lg" loading={busy} onClick={start}>{error ? "Thử lại" : "Vào làm bài ngay"}</Button></>}
     >
       <div className="flex flex-col gap-6">
         <div role="radiogroup" aria-label="Chế độ phản hồi" className="flex flex-col gap-3 sm:flex-row">
@@ -76,6 +84,15 @@ export function TestSetupModal({ quiz, retryIds, onClose, onStart }: {
           <Row label="Đảo thứ tự câu hỏi"><Switch label="Đảo thứ tự câu hỏi" checked={shuffleQ} onChange={setShuffleQ} /></Row>
           <Row label="Đảo thứ tự đáp án"><Switch label="Đảo thứ tự đáp án" checked={shuffleO} onChange={setShuffleO} /></Row>
         </div>
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-[var(--qz-danger)]/25 bg-[var(--qz-danger-soft)] px-4 py-3 text-[13px] text-[var(--qz-danger)]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>{error}</span>
+          </div>
+        )}
       </div>
     </Modal>
   );

@@ -23,6 +23,7 @@ import {
   formatMinutes,
   formatPercent,
 } from '@/components/analytics/analytics-helpers';
+import { extractClientApiError } from '@/lib/api-error.helper';
 
 const WEEKDAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
 
@@ -103,9 +104,10 @@ export default function HeadlineMetricsRow({
       setExamEditorOpen(false);
     } catch (err: unknown) {
       setExamError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể lưu mục tiêu thi. Vui lòng thử lại.'
+        extractClientApiError(
+          err,
+          'Không thể lưu mục tiêu thi. Vui lòng thử lại.'
+        )
       );
     } finally {
       setSavingExam(false);
@@ -122,9 +124,10 @@ export default function HeadlineMetricsRow({
       setExamEditorOpen(false);
     } catch (err: unknown) {
       setExamError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể xóa ngày thi. Vui lòng thử lại.'
+        extractClientApiError(
+          err,
+          'Không thể xóa ngày thi. Vui lòng thử lại.'
+        )
       );
     } finally {
       setSavingExam(false);
@@ -151,7 +154,11 @@ export default function HeadlineMetricsRow({
             </div>
 
             <InfoPopoverTip
-              label="Giải thích cách tính mức nắm vững"
+              label={
+                readiness
+                  ? 'Giải thích cách tính độ sẵn sàng thi'
+                  : 'Giải thích cách tính mức nắm vững'
+              }
               content={
                 readiness
                   ? readiness.explanation
@@ -161,7 +168,11 @@ export default function HeadlineMetricsRow({
           </div>
 
           {examEditorOpen && onUpdateExamGoal ? (
-            <form onSubmit={(e) => void handleSaveExam(e)} className="space-y-2.5">
+            <form
+              onSubmit={(e) => void handleSaveExam(e)}
+              noValidate
+              className="space-y-2.5"
+            >
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
                 <div>
                   <label

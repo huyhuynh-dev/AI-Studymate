@@ -55,7 +55,7 @@ export function ChoiceList({ options, selectedIds, multi, tf, reveal, disabled, 
               )}
             >
               {!tf && marker}
-              <span className="min-w-0 flex-1">{tf ? <span className="flex items-center justify-center gap-2.5">{marker}{o.text}</span> : o.text}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{tf ? <span className="flex items-center justify-center gap-2.5">{marker}{o.text}</span> : o.text}</span>
               {reveal && state === "correct" && <span className="shrink-0 text-[12px] font-semibold text-[var(--qz-success)]">Đáp án đúng</span>}
               {reveal && state === "wrong" && <span className="shrink-0 text-[12px] font-semibold text-[var(--qz-danger)]">Bạn đã chọn</span>}
             </button>
