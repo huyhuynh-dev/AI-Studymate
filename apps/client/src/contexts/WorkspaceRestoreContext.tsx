@@ -147,12 +147,17 @@ export function WorkspaceRestoreProvider({
     const handlePageHide = () => {
       workspaceStateCoordinator.flushKeepalive();
     };
+    const handleOnline = () => {
+      workspaceStateCoordinator.notifyOnline();
+    };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("online", handleOnline);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("online", handleOnline);
     };
   }, []);
 

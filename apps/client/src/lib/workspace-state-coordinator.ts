@@ -213,6 +213,7 @@ export class WorkspaceStateCoordinator {
   private maxWaitTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
+  private retryExhausted = false;
 
   private inFlightPromise: Promise<void> | null = null;
   private activeRequestController: AbortController | null = null;
@@ -416,7 +417,19 @@ export class WorkspaceStateCoordinator {
       return;
     }
     this.layoutDirty = true;
+    this.retryAttempt = 0;
+    this.retryExhausted = false;
     this.scheduleFlushIfDirty(false);
+  }
+
+  /** Kích hoạt đồng bộ lại khi trình duyệt khôi phục kết nối mạng sau khi đã tạm dừng retry. */
+  notifyOnline(): void {
+    if (!this.boundUserId || this.gateState === 'pending') return;
+    this.retryAttempt = 0;
+    this.retryExhausted = false;
+    if (!this.inFlightPromise && this.hasPendingChanges()) {
+      this.scheduleFlushIfDirty(false);
+    }
   }
 
   async flushNow(timeoutMs = 1500): Promise<void> {
@@ -487,6 +500,8 @@ export class WorkspaceStateCoordinator {
     }
 
     this.locationDirty = true;
+    this.retryAttempt = 0;
+    this.retryExhausted = false;
     this.scheduleFlushIfDirty(isPageOnlyChange);
   }
 
@@ -525,6 +540,7 @@ export class WorkspaceStateCoordinator {
     this.locationDirty = false;
     this.layoutDirty = false;
     this.retryAttempt = 0;
+    this.retryExhausted = false;
   }
 
   private scheduleFlushIfDirty(isPageOnlyChange: boolean): void {
@@ -569,7 +585,12 @@ export class WorkspaceStateCoordinator {
       this.maxWaitTimer = null;
     }
 
-    if (this.inFlightPromise || !this.boundUserId || this.gateState === 'pending') {
+    if (
+      this.inFlightPromise ||
+      !this.boundUserId ||
+      this.gateState === 'pending' ||
+      this.retryExhausted
+    ) {
       return;
     }
     if (!this.hasPendingChanges()) return;
@@ -620,6 +641,7 @@ export class WorkspaceStateCoordinator {
           this.confirmedLayout = payload.layout;
         }
         this.retryAttempt = 0;
+        this.retryExhausted = false;
 
         // Re-check xem trong lúc chờ request trước có thay đổi mới hơn hay không
         if (this.locationDirty && areLocationsEqual(this.draftLocation, this.confirmedLocation)) {
@@ -634,6 +656,8 @@ export class WorkspaceStateCoordinator {
         const status = getHttpStatus(error);
         if (status === 400 || status === 401 || status === 403) {
           // Lỗi validation/auth: không retry lặp; giữ im lặng
+          this.retryAttempt = 0;
+          this.retryExhausted = false;
           if (process.env.NODE_ENV === 'development') {
             console.warn('[WorkspaceState] Bỏ qua lỗi client/auth khi lưu trạng thái:', status);
           }
@@ -655,12 +679,19 @@ export class WorkspaceStateCoordinator {
             this.retryTimer = null;
             this.triggerImmediateFlush();
           }, backoff);
+        } else {
+          // Đã hết số lần retry cấu hình -> dừng hẳn thay vì vòng lặp vô hạn trong finally
+          this.retryExhausted = true;
         }
       } finally {
         if (sendEpoch === this.epoch) {
           this.activeRequestController = null;
           this.inFlightPromise = null;
-          if (this.hasPendingChanges() && this.retryTimer === null) {
+          if (
+            !this.retryExhausted &&
+            this.hasPendingChanges() &&
+            this.retryTimer === null
+          ) {
             this.triggerImmediateFlush();
           }
         }

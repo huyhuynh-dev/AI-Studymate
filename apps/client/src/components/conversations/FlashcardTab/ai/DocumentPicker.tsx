@@ -84,7 +84,7 @@ export function DocumentPicker({ documents, value = "all", onChange }: Props) {
 
       <Collapse open={mode === "all"}>
         <p className="text-[13px] leading-5 text-[#777587]">
-          AI sẽ dùng toàn bộ <span className="font-semibold tabular-nums text-[#464555]">{documents.length}</span> tài liệu của phiên học.
+          AI sẽ dùng toàn bộ <span className="font-semibold tabular-nums text-[#464555]">{documents.length}</span> tài liệu trong phiên học này.
         </p>
       </Collapse>
 

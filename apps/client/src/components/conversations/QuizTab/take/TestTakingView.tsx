@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Flag, Lightbulb, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Flag, Lightbulb, X } from "lucide-react";
 import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { AttemptAnswer, Quiz, QuizAttempt, QuizQuestion } from "../types";
 import { Badge, Button, Modal, ProgressBar, TextInput } from "../ui/primitives";
@@ -34,8 +34,27 @@ function PracticeFeedback({ q, a }: { q: QuizQuestion; a: AttemptAnswer }) {
   );
 }
 
-export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
-  quiz: Quiz; attempt: QuizAttempt;
+export function TestTakingView({
+  quiz,
+  attempt,
+  initialIdx,
+  initialCheckedIds,
+  onUiStateChange,
+  submitting = false,
+  submitError,
+  onDismissSubmitError,
+  onAnswer,
+  onSubmit,
+  onExit,
+}: {
+  quiz: Quiz;
+  attempt: QuizAttempt;
+  initialIdx?: number;
+  initialCheckedIds?: string[];
+  onUiStateChange?: (state: { idx: number; checkedIds: string[] }) => void;
+  submitting?: boolean;
+  submitError?: string | null;
+  onDismissSubmitError?: () => void;
   onAnswer: (a: AttemptAnswer) => void;
   onSubmit: (timeSpentSec: number) => void;
   onExit: (timeSpentSec: number) => void;
@@ -47,9 +66,20 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
     return order.map((id) => quiz.questions.find((q) => q.id === id)).filter(Boolean) as QuizQuestion[];
   }, [config, quiz.questions]);
 
-  const [idx, setIdx] = useState(0);
-  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [idx, setIdx] = useState(() =>
+    Math.min(Math.max(0, initialIdx ?? 0), Math.max(0, questions.length - 1)),
+  );
+  const [checked, setChecked] = useState<Set<string>>(() => new Set(initialCheckedIds ?? []));
   const [confirm, setConfirm] = useState(false);
+  const uiStateCbRef = useRef(onUiStateChange);
+
+  useEffect(() => {
+    uiStateCbRef.current = onUiStateChange;
+  }, [onUiStateChange]);
+
+  useEffect(() => {
+    uiStateCbRef.current?.({ idx, checkedIds: Array.from(checked) });
+  }, [idx, checked]);
   const cardRef = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
   const workspaceStore = useWorkspaceContextStore();
@@ -152,10 +182,40 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
           </div>
           <ProgressBar value={(done / total) * 100} tone={danger ? "danger" : "primary"} label="Tiến độ làm bài" />
         </div>
-        <Button variant="tinted" size="sm" onClick={() => setConfirm(true)}>Nộp bài</Button>
+        <Button variant="tinted" size="sm" loading={submitting} disabled={submitting} onClick={() => setConfirm(true)}>Nộp bài</Button>
       </header>
 
       <div className="w-full min-w-0 lg:hidden"><QuestionPalette variant="strip" items={items} current={idx} onSelect={setIdx} /></div>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-col gap-3 rounded-2xl border border-[var(--qz-danger)]/25 bg-[var(--qz-danger-soft)] px-4 py-3.5 text-[14px] text-[var(--qz-danger)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <div>
+              <p className="font-semibold font-heading">Không thể nộp bài</p>
+              <p className="mt-0.5 text-[13px] opacity-90">{submitError}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              loading={submitting}
+              onClick={() => onSubmit(getElapsed())}
+            >
+              Thử lại nộp bài
+            </Button>
+            {onDismissSubmitError && (
+              <Button variant="tertiary" size="sm" disabled={submitting} onClick={onDismissSubmitError}>
+                Đóng
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:mt-0 lg:grid-cols-[minmax(0,1fr)_272px]">
         <article ref={cardRef} className="min-w-0 w-full scroll-mt-24 rounded-[24px] border border-[var(--border-subtle)] bg-card p-4 shadow-[var(--qz-shadow-card)] sm:p-8" aria-labelledby="qz-qtitle">
@@ -202,7 +262,7 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
               <Button variant="tinted" icon={<Check className="h-4 w-4" />} disabled={!isAnswered(q, answer)} onClick={() => setChecked(new Set(checked).add(q.id))} className="order-first w-full sm:order-2 sm:w-auto">Kiểm tra câu này</Button>
             )}
             {isLast ? (
-              <Button variant="primary" onClick={() => setConfirm(true)} className="order-2 shrink-0 sm:order-3">Nộp bài</Button>
+              <Button variant="primary" loading={submitting} disabled={submitting} onClick={() => setConfirm(true)} className="order-2 shrink-0 sm:order-3">Nộp bài</Button>
             ) : (
               <Button variant="primary" onClick={() => setIdx(idx + 1)} className="order-2 shrink-0 sm:order-3"><span className="sm:hidden">Tiếp</span><span className="hidden sm:inline">Câu tiếp theo</span><ArrowRight className="h-4 w-4" /></Button>
             )}
