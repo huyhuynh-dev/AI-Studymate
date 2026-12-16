@@ -139,7 +139,7 @@ export class ConversationsRepoService {
 
     async findBySubjectId(subjectId: string): Promise<any[]> {
         try {
-            const conversations = await this.prisma.conversation.findMany({
+            return await this.prisma.conversation.findMany({
                 where: { subject_id: subjectId },
                 orderBy: { created_at: 'desc' },
                 select: {
@@ -151,12 +151,6 @@ export class ConversationsRepoService {
                     updated_at: true,
                 },
             });
-
-            if (conversations.length === 0) {
-                throw new NotFoundException('Không tìm thấy cuộc trò chuyện nào trong không gian học tập này');
-            }
-
-            return conversations;
         } catch (error) {
             if (
                 error instanceof Prisma.PrismaClientKnownRequestError &&

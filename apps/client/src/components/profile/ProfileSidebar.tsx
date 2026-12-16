@@ -80,6 +80,7 @@ export default function ProfileSidebar({
   const [copiedId, setCopiedId] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const avatarUrl = user?.avatarUrl ?? null;
   const avatarSrc = avatarUrl && failedAvatarUrl !== avatarUrl ? avatarUrl : null;
@@ -100,13 +101,19 @@ export default function ProfileSidebar({
     event.target.value = "";
     if (!file) return;
 
+    setAvatarError(null);
+
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      onAvatarValidationError?.("Vui lòng chọn ảnh định dạng JPG, PNG, WEBP hoặc GIF.");
+      const message = "Vui lòng chọn ảnh định dạng JPG, PNG, WEBP hoặc GIF.";
+      setAvatarError(message);
+      onAvatarValidationError?.(message);
       return;
     }
 
     if (file.size > MAX_AVATAR_BYTES) {
-      onAvatarValidationError?.("Dung lượng ảnh đại diện tối đa cho phép là 5MB.");
+      const message = "Dung lượng ảnh đại diện tối đa cho phép là 5MB.";
+      setAvatarError(message);
+      onAvatarValidationError?.(message);
       return;
     }
 
@@ -168,9 +175,22 @@ export default function ProfileSidebar({
           accept="image/jpeg,image/png,image/webp,image/gif"
           onChange={handleFileChange}
           disabled={!user || isUploadingAvatar}
+          aria-invalid={avatarError ? true : undefined}
+          aria-describedby={avatarError ? "avatar-upload-error" : undefined}
           className="sr-only"
         />
       </label>
+
+      {avatarError && (
+        <p
+          id="avatar-upload-error"
+          role="alert"
+          aria-live="polite"
+          className="w-full rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-center text-xs font-medium text-danger"
+        >
+          {avatarError}
+        </p>
+      )}
 
       <div className="w-full text-center">
         <p className="truncate font-heading text-base font-bold text-foreground">
