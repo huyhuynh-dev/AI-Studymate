@@ -45,6 +45,7 @@ export interface VerifyOtpResponse {
 export interface ResetPasswordCredentials {
   reset_token: string;
   new_password: string;
+  logoutAll?: boolean;
 }
 
 export interface ResetPasswordResponse {
@@ -53,21 +54,10 @@ export interface ResetPasswordResponse {
   error?: string;
 }
 
+import { extractClientApiError } from '@/lib/api-error.helper';
+
 function extractErrorMessage(error: unknown, defaultMessage: string): string {
-  if (isAxiosError(error)) {
-    const data = error.response?.data as
-      | { error?: string; message?: string | string[] }
-      | undefined;
-    if (data?.error) return data.error;
-    if (data?.message) {
-      return Array.isArray(data.message) ? data.message.join(', ') : data.message;
-    }
-    return error.message || defaultMessage;
-  }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return defaultMessage;
+  return extractClientApiError(error, defaultMessage, { preferErrorField: true });
 }
 
 /**

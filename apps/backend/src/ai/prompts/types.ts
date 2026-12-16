@@ -1,4 +1,7 @@
 import type { AvailableDocumentItem } from '../../documents/services/retrieval.service.js';
+import type { BloomDistribution } from '../../common/types/bloom.types.js';
+import type { ActiveWordDocumentPromptContext } from './templates/superdoc-agent.prompt.js';
+import type { ResolvedWorkspaceContext } from './workspace-context.types.js';
 import type {
   BudgetDoc,
   GenerateFlashcardsRequest,
@@ -6,6 +9,12 @@ import type {
 import type { AIQuestionType } from '../schemas/quiz-ai.schema.js';
 
 export type QuizDifficulty = 'basic' | 'applied' | 'advanced';
+
+export interface QuizRemediationFocus {
+  weakTopics: string[];
+  missingPoints: string[];
+  priorFailedQuestions: string[];
+}
 
 export interface PromptPayloadMap {
   SUMMARIZE_GENERATE: {
@@ -25,6 +34,8 @@ export interface PromptPayloadMap {
     types: AIQuestionType[];
     count: number;
     difficulty: QuizDifficulty;
+    bloomQuota?: BloomDistribution;
+    remediationFocus?: QuizRemediationFocus;
   };
   ESSAY_GRADE: {
     questionPlain: string;
@@ -43,6 +54,8 @@ export interface PromptPayloadMap {
     baseSystemPrompt?: string;
     availableDocuments?: AvailableDocumentItem[];
     attachedDocumentIds?: string[];
+    activeWordDocument?: ActiveWordDocumentPromptContext;
+    workspaceContext?: ResolvedWorkspaceContext;
   };
   AUTO_HEADER: {
     firstMessageSnippet: string;
@@ -54,7 +67,24 @@ export interface PromptPayloadMap {
   BLOCKNOTE_EDIT: {
     baseHtmlSystemPrompt: string;
   };
-  VISION_OCR: Record<string, never>;
+  VISION_OCR: {
+    fileName?: string;
+  };
+  QUERY_DECOMPOSE: {
+    semanticQuery: string;
+    keywords: string[];
+  };
+  CHAT_COMPACTION: {
+    transcriptToCompact: string;
+    previousSummary?: string;
+    maxSummaryChars?: number;
+  };
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    userQuery: string;
+    searchScope: 'auto' | 'academic' | 'web';
+    languagePreference?: 'auto' | 'vi' | 'en';
+    existingDomains?: string[];
+  };
 }
 
 export type FeatureKey = keyof PromptPayloadMap;

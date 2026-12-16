@@ -3,20 +3,26 @@
 import { useState, useCallback } from 'react';
 import useSWR from 'swr';
 import { flashcardApi } from '@/services/flashcard.api';
+import { extractClientApiError } from '@/lib/api-error.helper';
+import { workspaceSwrKeys } from '@/lib/workspace-sync';
 import type { CardDraft, Flashcard, Rating } from '@/components/conversations/FlashcardTab/types';
+
+const EMPTY_CARDS: Flashcard[] = [];
 
 export function useFlashcards(deckId?: string | null) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const swrKey = deckId ? `/deck-flashcard/decks/${deckId}/flashcards` : null;
+  const swrKey = deckId ? workspaceSwrKeys.flashcards(deckId) : null;
 
-  const { data: cards = [], error, isLoading, mutate } = useSWR<Flashcard[]>(
+  const { data, error, isLoading, mutate } = useSWR<Flashcard[]>(
     swrKey,
     () => flashcardApi.getByDeckId(deckId!),
     {
       revalidateOnFocus: false,
     }
   );
+  const cards = data ?? EMPTY_CARDS;
+  const hasLoaded = data !== undefined;
 
   const clearError = useCallback(() => setErrorMessage(null), []);
 
@@ -28,9 +34,8 @@ export function useFlashcards(deckId?: string | null) {
         const createdList = await flashcardApi.create({ ...draft, deckId });
         await mutate([...createdList, ...cards], false);
         return createdList;
-      } catch (err: any) {
-        const msg = err.response?.data?.message || err.message || 'Không thể tạo thẻ ghi nhớ';
-        setErrorMessage(msg);
+      } catch (err: unknown) {
+        setErrorMessage(extractClientApiError(err, 'Không thể tạo thẻ ghi nhớ'));
         throw err;
       }
     },
@@ -49,9 +54,8 @@ export function useFlashcards(deckId?: string | null) {
         }
         await mutate([...allCreated, ...cards], false);
         return allCreated;
-      } catch (err: any) {
-        const msg = err.response?.data?.message || err.message || 'Không thể tạo danh sách thẻ';
-        setErrorMessage(msg);
+      } catch (err: unknown) {
+        setErrorMessage(extractClientApiError(err, 'Không thể tạo danh sách thẻ'));
         throw err;
       }
     },
@@ -68,9 +72,8 @@ export function useFlashcards(deckId?: string | null) {
           false
         );
         return updated;
-      } catch (err: any) {
-        const msg = err.response?.data?.message || err.message || 'Không thể cập nhật thẻ';
-        setErrorMessage(msg);
+      } catch (err: unknown) {
+        setErrorMessage(extractClientApiError(err, 'Không thể cập nhật thẻ'));
         throw err;
       }
     },
@@ -87,9 +90,8 @@ export function useFlashcards(deckId?: string | null) {
           false
         );
         return true;
-      } catch (err: any) {
-        const msg = err.response?.data?.message || err.message || 'Không thể xóa thẻ';
-        setErrorMessage(msg);
+      } catch (err: unknown) {
+        setErrorMessage(extractClientApiError(err, 'Không thể xóa thẻ'));
         throw err;
       }
     },
@@ -97,18 +99,17 @@ export function useFlashcards(deckId?: string | null) {
   );
 
   const reviewCard = useCallback(
-    async (id: string, rating: Rating): Promise<Flashcard | undefined> => {
+    async (id: string, rating: Rating, timeTakenMs?: number): Promise<Flashcard | undefined> => {
       setErrorMessage(null);
       try {
-        const updated = await flashcardApi.review(id, rating);
+        const updated = await flashcardApi.review(id, rating, timeTakenMs);
         await mutate(
           cards.map((c) => (c.id === id ? { ...c, ...updated } : c)),
           false
         );
         return updated;
-      } catch (err: any) {
-        const msg = err.response?.data?.message || err.message || 'Không thể lưu kết quả ôn tập';
-        setErrorMessage(msg);
+      } catch (err: unknown) {
+        setErrorMessage(extractClientApiError(err, 'Không thể lưu kết quả ôn tập'));
         throw err;
       }
     },
@@ -117,6 +118,7 @@ export function useFlashcards(deckId?: string | null) {
 
   return {
     cards,
+    hasLoaded,
     isLoading,
     error: error || errorMessage,
     errorMessage,

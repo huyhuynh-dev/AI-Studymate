@@ -8,6 +8,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { ConfigService } from '@nestjs/config';
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { buildAttachmentContentDisposition } from "./content-disposition.helper.js";
 
 export interface ObjectMetadata {
     exists: boolean;
@@ -34,6 +35,7 @@ export class StorageService {
         this.s3Client = new S3Client({
             region: "auto",
             endpoint: this.endpoint,
+            forcePathStyle: true,
             credentials: {
                 accessKeyId: this.accessKeyId,
                 secretAccessKey: this.secretAccessKey,
@@ -50,8 +52,8 @@ export class StorageService {
             Bucket: this.bucketName,
             Key: key,
             ResponseContentDisposition: fileName
-                ? `attachment; filename="${encodeURIComponent(fileName)}"`
-                : undefined,
+                ? buildAttachmentContentDisposition(fileName)
+                : 'inline',
         });
         return await getSignedUrl(this.s3Client, command, { expiresIn });
     }

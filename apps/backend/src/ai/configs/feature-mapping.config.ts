@@ -1,16 +1,22 @@
 import type { ModelProfile } from '../ai-model.factory.js';
 import type { FeatureKey } from '../prompts/types.js';
 
+export type AiFeatureKey =
+  | FeatureKey
+  | 'DOCUMENT_RERANK'
+  | 'VOICE_TRANSCRIPTION';
+
 export interface FeatureRuntimeConfig {
   profile: ModelProfile;
   temperature?: number;
   maxRetries?: number;
+  maxOutputTokens?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
 }
 
-export const FEATURE_MAP: Record<FeatureKey, FeatureRuntimeConfig> = {
+export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
   SUMMARIZE_GENERATE: {
-    profile: 'STANDARD',
+    profile: 'REASONING',
     temperature: 0.2,
     providerOptions: {
       google: { responseMimeType: 'application/json' },
@@ -21,16 +27,16 @@ export const FEATURE_MAP: Record<FeatureKey, FeatureRuntimeConfig> = {
     temperature: 0.2,
   },
   QUIZ_GENERATE: {
-    profile: 'STANDARD',
+    profile: 'REASONING',
     temperature: 0.4,
     maxRetries: 2,
   },
   ESSAY_GRADE: {
-    profile: 'STANDARD',
+    profile: 'REASONING',
     temperature: 0.2,
   },
   FLASHCARD_GENERATE: {
-    profile: 'STANDARD',
+    profile: 'REASONING',
     maxRetries: 2,
   },
   BLOCKNOTE_EDIT: {
@@ -48,9 +54,47 @@ export const FEATURE_MAP: Record<FeatureKey, FeatureRuntimeConfig> = {
     },
   },
   FOLLOW_UP_SUGGESTIONS: {
-    profile: 'REASONING',
+    profile: 'FAST',
   },
   VISION_OCR: {
     profile: 'VISION',
+    temperature: 0.1,
+    maxRetries: 2,
+  },
+  QUERY_DECOMPOSE: {
+    profile: 'FAST',
+    temperature: 0.1,
+    maxRetries: 1,
+  },
+  CHAT_COMPACTION: {
+    profile: 'FAST',
+    temperature: 0.1,
+    maxRetries: 1,
+    providerOptions: {
+      ollama: { think: false },
+    },
+  },
+  WEB_SOURCE_DISCOVERY_PLAN: {
+    profile: 'FAST',
+    temperature: 0.1,
+    maxRetries: 1,
+    maxOutputTokens: 500,
+    providerOptions: {
+      ollama: { think: false },
+    },
+  },
+  DOCUMENT_RERANK: {
+    profile: 'RERANK',
+    maxRetries: 1,
+  },
+  VOICE_TRANSCRIPTION: {
+    profile: 'TRANSCRIPTION',
+    maxRetries: 1,
+    providerOptions: {
+      openai: {
+        temperature: 0,
+        responseFormat: 'verbose_json',
+      },
+    },
   },
 };

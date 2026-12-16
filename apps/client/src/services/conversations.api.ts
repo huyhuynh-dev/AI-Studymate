@@ -4,7 +4,7 @@ import { Conversation } from "@/types";
 export const conversationsApi = {
   getBySubjectId: async (subjectId: string): Promise<Conversation[]> => {
     const res = await axiosClient.get(`/subjects/${subjectId}/conversations`);
-    return res.data;
+    return Array.isArray(res.data) ? res.data : [];
   },
   create: async (data: { subject_id: string; title: string }): Promise<Conversation> => {
     const res = await axiosClient.post("/conversations", data);

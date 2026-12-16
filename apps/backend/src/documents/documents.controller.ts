@@ -5,7 +5,9 @@ import {
     Get,
     Param,
     ParseUUIDPipe,
+    Patch,
     Post,
+    Put,
     Query,
     Req,
     UnauthorizedException,
@@ -16,6 +18,11 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { DocumentsService } from './documents.service.js';
 import { InitUploadDto } from './dto/init-upload.dto.js';
 import { CompleteUploadDto } from './dto/complete-upload.dto.js';
+import { UpdateDocumentContentDto } from './dto/update-document-content.dto.js';
+import { OverwriteVersionDto } from './dto/complete-overwrite.dto.js';
+import { ImportGoogleDocDto } from './dto/import-google-doc.dto.js';
+import { RenameDocumentDto } from './dto/rename-document.dto.js';
+import { StageAgentSnapshotDto } from './dto/stage-agent-snapshot.dto.js';
 
 @Controller('documents')
 @UseGuards(JwtAuthGuard)
@@ -37,6 +44,14 @@ export class DocumentsController {
         return this.documentsService.initUpload(this.getUserId(req), dto);
     }
 
+    @Post('import-google-doc')
+    async importGoogleDoc(
+        @Req() req: Request,
+        @Body() dto: ImportGoogleDocDto
+    ) {
+        return this.documentsService.importGoogleDoc(this.getUserId(req), dto);
+    }
+
     @Post(':id/complete')
     async completeUpload(
         @Req() req: Request,
@@ -44,6 +59,14 @@ export class DocumentsController {
         @Body() dto: CompleteUploadDto
     ) {
         return this.documentsService.completeUpload(this.getUserId(req), id, dto);
+    }
+
+    @Post(':id/retry')
+    async retryProcessing(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ) {
+        return this.documentsService.retryDocumentProcessing(this.getUserId(req), id);
     }
 
     @Get('conversation/:conversationId')
@@ -62,6 +85,31 @@ export class DocumentsController {
         return this.documentsService.getDocumentById(this.getUserId(req), id);
     }
 
+    @Get(':id/content')
+    async getDocumentContent(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string
+    ) {
+        return this.documentsService.getDocumentContent(this.getUserId(req), id);
+    }
+
+    @Get(':id/preview')
+    async getDocumentPreview(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string
+    ) {
+        return this.documentsService.getDocumentPreview(this.getUserId(req), id);
+    }
+
+    @Put(':id/content')
+    async updateDocumentContent(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: UpdateDocumentContentDto
+    ) {
+        return this.documentsService.updateDocumentContent(this.getUserId(req), id, dto);
+    }
+
     @Get(':id/download')
     async getDownloadUrl(
         @Req() req: Request,
@@ -74,17 +122,91 @@ export class DocumentsController {
     @Post(':id/overwrite-url')
     async getOverwriteUrl(
         @Req() req: Request,
-        @Param('id', new ParseUUIDPipe()) id: string
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto?: OverwriteVersionDto
     ) {
-        return this.documentsService.getOverwriteUrl(this.getUserId(req), id);
+        return this.documentsService.getOverwriteUrl(this.getUserId(req), id, dto);
     }
 
     @Post(':id/overwrite-complete')
     async completeOverwrite(
         @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto?: OverwriteVersionDto
+    ) {
+        return this.documentsService.completeOverwrite(this.getUserId(req), id, dto);
+    }
+
+    @Put(':id/agent-snapshot')
+    async stageAgentSnapshot(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: StageAgentSnapshotDto
+    ) {
+        return this.documentsService.stageAgentWorkingSnapshot(
+            this.getUserId(req),
+            id,
+            dto.base64,
+        );
+    }
+
+    @Get(':id/agent-snapshot')
+    async getAgentSnapshot(
+        @Req() req: Request,
         @Param('id', new ParseUUIDPipe()) id: string
     ) {
-        return this.documentsService.completeOverwrite(this.getUserId(req), id);
+        return this.documentsService.getAgentWorkingSnapshot(this.getUserId(req), id);
+    }
+
+    @Delete(':id/agent-snapshot')
+    async clearAgentSnapshot(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string
+    ) {
+        return this.documentsService.clearAgentWorkingSnapshot(this.getUserId(req), id);
+    }
+
+    @Post(':id/collaboration-session')
+    async createCollaborationSession(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string
+    ) {
+        const forwardedHost = req.headers['x-forwarded-host'];
+        const rawHost = Array.isArray(forwardedHost)
+            ? forwardedHost[0]
+            : forwardedHost ?? req.headers.host;
+        const forwardedProto = req.headers['x-forwarded-proto'];
+        const rawProto = Array.isArray(forwardedProto)
+            ? forwardedProto[0]
+            : forwardedProto ?? req.protocol;
+        return this.documentsService.createCollaborationSession(
+            this.getUserId(req),
+            id,
+            {
+                requestHost: typeof rawHost === 'string' ? rawHost : undefined,
+                requestProto: typeof rawProto === 'string' ? rawProto : undefined,
+            },
+        );
+    }
+
+    @Post(':id/collaboration-token')
+    async refreshCollaborationToken(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string
+    ) {
+        return this.documentsService.refreshCollaborationToken(
+            this.getUserId(req),
+            id,
+        );
+    }
+
+    @Patch(':id')
+    async renameDocument(
+        @Req() req: Request,
+        @Param('id', new ParseUUIDPipe()) id: string,
+        @Body() dto: RenameDocumentDto,
+    ) {
+        return this.documentsService.renameDocument(this.getUserId(req), id, dto);
     }
 
     @Delete(':id')

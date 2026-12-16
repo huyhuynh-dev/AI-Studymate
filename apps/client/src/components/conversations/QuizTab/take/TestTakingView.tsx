@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Flag, Lightbulb, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Flag, Lightbulb, X } from "lucide-react";
+import { useWorkspaceContextStore } from "@/contexts/WorkspaceContextProvider";
 import type { AttemptAnswer, Quiz, QuizAttempt, QuizQuestion } from "../types";
 import { Badge, Button, Modal, ProgressBar, TextInput } from "../ui/primitives";
 import { RichTextInput } from "../ui/RichTextInput";
@@ -33,8 +34,27 @@ function PracticeFeedback({ q, a }: { q: QuizQuestion; a: AttemptAnswer }) {
   );
 }
 
-export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
-  quiz: Quiz; attempt: QuizAttempt;
+export function TestTakingView({
+  quiz,
+  attempt,
+  initialIdx,
+  initialCheckedIds,
+  onUiStateChange,
+  submitting = false,
+  submitError,
+  onDismissSubmitError,
+  onAnswer,
+  onSubmit,
+  onExit,
+}: {
+  quiz: Quiz;
+  attempt: QuizAttempt;
+  initialIdx?: number;
+  initialCheckedIds?: string[];
+  onUiStateChange?: (state: { idx: number; checkedIds: string[] }) => void;
+  submitting?: boolean;
+  submitError?: string | null;
+  onDismissSubmitError?: () => void;
   onAnswer: (a: AttemptAnswer) => void;
   onSubmit: (timeSpentSec: number) => void;
   onExit: (timeSpentSec: number) => void;
@@ -46,11 +66,23 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
     return order.map((id) => quiz.questions.find((q) => q.id === id)).filter(Boolean) as QuizQuestion[];
   }, [config, quiz.questions]);
 
-  const [idx, setIdx] = useState(0);
-  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [idx, setIdx] = useState(() =>
+    Math.min(Math.max(0, initialIdx ?? 0), Math.max(0, questions.length - 1)),
+  );
+  const [checked, setChecked] = useState<Set<string>>(() => new Set(initialCheckedIds ?? []));
   const [confirm, setConfirm] = useState(false);
+  const uiStateCbRef = useRef(onUiStateChange);
+
+  useEffect(() => {
+    uiStateCbRef.current = onUiStateChange;
+  }, [onUiStateChange]);
+
+  useEffect(() => {
+    uiStateCbRef.current?.({ idx, checkedIds: Array.from(checked) });
+  }, [idx, checked]);
   const cardRef = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
+  const workspaceStore = useWorkspaceContextStore();
 
   const { elapsed, remaining, getElapsed } = useQuizTimer({
     baseElapsedSec: attempt.timeSpentSec, limitSec: config?.timeLimitSec ?? null, running: true,
@@ -62,6 +94,17 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
   const locked = mode === "practice" && checked.has(q.id);
   const total = questions.length;
   const done = answeredCount(attempt, questions);
+
+  useEffect(() => {
+    if (!workspaceStore) return;
+    workspaceStore.patchQuizAttemptState({
+      attemptId: attempt.id,
+      mode: mode === "practice" ? "practice" : "exam",
+      currentQuestionIndex: idx + 1,
+      totalQuestions: total,
+      answeredCount: done,
+    });
+  }, [workspaceStore, attempt.id, mode, idx, total, done]);
   const flagged = questions.filter((x) => attempt.answers[x.id]?.isFlagged).length;
   const isLast = idx === total - 1;
   const update = (patch: Partial<AttemptAnswer>) => onAnswer({ ...answer, ...patch });
@@ -124,7 +167,7 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
   const unanswered = total - done;
 
   return (
-    <div className="mx-auto max-w-[1080px]">
+    <div className="mx-auto w-full min-w-0 max-w-[1080px]">
       <header className="apple-liquid-glass sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-3 border-x-0! border-t-0! px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:-mx-6 sm:px-6">
         <Button variant="tertiary" size="sm" icon={<X className="h-4 w-4" />} onClick={() => onExit(getElapsed())} aria-label="Lưu và thoát">
           <span className="hidden sm:inline">Lưu & thoát</span>
@@ -139,34 +182,64 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
           </div>
           <ProgressBar value={(done / total) * 100} tone={danger ? "danger" : "primary"} label="Tiến độ làm bài" />
         </div>
-        <Button variant="tinted" size="sm" onClick={() => setConfirm(true)}>Nộp bài</Button>
+        <Button variant="tinted" size="sm" loading={submitting} disabled={submitting} onClick={() => setConfirm(true)}>Nộp bài</Button>
       </header>
 
-      <div className="lg:hidden"><QuestionPalette variant="strip" items={items} current={idx} onSelect={setIdx} /></div>
+      <div className="w-full min-w-0 lg:hidden"><QuestionPalette variant="strip" items={items} current={idx} onSelect={setIdx} /></div>
 
-      <div className="mt-4 grid items-start gap-6 lg:mt-0 lg:grid-cols-[minmax(0,1fr)_272px]">
-        <article ref={cardRef} className="scroll-mt-24 rounded-[24px] border border-[var(--border-subtle)] bg-card p-5 shadow-[var(--qz-shadow-card)] sm:p-8" aria-labelledby="qz-qtitle">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+      {submitError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-col gap-3 rounded-2xl border border-[var(--qz-danger)]/25 bg-[var(--qz-danger-soft)] px-4 py-3.5 text-[14px] text-[var(--qz-danger)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <div>
+              <p className="font-semibold font-heading">Không thể nộp bài</p>
+              <p className="mt-0.5 text-[13px] opacity-90">{submitError}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              loading={submitting}
+              onClick={() => onSubmit(getElapsed())}
+            >
+              Thử lại nộp bài
+            </Button>
+            {onDismissSubmitError && (
+              <Button variant="tertiary" size="sm" disabled={submitting} onClick={onDismissSubmitError}>
+                Đóng
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:mt-0 lg:grid-cols-[minmax(0,1fr)_272px]">
+        <article ref={cardRef} className="min-w-0 w-full scroll-mt-24 rounded-[24px] border border-[var(--border-subtle)] bg-card p-4 shadow-[var(--qz-shadow-card)] sm:p-8" aria-labelledby="qz-qtitle">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span id="qz-qtitle" className="text-[14px] font-semibold font-heading tabular-nums">Câu {idx + 1}</span>
               <Badge>{QUESTION_TYPE_META[q.type].short}</Badge>
               <Badge tone="primary"><span className="tabular-nums">{fmtPoints(q.points)}</span>&nbsp;điểm</Badge>
             </div>
             <button
               type="button" aria-pressed={answer.isFlagged} onClick={() => update({ isFlagged: !answer.isFlagged })}
-              className={cx("apple-spring inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-[14px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] sm:h-9",
+              className={cx("apple-spring inline-flex h-11 max-w-full shrink-0 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-[13px] sm:text-[14px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] sm:h-9",
                 answer.isFlagged ? "bg-[var(--qz-warning-soft)] text-[var(--qz-warning)]" : "text-[var(--on-surface-variant)] hover:bg-[var(--qz-fill)]")}
             >
-              <Flag className={cx("h-4 w-4", answer.isFlagged && "fill-current")} aria-hidden />
-              {answer.isFlagged ? "Đã đánh dấu" : "Đánh dấu xem lại"}
+              <Flag className={cx("h-4 w-4 shrink-0", answer.isFlagged && "fill-current")} aria-hidden />
+              <span className="truncate">{answer.isFlagged ? "Đã đánh dấu" : "Đánh dấu xem lại"}</span>
             </button>
           </div>
 
-          <RichTextView html={q.text} className="mt-5 !text-[19px] !font-medium !leading-8 tracking-[-0.01em]" />
+          <RichTextView html={q.text} className="mt-5 min-w-0 !text-[18px] sm:!text-[19px] !font-medium !leading-7 sm:!leading-8 tracking-[-0.01em]" />
           {q.imageUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={q.imageUrl} alt="Hình minh họa câu hỏi" className="mt-5 max-h-[360px] w-auto max-w-full rounded-2xl" />}
           {q.audioUrl && <audio controls src={q.audioUrl} className="mt-5 w-full" />}
 
-          <div className="mt-6">
+          <div className="mt-6 min-w-0">
             {(q.type === "single_choice" || q.type === "multiple_choice" || q.type === "true_false") && (
               <>
                 {q.type === "multiple_choice" && <p className="mb-3 text-[13px] text-[var(--on-surface-variant)]">Chọn tất cả các đáp án đúng</p>}
@@ -174,24 +247,24 @@ export function TestTakingView({ quiz, attempt, onAnswer, onSubmit, onExit }: {
               </>
             )}
             {q.type === "short_answer" && (
-              <TextInput aria-label="Câu trả lời" placeholder="Nhập câu trả lời" className="!h-14 !text-[17px]" disabled={locked} value={answer.textAnswer} onChange={(e) => update({ textAnswer: e.target.value })} autoComplete="off" />
+              <TextInput aria-label="Câu trả lời" placeholder="Nhập câu trả lời…" className="!h-14 w-full min-w-0 !text-[17px]" disabled={locked} value={answer.textAnswer} onChange={(e) => update({ textAnswer: e.target.value })} autoComplete="off" />
             )}
             {q.type === "essay" && (
-              <RichTextInput key={q.id} value={answer.textAnswer} onChange={(html) => update({ textAnswer: html })} placeholder="Viết câu trả lời của bạn tại đây" minHeight={220} showWordCount disabled={locked} ariaLabel="Câu trả lời tự luận" />
+              <RichTextInput key={q.id} value={answer.textAnswer} onChange={(html) => update({ textAnswer: html })} placeholder="Viết câu trả lời của bạn tại đây…" minHeight={220} showWordCount disabled={locked} ariaLabel="Câu trả lời tự luận" />
             )}
           </div>
 
           {locked && <PracticeFeedback q={q} a={answer} />}
 
-          <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5">
-            <Button variant="secondary" icon={<ArrowLeft className="h-4 w-4" />} disabled={idx === 0} onClick={() => setIdx(idx - 1)}><span className="hidden sm:inline">Câu trước</span></Button>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)] pt-5 sm:flex-nowrap sm:gap-3">
+            <Button variant="secondary" icon={<ArrowLeft className="h-4 w-4" />} disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label="Câu trước" className="order-1 shrink-0"><span className="hidden sm:inline">Câu trước</span></Button>
             {mode === "practice" && !locked && (
-              <Button variant="tinted" icon={<Check className="h-4 w-4" />} disabled={!isAnswered(q, answer)} onClick={() => setChecked(new Set(checked).add(q.id))}>Kiểm tra câu này</Button>
+              <Button variant="tinted" icon={<Check className="h-4 w-4" />} disabled={!isAnswered(q, answer)} onClick={() => setChecked(new Set(checked).add(q.id))} className="order-first w-full sm:order-2 sm:w-auto">Kiểm tra câu này</Button>
             )}
             {isLast ? (
-              <Button variant="primary" onClick={() => setConfirm(true)}>Nộp bài</Button>
+              <Button variant="primary" loading={submitting} disabled={submitting} onClick={() => setConfirm(true)} className="order-2 shrink-0 sm:order-3">Nộp bài</Button>
             ) : (
-              <Button variant="primary" onClick={() => setIdx(idx + 1)}><span className="sm:hidden">Tiếp</span><span className="hidden sm:inline">Câu tiếp theo</span><ArrowRight className="h-4 w-4" /></Button>
+              <Button variant="primary" onClick={() => setIdx(idx + 1)} className="order-2 shrink-0 sm:order-3"><span className="sm:hidden">Tiếp</span><span className="hidden sm:inline">Câu tiếp theo</span><ArrowRight className="h-4 w-4" /></Button>
             )}
           </div>
         </article>

@@ -78,6 +78,11 @@ export type Document = Prisma.DocumentModel
  */
 export type DocumentChunk = Prisma.DocumentChunkModel
 /**
+ * Model DocumentAsset
+ * 
+ */
+export type DocumentAsset = Prisma.DocumentAssetModel
+/**
  * Model ChatSession
  * 
  */
@@ -92,3 +97,38 @@ export type Message = Prisma.MessageModel
  * 
  */
 export type Summary = Prisma.SummaryModel
+/**
+ * Model AiUsageLog
+ * 
+ */
+export type AiUsageLog = Prisma.AiUsageLogModel
+/**
+ * Model UserSession
+ * 
+ */
+export type UserSession = Prisma.UserSessionModel
+/**
+ * Model AgentActionLog
+ * 
+ */
+export type AgentActionLog = Prisma.AgentActionLogModel
+/**
+ * Model AgentBackgroundJob
+ * 
+ */
+export type AgentBackgroundJob = Prisma.AgentBackgroundJobModel
+/**
+ * Model AgentTrace
+ * 
+ */
+export type AgentTrace = Prisma.AgentTraceModel
+/**
+ * Model UserWorkspaceState
+ * 
+ */
+export type UserWorkspaceState = Prisma.UserWorkspaceStateModel
+/**
+ * Model WebSourceCache
+ * 
+ */
+export type WebSourceCache = Prisma.WebSourceCacheModel

@@ -1,6 +1,8 @@
 "use client";
 
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
+import { extractClientApiError } from "@/lib/api-error.helper";
 import { useState } from "react";
 import { CARD_TYPE_LABEL } from "../constants";
 import type { AiConfig, AiDocument, CardType } from "../types";
@@ -59,12 +61,8 @@ function AiDialog({
         documentIds: hasDocumentsInput ? documentIds : "all",
       });
       onClose();
-    } catch (err: any) {
-      const msg =
-        err.response?.data?.message ||
-        err.message ||
-        "Không thể tạo thẻ bằng AI. Vui lòng thử lại.";
-      setError(msg);
+    } catch (err: unknown) {
+      setError(extractClientApiError(err, "Không thể tạo thẻ bằng AI. Vui lòng thử lại."));
     } finally {
       setLoading(false);
     }
@@ -84,7 +82,7 @@ function AiDialog({
           <Button
             variant="primary"
             disabled={loading || types.length === 0 || noDocuments || noSelection}
-            icon={loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            icon={loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <StudyMateAiIcon variant="simple" className="h-4 w-4" />}
             onClick={generate}
           >
             {loading ? "Đang tạo thẻ bằng AI…" : "Tạo thẻ"}
@@ -107,7 +105,14 @@ function AiDialog({
           </Field>
         )}
         {hasDocumentsInput && (
-          <Field label="Tài liệu nguồn" hint={noSelection ? "Chọn ít nhất một tài liệu." : undefined}>
+          <Field
+            label="Tài liệu nguồn"
+            error={
+              noSelection
+                ? "Chưa chọn tài liệu nào. Hãy chọn ít nhất 1 tài liệu hoặc chuyển sang tab “Tất cả”."
+                : undefined
+            }
+          >
             <DocumentPicker documents={documents ?? []} value={documentIds} onChange={setDocumentIds} />
           </Field>
         )}

@@ -1,5 +1,5 @@
 /* QuizTab design tokens — bổ sung cho globals.css (không ghi đè biến sẵn có).
-   Light/Dark theo prefers-color-scheme, đồng bộ với globals.css của dự án. */
+   Đồng bộ hoàn toàn Light/Dark với ThemePreferenceProvider (.dark / :not(.light)) và OS preference. */
 :root {
   --qz-fill: rgba(11, 28, 48, 0.05);
   --qz-fill-strong: rgba(11, 28, 48, 0.09);
@@ -19,8 +19,27 @@
   --qz-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+:root.dark {
+  --qz-fill: rgba(255, 255, 255, 0.06);
+  --qz-fill-strong: rgba(255, 255, 255, 0.1);
+  --qz-elevated: #1a1e28; /* Z-level 2: sáng hơn card (#12151c) */
+  --qz-primary-soft: rgba(99, 102, 241, 0.18);
+  --qz-success: #34d399;
+  --qz-success-soft: rgba(52, 211, 153, 0.12);
+  --qz-warning: #fbbf24;
+  --qz-warning-soft: rgba(251, 191, 36, 0.14);
+  --qz-danger: #f87171;
+  --qz-danger-soft: rgba(248, 113, 113, 0.13);
+  --qz-ai: #b69cff;
+  --qz-ai-soft: rgba(139, 92, 246, 0.16);
+  /* Dark mode: phân tầng bằng độ sáng + viền, không dùng bóng đen */
+  --qz-shadow-card: none;
+  --qz-shadow-hover: none;
+  --qz-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.light) {
     --qz-fill: rgba(255, 255, 255, 0.06);
     --qz-fill-strong: rgba(255, 255, 255, 0.1);
     --qz-elevated: #1a1e28; /* Z-level 2: sáng hơn card (#12151c) */

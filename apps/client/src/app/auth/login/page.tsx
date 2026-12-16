@@ -13,6 +13,7 @@ import AuthSubmitButton from '@/components/auth/AuthSubmitButton';
 import AuthSwitchLink from '@/components/auth/AuthSwitchLink';
 import AuthCheckbox from '@/components/auth/AuthCheckbox';
 import { handleGoogleLogin, handleEmailLogin } from '@/services/auth.api';
+import { validateEmailFormat } from '@/lib/auth-validation';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,10 +32,16 @@ export default function LoginPage() {
 
   useEffect(() => {
     const errorParam = searchParams.get('error');
+    const sessionExpiredParam = searchParams.get('session_expired');
+
     if (errorParam === 'oauth_failed' || errorParam === 'access_denied') {
       setErrorMessage('Xác thực bằng Google thất bại hoặc đã bị hủy.');
     } else if (errorParam) {
       setErrorMessage(decodeURIComponent(errorParam));
+    } else if (sessionExpiredParam === 'true') {
+      setErrorMessage(
+        'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.'
+      );
     }
   }, [searchParams]);
 
@@ -63,8 +70,9 @@ export default function LoginPage() {
     const trimmedEmail = email.trim();
 
     // Client-side quick validations
-    if (!trimmedEmail) {
-      setErrorMessage('Vui lòng nhập địa chỉ email của bạn.');
+    const emailError = validateEmailFormat(trimmedEmail);
+    if (emailError) {
+      setErrorMessage(emailError);
       return;
     }
 
@@ -166,7 +174,7 @@ export default function LoginPage() {
       <AuthDivider text="HOẶC TIẾP TỤC VỚI EMAIL" />
 
       {/* Form Submission */}
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* Apple Callout Feedback Banners */}
         {errorMessage && (
           <div

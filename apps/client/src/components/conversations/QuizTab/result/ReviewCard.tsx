@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Lightbulb, Sparkles, Check, TriangleAlert } from "lucide-react";
+import { Lightbulb, Check, TriangleAlert } from "lucide-react";
+import { StudyMateAiIcon } from "@/components/ui/StudyMateAiIcon";
+import { SourceReferenceButton } from "@/components/ui/SourceReferenceButton";
 import type { AttemptAnswer, EvaluationStatus, QuizQuestion } from "../types";
 import { Badge, Button, Segmented } from "../ui/primitives";
 import { RichTextView } from "../ui/RichTextView";
 import { ChoiceList } from "../ui/ChoiceList";
-import { TypeBadge } from "../ui/badges";
+import { BloomBadge, TypeBadge } from "../ui/badges";
 import { EVAL_META } from "../constants";
 import { cx, fmtPoints, isAnswered, isHtmlEmpty } from "../utils";
 
@@ -34,9 +36,10 @@ export function ReviewCard({ index, q, a, onOverride }: {
   return (
     <article className="rounded-[24px] border border-[var(--border-subtle)] bg-card p-5 shadow-[var(--qz-shadow-card)] sm:p-6" aria-label={`Câu ${index + 1}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[14px] font-semibold font-heading tabular-nums">Câu {index + 1}</span>
           <TypeBadge type={q.type} />
+          <BloomBadge level={q.bloomLevel} />
         </div>
         <Badge tone={meta.tone}>
           {meta.label} · <span className="tabular-nums">{earned > 0 ? "+" : ""}{fmtPoints(earned)}/{fmtPoints(q.points)}đ</span>
@@ -90,7 +93,7 @@ export function ReviewCard({ index, q, a, onOverride }: {
             {a?.aiFeedback && (
               <div className="rounded-2xl border border-[var(--qz-ai)]/25 bg-[var(--qz-ai-soft)] p-4">
                 <div className="flex gap-3">
-                  <Sparkles className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--qz-ai)]" aria-hidden />
+                  <StudyMateAiIcon variant="simple" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--qz-ai)]" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-[var(--qz-ai)]">Nhận xét của AI</p>
                     <p className="mt-1 text-[14.5px] leading-6">{a.aiFeedback}</p>
@@ -123,6 +126,8 @@ export function ReviewCard({ index, q, a, onOverride }: {
           <RichTextView html={q.explanation} className="text-[var(--on-surface-variant)]" />
         </div>
       )}
+
+      <SourceReferenceButton sourceRefs={q.sourceRefs} variant="card" className="mt-4" />
     </article>
   );
 }

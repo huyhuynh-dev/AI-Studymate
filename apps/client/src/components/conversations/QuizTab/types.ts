@@ -1,9 +1,13 @@
 /* Kiểu dữ liệu QuizTab — ánh xạ camelCase từ Quiz_DatabaseSchema.md */
+import type { SourceReference } from "@/types";
 
 export type QuestionType = "single_choice" | "multiple_choice" | "true_false" | "short_answer" | "essay";
 export type AttemptStatus = "in_progress" | "grading" | "submitted";
 export type EvaluationStatus = "pending" | "correct" | "partial" | "incorrect";
 export type QuizSource = "ai" | "flashcard" | "manual";
+export type QuizCreateMode = QuizSource | "targeted";
+export type BloomLevel = "remember" | "understand" | "apply" | "analyze";
+export type BloomPreset = "familiarize" | "balanced" | "exam_prep" | "custom";
 export type Difficulty = "basic" | "applied" | "advanced";
 export type FeedbackMode = "practice" | "exam";
 
@@ -30,6 +34,8 @@ export interface QuizQuestion {
   gradingCriteria: string[];
   /** HTML */
   explanation?: string | null;
+  bloomLevel?: BloomLevel | null;
+  sourceRefs?: SourceReference[];
 }
 
 export interface Quiz {
@@ -108,6 +114,24 @@ export interface AIGenerateOptions {
   questionCount: number;
   types: QuestionType[];
   difficulty: Difficulty;
+  bloomPreset?: BloomPreset;
+  bloomDistribution?: Partial<Record<BloomLevel, number>>;
+}
+
+export interface TargetedQuizOptions {
+  questionCount: number;
+  types: QuestionType[];
+  bloomPreset?: BloomPreset;
+  chunkIds?: string[];
+}
+
+export interface WeakAreasSummary {
+  hasWeakAreas: boolean;
+  weakChunkCount: number;
+  incorrectQuizCount: number;
+  leechCardCount: number;
+  topWeakTopics: string[];
+  topMissingPoints: string[];
 }
 
 export interface DeckGenerateOptions {

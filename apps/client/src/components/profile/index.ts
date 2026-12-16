@@ -9,3 +9,5 @@ export type { SecuritySectionProps } from "./SecuritySection";
 
 export { default as DangerZoneSection } from "./DangerZoneSection";
 export type { DangerZoneSectionProps } from "./DangerZoneSection";
+
+export { default as ProfileSkeleton } from "./ProfileSkeleton";

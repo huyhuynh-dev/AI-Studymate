@@ -26,7 +26,7 @@ export function QuizCard({ quiz, attempts, onOpen, onStart, onEdit, onDelete }: 
             <button
               type="button"
               onClick={onOpen}
-              className="text-left outline-none after:absolute after:inset-0 after:rounded-[24px] focus-visible:after:ring-2 focus-visible:after:ring-primary"
+              className="w-full text-left [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-[24px] focus-visible:after:ring-2 focus-visible:after:ring-primary"
             >
               {quiz.title}
             </button>

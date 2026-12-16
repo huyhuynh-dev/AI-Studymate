@@ -1,140 +1,154 @@
 "use client";
 
-import React, { useState } from "react";
-import { User, Mail, CheckCircle2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Pencil, User } from "lucide-react";
+import { Button, IconTile, Pill, SectionCard, TextField } from "./shared";
 
 export interface PersonalInfoSectionProps {
-    defaultName?: string;
-    defaultEmail?: string;
-    emailVerified?: boolean;
-    onSave?: (data: { name: string; email: string }) => void;
-    onCancel?: () => void;
+  defaultName?: string;
+  defaultEmail?: string;
+  emailVerified?: boolean;
+  onSave?: (data: { name: string }) => Promise<void>;
 }
 
+/**
+ * Thông tin cá nhân: mặc định ở chế độ đọc, chuyển sang form khi người dùng
+ * chủ động chọn "Chỉnh sửa" để tránh nhầm lẫn giữa hiển thị và nhập liệu.
+ */
 export default function PersonalInfoSection({
-    defaultName = "Nguyễn Văn A",
-    defaultEmail = "nguyen_van_a@example.com",
-    emailVerified = true,
-    onSave,
-    onCancel,
+  defaultName = "",
+  defaultEmail = "",
+  emailVerified = false,
+  onSave,
 }: PersonalInfoSectionProps) {
-    const [name, setName] = useState(defaultName);
-    const [email, setEmail] = useState(defaultEmail);
+  const [name, setName] = useState(defaultName);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
 
-    const handleSave = () => {
-        onSave?.({ name, email });
-    };
+  useEffect(() => {
+    if (!isEditing) return;
+    nameInputRef.current?.focus();
+    nameInputRef.current?.select();
+  }, [isEditing]);
 
-    return (
-        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-            {/* Header */}
-            <div className="mb-6 flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100">
-                        <User className="h-5 w-5 text-violet-600" />
-                    </div>
-                    <div>
-                        <h2 className="text-base font-bold font-heading text-gray-900">Thông tin cá nhân</h2>
-                        <p className="text-xs text-gray-400 mt-0.5">
-                            Cập nhật danh xưng và địa chỉ thư điện tử nhận thông báo.
-                        </p>
-                    </div>
-                </div>
-                <span className="text-xs font-medium font-heading text-gray-400">MỤC 01 / 03</span>
-            </div>
+  const closeEditor = () => {
+    setName(defaultName);
+    setValidationError(null);
+    setIsEditing(false);
+    window.requestAnimationFrame(() => editButtonRef.current?.focus());
+  };
 
-            {/* Form */}
-            <div className="space-y-5">
-                {/* Full Name */}
-                <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                        <label className="text-sm font-medium text-gray-700" htmlFor="profile-name">
-                            Họ và tên
-                        </label>
-                        <span className="text-xs text-gray-400">Bắt buộc</span>
-                    </div>
-                    <div className="relative">
-                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400">
-                            <User className="h-4 w-4" />
-                        </div>
-                        <input
-                            readOnly={true}
-                            id="profile-name"
-                            type="text"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-gray-800 placeholder-gray-400 outline-none transition-all hover:border-gray-300 focus:border-indigo-400 focus:bg-white focus:ring-3 focus:ring-indigo-500/10"
-                        />
-                    </div>
-                    <p className="mt-1.5 text-xs text-gray-400">
-                        Tên sẽ hiện thị trên tài liệu học tập, các bộ thẻ flashcard và báo cáo tóm tắt.
-                    </p>
-                </div>
+  const handleStartEdit = () => {
+    setName(defaultName);
+    setValidationError(null);
+    setIsEditing(true);
+  };
 
-                {/* Email */}
-                <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                        <label className="text-sm font-medium text-gray-700" htmlFor="profile-email">
-                            Địa chỉ Email
-                        </label>
-                        {emailVerified && (
-                            <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600 border border-emerald-100">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Đã xác thực
-                            </span>
-                        )}
-                    </div>
-                    <div className="relative">
-                        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-gray-400">
-                            <Mail className="h-4 w-4" />
-                        </div>
-                        <input
-                            readOnly={true}
-                            id="profile-email"
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-gray-800 placeholder-gray-400 outline-none transition-all hover:border-gray-300 focus:border-indigo-400 focus:bg-white focus:ring-3 focus:ring-indigo-500/10"
-                        />
-                    </div>
-                    <p className="mt-1.5 text-xs text-gray-400">
-                        Email chính dùng để đăng nhập, phục hồi quyền truy cập và nhận tóm tắt học tập định kỳ.
-                    </p>
-                </div>
-            </div>
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving) return;
 
-            {/* Actions */}
-            <div className="mt-6 flex items-center justify-end gap-3">
-                <button
-                    type="button"
-                    onClick={onCancel}
-                    className="rounded-xl px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 cursor-pointer"
-                >
-                    Hủy
-                </button>
-                <button
-                    type="button"
-                    onClick={handleSave}
-                    className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700 active:scale-95 cursor-pointer"
-                >
-                    <svg
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M5 13l4 4L19 7"
-                        />
-                    </svg>
-                    Chỉnh sửa
-                </button>
-            </div>
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      setValidationError("Họ và tên phải có ít nhất 2 ký tự.");
+      nameInputRef.current?.focus();
+      return;
+    }
+    if (trimmed.length > 100) {
+      setValidationError("Họ và tên không được vượt quá 100 ký tự.");
+      nameInputRef.current?.focus();
+      return;
+    }
+
+    setValidationError(null);
+    setIsSaving(true);
+    try {
+      await onSave?.({ name: trimmed });
+      closeEditor();
+    } catch {
+      // Trang cha đã thông báo lỗi qua toast; giữ nguyên chế độ chỉnh sửa.
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      id="personal-info"
+      title="Thông tin cá nhân"
+      description="Danh xưng hiển thị và trạng thái xác thực email của bạn."
+      leading={
+        <IconTile>
+          <User className="size-5" />
+        </IconTile>
+      }
+      action={isEditing ? <Pill tone="accent">Đang chỉnh sửa</Pill> : undefined}
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-5 px-6 pb-6">
+        <TextField
+          ref={nameInputRef}
+          label="Họ và tên"
+          badge={<span className="text-xs text-muted">Bắt buộc</span>}
+          name="name"
+          autoComplete="name"
+          maxLength={100}
+          value={isEditing ? name : defaultName}
+          readOnly={!isEditing}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (validationError) setValidationError(null);
+          }}
+          hint={
+            isEditing
+              ? "Tên hiển thị trên không gian học tập và các học liệu cá nhân."
+              : "Chọn “Chỉnh sửa” để thay đổi tên hiển thị."
+          }
+          error={validationError ?? undefined}
+        />
+
+        <TextField
+          label="Địa chỉ Email"
+          badge={
+            <Pill tone={emailVerified ? "success" : "warning"}>
+              {emailVerified ? "Đã xác thực" : "Chưa xác thực"}
+            </Pill>
+          }
+          name="email"
+          type="email"
+          autoComplete="email"
+          value={defaultEmail}
+          readOnly
+          hint="Email định danh dùng để đăng nhập và khôi phục tài khoản (không thể thay đổi)."
+        />
+
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end">
+          {isEditing ? (
+            <>
+              <Button variant="secondary" onClick={closeEditor}>
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isSaving}
+                className="sm:min-w-36"
+              >
+                {isSaving ? "Đang lưu…" : "Lưu thay đổi"}
+              </Button>
+            </>
+          ) : (
+            <Button ref={editButtonRef} variant="primary" onClick={handleStartEdit}>
+              <Pencil aria-hidden="true" className="size-4" />
+              Chỉnh sửa
+            </Button>
+          )}
         </div>
-    );
+      </form>
+    </SectionCard>
+  );
 }
 
 export { PersonalInfoSection };
