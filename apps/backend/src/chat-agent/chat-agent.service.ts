@@ -90,7 +90,7 @@ export function resolveChatConfig(
 
   // 2. Phân giải effort & params
   let suffix = '-medium';
-  let temperature = 0.5;
+  let temperature = 0.2;
   let maxOutputTokens = 2048;
   let topK = 8;
 
@@ -344,8 +344,25 @@ export class ChatAgentService {
             tracker && typeof tracker.getAllCitations === 'function'
               ? tracker.getAllCitations()
               : [];
-          if (citations.length > 0) {
-            return { citations };
+          const rawUsage = part?.totalUsage ?? part?.usage;
+          const promptTokens = Number(
+            rawUsage?.inputTokens ?? rawUsage?.promptTokens ?? 0,
+          );
+          const completionTokens = Number(
+            rawUsage?.outputTokens ?? rawUsage?.completionTokens ?? 0,
+          );
+          const usage =
+            Number.isFinite(promptTokens) &&
+            Number.isFinite(completionTokens) &&
+            (promptTokens > 0 || completionTokens > 0)
+              ? { promptTokens, completionTokens }
+              : undefined;
+
+          if (citations.length > 0 || usage) {
+            return {
+              ...(citations.length > 0 ? { citations } : {}),
+              ...(usage ? { usage } : {}),
+            };
           }
         }
         return undefined;
@@ -1199,6 +1216,9 @@ export class ChatAgentService {
                 pageRange: input.pageRange,
                 includeNeighbors: input.includeNeighbors,
                 topK: input.topK || config.topK,
+                ...(requestedDocIds.length > 0
+                  ? { allowGlobalFallbackOnLowRerank: true }
+                  : {}),
               });
             },
             ...(this.workspaceL2ReadService

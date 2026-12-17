@@ -14,12 +14,13 @@ export const DEFAULT_RRF_POOL_SIZE = 25;
 export const DEFAULT_CANDIDATE_LIMIT = 80;
 export const DEFAULT_RRF_K = 60;
 export const MAX_KEYWORDS = 5;
+export const MIN_SCOPED_RERANK_SCORE = -0.35;
 const MAX_SUB_QUERIES = 3;
 const QUERY_DECOMPOSE_TIMEOUT_MS = 2500;
 const RERANK_TIMEOUT_MS = 8000;
-const MIN_QUERY_LENGTH_FOR_DECOMPOSE = 35;
+const MIN_QUERY_LENGTH_FOR_DECOMPOSE = 85;
 const COMPLEX_QUERY_HINT_REGEX =
-  /\b(so sánh|khác nhau|giống nhau|phân biệt|ưu nhược điểm|nhược điểm|ưu điểm|và|đồng thời|với|compare|versus|vs|difference)\b/i;
+  /\b(so sánh|khác nhau|giống nhau|phân biệt|ưu nhược điểm|nhược điểm|ưu điểm|đồng thời|kết hợp|đối chiếu|compare|versus|vs|difference)\b/i;
 
 export interface RetrievedChunkAsset {
   id: string;
@@ -143,6 +144,14 @@ export interface HybridSearchParams {
    * Chế độ truy xuất (Mặc định: 'hybrid'). Dùng 'vector_only' hoặc 'keyword_only' cho Ablation Study.
    */
   searchMode?: RetrievalSearchMode;
+  /**
+   * Tự động mở rộng tìm kiếm toàn phiên khi lọc theo `preferredDocumentIds` nhưng điểm Rerank cao nhất thấp hơn ngưỡng.
+   */
+  allowGlobalFallbackOnLowRerank?: boolean;
+  /**
+   * Ngưỡng điểm Rerank tối thiểu cho truy vấn scoped trước khi fallback toàn phiên (Mặc định: MIN_SCOPED_RERANK_SCORE).
+   */
+  minScopedRerankScore?: number;
 }
 
 export interface GetDocumentSectionOrPagesParams {
@@ -669,6 +678,8 @@ export class RetrievalService {
       enableQueryDecompose = true,
       enableRerank = true,
       searchMode = 'hybrid',
+      allowGlobalFallbackOnLowRerank = false,
+      minScopedRerankScore = MIN_SCOPED_RERANK_SCORE,
     } = params;
 
     const trimmedSemanticQuery = semanticQuery?.trim() || '';
@@ -711,6 +722,7 @@ export class RetrievalService {
 
     const validPreferredDocIds = this.extractValidUuids(preferredDocumentIds);
     let rrfPool: RetrievedChunk[] = [];
+    let usedScopedDocs = false;
 
     // Bước 1 & 2: Truy xuất đa nguồn & Lọc thô RRF (ưu tiên tài liệu đính kèm)
     if (validPreferredDocIds.length > 0) {
@@ -731,7 +743,9 @@ export class RetrievalService {
         searchMode,
       });
 
-      if (rrfPool.length === 0) {
+      if (rrfPool.length > 0) {
+        usedScopedDocs = true;
+      } else {
         this.logger.log(
           `[RetrievalService] Không tìm thấy chunk nào trong tài liệu đính kèm, chuyển sang tìm kiếm toàn cục trên conversation [${conversationId}]`,
         );
@@ -767,13 +781,68 @@ export class RetrievalService {
       normalizedInputKeywords.slice(0, MAX_KEYWORDS).join(' ');
     const subQueriesUsed = plannedQueries.map((q) => q.semanticQuery);
 
-    const finalResults = await this.rerankCandidateChunks({
+    let finalResults = await this.rerankCandidateChunks({
       query: originalQueryForRerank,
       rrfPool,
       topK,
       subQueriesUsed,
       enableRerank,
     });
+
+    // Bước 3b (Soft-Boost Fallback): Nếu Agent tự khoanh vùng documentIds nhưng điểm Rerank cao nhất thấp hơn ngưỡng,
+    // mở rộng tìm kiếm toàn phiên và rerank lại để tránh khóa chết vào tài liệu đoán nhầm.
+    if (
+      usedScopedDocs &&
+      allowGlobalFallbackOnLowRerank &&
+      shouldRunRerank &&
+      finalResults.length > 0
+    ) {
+      const scoredValues = finalResults
+        .map((c) => c.rerankScore)
+        .filter((s): s is number => typeof s === 'number');
+      const maxScopedScore =
+        scoredValues.length > 0 ? Math.max(...scoredValues) : null;
+
+      if (maxScopedScore !== null && maxScopedScore < minScopedRerankScore) {
+        this.logger.log(
+          `[RetrievalService] [Soft-Boost Fallback] maxRerankScore=${maxScopedScore} < ${minScopedRerankScore}, mở rộng tìm kiếm toàn conversation [${conversationId}]`,
+        );
+        const globalPool = await this.executeScopedMultiQueryRrf({
+          userId,
+          conversationId,
+          plannedQueries,
+          vectorStrings,
+          pageNumbers,
+          pageRange,
+          poolSize: effectivePoolSize,
+          candidateLimit,
+          rrfK,
+          searchMode,
+        });
+
+        const seenIds = new Set(rrfPool.map((c) => c.id));
+        const mergedPool = [...rrfPool];
+        for (const chunk of globalPool) {
+          if (!seenIds.has(chunk.id)) {
+            seenIds.add(chunk.id);
+            mergedPool.push(chunk);
+          }
+          if (mergedPool.length >= effectivePoolSize) {
+            break;
+          }
+        }
+
+        if (mergedPool.length > rrfPool.length) {
+          finalResults = await this.rerankCandidateChunks({
+            query: originalQueryForRerank,
+            rrfPool: mergedPool,
+            topK,
+            subQueriesUsed,
+            enableRerank,
+          });
+        }
+      }
+    }
 
     // Bước 4: Mở rộng ngữ cảnh liền kề trên Top-K cuối cùng
     if (includeNeighbors && finalResults.length > 0) {

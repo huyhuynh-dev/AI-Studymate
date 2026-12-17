@@ -202,6 +202,10 @@ export class ChatAgentController {
       await pipeUIMessageStreamToResponse({
         response,
         stream,
+        headers: {
+          'X-Accel-Buffering': 'no',
+          'Cache-Control': 'no-cache, no-transform',
+        },
       });
     } catch (error) {
       console.error(

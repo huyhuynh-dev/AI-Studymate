@@ -1050,5 +1050,83 @@ describe('RetrievalService', () => {
       expect(results[1].isWebHtml).toBeUndefined();
       expect(results[1].sourceUrl).toBeUndefined();
     });
+
+    it('nên bỏ qua Query Decomposition cho câu hỏi 1-hop chứa từ "và" ngắn hơn 85 ký tự và mở rộng toàn phiên khi scoped rerankScore thấp', async () => {
+      const aiMock = {
+        generateObjectForFeature: vi.fn(),
+        rerankDocuments: vi
+          .fn()
+          .mockResolvedValueOnce({
+            ranking: [{ originalIndex: 0, score: -2.4, document: 'wrong' }],
+          })
+          .mockResolvedValueOnce({
+            ranking: [
+              { originalIndex: 1, score: 3.1, document: 'right' },
+              { originalIndex: 0, score: -2.4, document: 'wrong' },
+            ],
+          }),
+      };
+      const scopedService = new RetrievalService(
+        prismaMock as unknown as PrismaService,
+        embeddingMock as unknown as EmbeddingService,
+        aiMock as unknown as AiService,
+      );
+
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([
+          {
+            id: 'wrong-chunk',
+            documentId: validDocId,
+            fileName: 'Wrong_Doc.md',
+            chunkIndex: 0,
+            pageNumbers: [1],
+            content: 'Tài liệu đoán nhầm chủ đề tương tự.',
+            headings: [],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.02,
+            vectorRank: 1,
+            keywordRank: null,
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'right-chunk',
+            documentId: validDocId2,
+            fileName: 'Right_Doc.md',
+            chunkIndex: 0,
+            pageNumbers: [1],
+            content: 'Chợ nổi tiếng về thịt hun khói và rượu táo.',
+            headings: [],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.032,
+            vectorRank: 1,
+            keywordRank: 1,
+          },
+        ]);
+
+      const results = await scopedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'Chợ nào nổi tiếng về thịt hun khói và rượu táo?',
+        keywords: ['thịt hun khói', 'rượu táo'],
+        preferredDocumentIds: [validDocId],
+        allowGlobalFallbackOnLowRerank: true,
+        topK: 2,
+      });
+
+      expect(aiMock.generateObjectForFeature).not.toHaveBeenCalled();
+      expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(aiMock.rerankDocuments).toHaveBeenCalledTimes(2);
+      expect(results[0].id).toBe('right-chunk');
+      expect(results[0].rerankScore).toBe(3.1);
+    });
   });
 });

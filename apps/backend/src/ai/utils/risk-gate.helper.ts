@@ -245,12 +245,74 @@ export function buildUnifiedTextDiffPreview(
   };
 }
 
+export type ChatTurnIntent =
+  | 'simple_qa'
+  | 'complex_agentic'
+  | 'artifact_mutation';
+
+const SIMPLE_QA_ALLOWED_TOOLS = new Set([
+  'searchDocumentChunks',
+  'getDocumentSectionOrPages',
+  'getNoteContent',
+  'getQuizContent',
+  'getDeckCards',
+  'searchWorkspaceResources',
+]);
+
+const ARTIFACT_MUTATION_INTENT_REGEX =
+  /(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra|create.*summary|tạo\s+(?:bản\s+)?tóm tắt|lập\s+(?:bản\s+)?tóm tắt|tóm tắt\s+(?:toàn bộ\s+|cả\s+)?(?:tài liệu|file|chương|trang|pdf|docx)|https?:\/\/|tìm trên\s+(?:mạng|internet|web)|tra cứu\s+(?:internet|web|mạng)|mở tab|chuyển(?:\s+sang)?\s+tab|hoàn tác|undo|background\s+job|công việc nền|dark\s*mode|light\s*mode|(?:tạo|lập|sinh|lưu|xuất|cập nhật|chỉnh|sửa|xóa|đổi tên|gộp|sắp xếp)\s+(?:ghi chú|note|bản tóm tắt|tài liệu|file))/iu;
+
+const COMPLEX_AGENTIC_INTENT_REGEX =
+  /(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|kết hợp|tổng hợp|liên hệ|compare|versus|\bvs\b|difference|synthesis|neither|and which|tài liệu nào|bao nhiêu tài liệu)/iu;
+
 const FLASHCARD_OR_QUIZ_INTENT_REGEX =
   /(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra)/i;
 
 /**
+ * Phân loại ý định lượt chat để định tuyến Fast-Path Q&A (`simple_qa`),
+ * suy luận đa bước (`complex_agentic`), hoặc thao tác tạo/sửa workspace (`artifact_mutation`).
+ */
+export function classifyChatTurnIntent(params: {
+  hasActiveWordDocument: boolean;
+  lastUserMessageText?: string;
+  userMessagesCount?: number;
+  activeTab?: string | null;
+}): ChatTurnIntent {
+  if (params.hasActiveWordDocument) {
+    return 'artifact_mutation';
+  }
+
+  const text = (params.lastUserMessageText ?? '').trim();
+  if (!text) {
+    return 'simple_qa';
+  }
+
+  if (ARTIFACT_MUTATION_INTENT_REGEX.test(text)) {
+    return 'artifact_mutation';
+  }
+
+  const questionMarks = (text.match(/\?/g) ?? []).length;
+  if (
+    COMPLEX_AGENTIC_INTENT_REGEX.test(text) ||
+    text.length >= 160 ||
+    questionMarks >= 2 ||
+    (params.userMessagesCount ?? 1) > 1 ||
+    (params.activeTab !== undefined &&
+      params.activeTab !== null &&
+      params.activeTab !== 'documents' &&
+      params.activeTab !== 'none')
+  ) {
+    return 'complex_agentic';
+  }
+
+  return 'simple_qa';
+}
+
+/**
  * Contextual Tool Scoping (Poka-yoke Tool Budget < 20):
- * - Chế độ thường (không mở Word): tối đa 17 tools (< 20).
+ * - Chế độ thường + `simple_qa`: chỉ giữ 6 read tools Q&A (ẩn `askUserQuestion` & mutation/web tools).
+ * - Chế độ thường + `complex_agentic`: giữ tối đa 16 tools (ẩn `askUserQuestion` để không ngắt luồng Q&A).
+ * - Chế độ thường mặc định / `artifact_mutation`: giữ tối đa 17 tools (< 20).
  * - Chế độ Word (mở .docx): nếu tin nhắn nhắc Flashcard/Quiz -> giữ nhóm Flashcard/Quiz và ẩn superdoc_api_search/call (<= 19);
  *   ngược lại ưu tiên đủ 5 SuperDoc Word tools + Note/Workspace/RAG/Summary/Web (<= 17).
  */
@@ -258,13 +320,28 @@ export function resolveActiveToolsForTurn(params: {
   registeredToolNames: string[];
   hasActiveWordDocument: boolean;
   lastUserMessageText?: string;
+  turnIntent?: ChatTurnIntent;
 }): string[] {
-  const { registeredToolNames, hasActiveWordDocument, lastUserMessageText } =
-    params;
+  const {
+    registeredToolNames,
+    hasActiveWordDocument,
+    lastUserMessageText,
+    turnIntent,
+  } = params;
 
   let filtered: string[];
   if (!hasActiveWordDocument) {
-    filtered = [...registeredToolNames];
+    if (turnIntent === 'simple_qa') {
+      filtered = registeredToolNames.filter((name) =>
+        SIMPLE_QA_ALLOWED_TOOLS.has(name),
+      );
+    } else if (turnIntent === 'complex_agentic') {
+      filtered = registeredToolNames.filter(
+        (name) => name !== 'askUserQuestion',
+      );
+    } else {
+      filtered = [...registeredToolNames];
+    }
   } else {
     const mentionsStudyCardsOrQuiz = Boolean(
       lastUserMessageText &&

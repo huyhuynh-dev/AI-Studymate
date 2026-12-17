@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_ACTIVE_TOOLS_BUDGET,
   buildUnifiedTextDiffPreview,
+  classifyChatTurnIntent,
   evaluateToolRiskTier,
   requiresUserApproval,
   resolveActiveToolsForTurn,
@@ -143,6 +144,66 @@ describe('risk-gate.helper', () => {
       expect(wordWithQuiz).toContain('manageQuiz');
       expect(wordWithQuiz).not.toContain('superdoc_api_search');
       expect(wordWithQuiz.length).toBeLessThanOrEqual(MAX_ACTIVE_TOOLS_BUDGET);
+    });
+
+    it('phân loại intent simple_qa / complex_agentic / artifact_mutation và lọc tool phù hợp', () => {
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Độ phức tạp của Binary Search là gì?',
+          userMessagesCount: 1,
+          activeTab: 'documents',
+        }),
+      ).toBe('simple_qa');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Tóm tắt quy trình giải quyết bài toán từ lúc xác định yêu cầu đến khi kiểm thử.',
+          userMessagesCount: 1,
+        }),
+      ).toBe('simple_qa');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'So sánh ưu nhược điểm giữa Array và Linked List trong tài liệu?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('complex_agentic');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tạo bộ thẻ flashcard ôn tập chương 2 giúp mình',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      const qaTools = resolveActiveToolsForTurn({
+        registeredToolNames: [...base12, ...phase4Five],
+        hasActiveWordDocument: false,
+        turnIntent: 'simple_qa',
+      });
+      expect(qaTools).toEqual([
+        'searchDocumentChunks',
+        'getDocumentSectionOrPages',
+        'getNoteContent',
+        'getQuizContent',
+        'getDeckCards',
+        'searchWorkspaceResources',
+      ]);
+      expect(qaTools).not.toContain('askUserQuestion');
+
+      const complexTools = resolveActiveToolsForTurn({
+        registeredToolNames: [...base12, ...phase4Five],
+        hasActiveWordDocument: false,
+        turnIntent: 'complex_agentic',
+      });
+      expect(complexTools).not.toContain('askUserQuestion');
+      expect(complexTools).toContain('searchDocumentChunks');
     });
   });
 });

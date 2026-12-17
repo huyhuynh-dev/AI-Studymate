@@ -338,9 +338,19 @@ export function createSearchDocumentChunksTool(
         })
         .join('\n\n---\n\n');
 
+      const scoredValues = output.chunks
+        .map((c) => c.rerankScore)
+        .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+      const maxRerankScore =
+        scoredValues.length > 0 ? Math.max(...scoredValues) : null;
+      const weakEvidenceNotice =
+        maxRerankScore !== null && maxRerankScore < -0.35
+          ? `\n[Cảnh báo bằng chứng: Điểm liên quan cao nhất maxRerankScore=${maxRerankScore} (thấp). Nếu không có đoạn nào chứa trực tiếp dữ kiện/số liệu được hỏi, hãy từ chối rõ ràng hoặc tách bạch kiến thức nền thay vì suy diễn hay gọi lặp công cụ nhiều lần.]`
+          : '';
+
       return {
         type: 'text',
-        value: `Tìm thấy ${output.totalChunks} đoạn trích liên quan từ tài liệu:\n\n${formattedChunks}`,
+        value: `Tìm thấy ${output.totalChunks} đoạn trích liên quan từ tài liệu:${weakEvidenceNotice}\n\n${formattedChunks}`,
       };
     },
   });
