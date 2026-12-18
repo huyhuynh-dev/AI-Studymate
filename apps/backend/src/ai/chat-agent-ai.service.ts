@@ -623,6 +623,12 @@ export class ChatAgentAiService {
                   'studymate.rag.decompose_ms': ragMetrics.decomposeLatencyMs,
                   'studymate.rag.rerank_applied': ragMetrics.rerankApplied,
                   'studymate.rag.rerank_ms': ragMetrics.rerankLatencyMs,
+                  ...(ragMetrics.rerankBypassReason
+                    ? {
+                        'studymate.rag.rerank_bypass_reason':
+                          ragMetrics.rerankBypassReason,
+                      }
+                    : {}),
                   'studymate.rag.scoped_fallback_used':
                     ragMetrics.scopedFallbackUsed,
                   'studymate.rag.total_retrieval_ms':

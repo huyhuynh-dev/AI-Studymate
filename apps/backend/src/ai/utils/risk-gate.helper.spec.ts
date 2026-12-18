@@ -210,6 +210,25 @@ describe('risk-gate.helper', () => {
         }),
       ).toBe('complex_agentic');
 
+      // Đồng bộ nhận diện câu hỏi đa ràng buộc (multi-constraint) sang complex_agentic (SC2-04)
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Thuật toán sắp xếp nào trong tài liệu vừa có độ phức tạp trung bình O(n log n) vừa dùng cơ chế phân hoạch quanh Pivot?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('complex_agentic');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Which algorithm satisfies both O(n log n) average complexity and Pivot partitioning?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('complex_agentic');
+
       const qaTools = resolveActiveToolsForTurn({
         registeredToolNames: [...base12, ...phase4Five],
         hasActiveWordDocument: false,

@@ -263,7 +263,10 @@ const ARTIFACT_MUTATION_INTENT_REGEX =
   /(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra|create.*summary|tạo\s+(?:bản\s+)?tóm tắt|lập\s+(?:bản\s+)?tóm tắt|tóm tắt\s+(?:toàn bộ\s+|cả\s+)?(?:tài liệu|file|chương|trang|pdf|docx)|https?:\/\/|tìm trên\s+(?:mạng|internet|web)|tra cứu\s+(?:internet|web|mạng)|mở tab|chuyển(?:\s+sang)?\s+tab|hoàn tác|undo|background\s+job|công việc nền|dark\s*mode|light\s*mode|(?:tạo|lập|sinh|lưu|xuất|cập nhật|chỉnh|sửa|xóa|đổi tên|gộp|sắp xếp)\s+(?:ghi chú|note|bản tóm tắt|tài liệu|file))/iu;
 
 const COMPLEX_AGENTIC_INTENT_REGEX =
-  /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|kết hợp|tổng hợp|liên hệ|compare|versus|vs|difference|synthesis|neither|and which|and how|and what|tài liệu nào|bao nhiêu tài liệu)(?=$|[\s,.;:!?()[\]"'“”])/iu;
+  /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|thỏa mãn cả|đáp ứng cả|compare|versus|vs|difference|synthesis|neither|satisfies both|meets both|and which|and how|and what|tài liệu nào|bao nhiêu tài liệu)(?=$|[\s,.;:!?()[\]"'“”])/iu;
+
+const MULTI_CONSTRAINT_PAIR_REGEX =
+  /(?:vừa\s+[^?.!]{2,60}\s+vừa|both\s+[^?.!]{2,50}\s+and)/iu;
 
 const CONVERSATION_SYNTHESIS_FOLLOWUP_REGEX =
   /(so với\s+(?:câu|phần|ý)\s+(?:trước|trên)|tổng hợp\s+lại|kết hợp\s+cả|liên kết\s+với|tiếp tục\s+phân tích|tiến độ\s+học|thống kê\s+học tập)/iu;
@@ -301,6 +304,7 @@ export function classifyChatTurnIntent(params: {
 
   if (
     COMPLEX_AGENTIC_INTENT_REGEX.test(text) ||
+    MULTI_CONSTRAINT_PAIR_REGEX.test(text) ||
     CONVERSATION_SYNTHESIS_FOLLOWUP_REGEX.test(text) ||
     isAnalyticsTabQuery ||
     text.length >= 200 ||
