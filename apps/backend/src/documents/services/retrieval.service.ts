@@ -16,11 +16,104 @@ export const DEFAULT_RRF_K = 60;
 export const MAX_KEYWORDS = 5;
 export const MIN_SCOPED_RERANK_SCORE = -0.35;
 const MAX_SUB_QUERIES = 3;
+const MAX_PGROONGA_CLAUSES = 14;
+const MAX_BIGRAMS_PER_LONG_KEYWORD = 4;
 const QUERY_DECOMPOSE_TIMEOUT_MS = 2500;
 const RERANK_TIMEOUT_MS = 8000;
-const MIN_QUERY_LENGTH_FOR_DECOMPOSE = 85;
+const MIN_QUERY_LENGTH_FOR_DECOMPOSE_HINT = 25;
 const COMPLEX_QUERY_HINT_REGEX =
-  /\b(so sánh|khác nhau|giống nhau|phân biệt|ưu nhược điểm|nhược điểm|ưu điểm|đồng thời|kết hợp|đối chiếu|compare|versus|vs|difference)\b/i;
+  /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|compare|versus|vs|difference|neither|synthesis|and which|and how|and what)(?=$|[\s,.;:!?()[\]"'“”])/iu;
+const MULTI_CLAUSE_CONNECTOR_REGEX =
+  /(?:^|[\s,;])(và cho biết|và giải thích|cũng như|ngoài ra|bên cạnh đó|while also)(?=$|[\s,;])/iu;
+
+const PGROONGA_STOPWORDS = new Set([
+  'của',
+  'và',
+  'trong',
+  'cho',
+  'với',
+  'các',
+  'những',
+  'một',
+  'là',
+  'về',
+  'để',
+  'tại',
+  'từ',
+  'có',
+  'không',
+  'được',
+  'bị',
+  'này',
+  'đó',
+  'khi',
+  'nào',
+  'như',
+  'thế',
+  'bao',
+  'nhiêu',
+  'cùng',
+  'the',
+  'a',
+  'an',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'of',
+  'with',
+  'by',
+  'from',
+  'is',
+  'are',
+  'was',
+  'were',
+]);
+
+/**
+ * Quyết định tất định có cần gọi LLM Query Decomposition hay giữ Fast-path 1 truy vấn gốc.
+ * Chỉ kích hoạt khi có tín hiệu so sánh, đa câu hỏi, hoặc nhiều mệnh đề độc lập thay vì dựa vào độ dài thuần túy.
+ */
+export function shouldDecomposeQuery(semanticQuery: string): boolean {
+  const trimmed = semanticQuery.trim();
+  if (trimmed.length < MIN_QUERY_LENGTH_FOR_DECOMPOSE_HINT) {
+    return false;
+  }
+
+  if (COMPLEX_QUERY_HINT_REGEX.test(trimmed)) {
+    return true;
+  }
+
+  const questionMarks = (trimmed.match(/\?/g) ?? []).length;
+  if (questionMarks >= 2) {
+    return true;
+  }
+
+  if (trimmed.length >= 60 && /;/.test(trimmed)) {
+    return true;
+  }
+
+  if (trimmed.length >= 70 && MULTI_CLAUSE_CONNECTOR_REGEX.test(trimmed)) {
+    return true;
+  }
+
+  return false;
+}
+
+export interface RetrievalTelemetryMetrics {
+  decomposeTriggered: boolean;
+  decomposeSkippedByFlag: boolean;
+  subQueriesCount: number;
+  decomposeLatencyMs: number;
+  rrfPoolSize: number;
+  rerankApplied: boolean;
+  rerankLatencyMs: number;
+  maxRerankScore: number | null;
+  scopedFallbackUsed: boolean;
+  totalRetrievalMs: number;
+  resultCount: number;
+}
 
 export interface RetrievedChunkAsset {
   id: string;
@@ -152,6 +245,14 @@ export interface HybridSearchParams {
    * Ngưỡng điểm Rerank tối thiểu cho truy vấn scoped trước khi fallback toàn phiên (Mặc định: MIN_SCOPED_RERANK_SCORE).
    */
   minScopedRerankScore?: number;
+  /**
+   * Bỏ qua bước LLM Query Decomposition khi tầng điều phối (vd `simple_qa`) đã xác định truy vấn đơn giản.
+   */
+  skipDecompose?: boolean;
+  /**
+   * Callback nhận telemetry chi tiết của lượt truy xuất (thời gian Decompose, Rerank, fallback, điểm maxRerankScore).
+   */
+  onTelemetry?: (metrics: RetrievalTelemetryMetrics) => void;
 }
 
 export interface GetDocumentSectionOrPagesParams {
@@ -616,7 +717,8 @@ export class RetrievalService {
 
   /**
    * Làm sạch và giới hạn mảng từ khóa (tối đa 5 từ khóa), sau đó ghép thành
-   * biểu thức truy vấn OR của PGRoonga: `"từ khóa 1" OR "từ khóa 2"`
+   * biểu thức truy vấn OR của PGRoonga: `"từ khóa 1" OR "từ khóa 2"`.
+   * Với cụm từ dài (>= 4 từ), tự động bổ sung các bigram nội dung để tránh trượt exact phrase tiếng Việt.
    */
   buildPgroongaOrQuery(keywords: string[]): string {
     if (!Array.isArray(keywords) || keywords.length === 0) {
@@ -625,6 +727,20 @@ export class RetrievalService {
 
     const seen = new Set<string>();
     const sanitizedKeywords: string[] = [];
+    let processedInputCount = 0;
+
+    const pushClause = (clause: string): boolean => {
+      if (sanitizedKeywords.length >= MAX_PGROONGA_CLAUSES) {
+        return false;
+      }
+      const lower = clause.toLowerCase();
+      if (seen.has(lower)) {
+        return true;
+      }
+      seen.add(lower);
+      sanitizedKeywords.push(`"${clause}"`);
+      return true;
+    };
 
     for (const raw of keywords) {
       if (typeof raw !== 'string') continue;
@@ -638,10 +754,36 @@ export class RetrievalService {
 
       const lower = cleaned.toLowerCase();
       if (seen.has(lower)) continue;
-      seen.add(lower);
 
-      sanitizedKeywords.push(`"${cleaned}"`);
-      if (sanitizedKeywords.length >= MAX_KEYWORDS) {
+      processedInputCount += 1;
+      if (!pushClause(cleaned)) {
+        break;
+      }
+
+      const words = cleaned.split(/\s+/).filter(Boolean);
+      if (words.length >= 4 && sanitizedKeywords.length < MAX_PGROONGA_CLAUSES) {
+        const contentTokens = words.filter(
+          (w) => w.length >= 2 && !PGROONGA_STOPWORDS.has(w.toLowerCase()),
+        );
+        let addedBigrams = 0;
+        // Ưu tiên ghép cặp 2 âm tiết không chồng lấn (phù hợp từ ghép tiếng Việt) + cặp cuối nếu lẻ từ
+        for (let i = 0; i < contentTokens.length - 1; i += 2) {
+          if (addedBigrams >= MAX_BIGRAMS_PER_LONG_KEYWORD) break;
+          const bigram = `${contentTokens[i]} ${contentTokens[i + 1]}`;
+          if (!pushClause(bigram)) break;
+          addedBigrams += 1;
+        }
+        if (
+          contentTokens.length >= 3 &&
+          contentTokens.length % 2 === 1 &&
+          addedBigrams < MAX_BIGRAMS_PER_LONG_KEYWORD
+        ) {
+          const tailBigram = `${contentTokens[contentTokens.length - 2]} ${contentTokens[contentTokens.length - 1]}`;
+          pushClause(tailBigram);
+        }
+      }
+
+      if (processedInputCount >= MAX_KEYWORDS) {
         break;
       }
     }
@@ -680,8 +822,11 @@ export class RetrievalService {
       searchMode = 'hybrid',
       allowGlobalFallbackOnLowRerank = false,
       minScopedRerankScore = MIN_SCOPED_RERANK_SCORE,
+      skipDecompose = false,
+      onTelemetry,
     } = params;
 
+    const totalStartMs = Date.now();
     const trimmedSemanticQuery = semanticQuery?.trim() || '';
     const normalizedInputKeywords = Array.isArray(keywords)
       ? keywords
@@ -694,6 +839,19 @@ export class RetrievalService {
       this.logger.warn(
         `[RetrievalService] Cả semanticQuery và keywords đều rỗng cho conversation [${conversationId}]`,
       );
+      onTelemetry?.({
+        decomposeTriggered: false,
+        decomposeSkippedByFlag: Boolean(skipDecompose),
+        subQueriesCount: 0,
+        decomposeLatencyMs: 0,
+        rrfPoolSize: 0,
+        rerankApplied: false,
+        rerankLatencyMs: 0,
+        maxRerankScore: null,
+        scopedFallbackUsed: false,
+        totalRetrievalMs: Date.now() - totalStartMs,
+        resultCount: 0,
+      });
       return [];
     }
 
@@ -703,11 +861,13 @@ export class RetrievalService {
       : (rrfPoolSize ?? topK);
 
     // Bước 0: Query Transformation & Decomposition
-    const plannedQueries = await this.decomposeAndExpandQuery(
+    const decomposePlan = await this.decomposeAndExpandQuery(
       trimmedSemanticQuery,
       normalizedInputKeywords,
       enableQueryDecompose,
+      skipDecompose,
     );
+    const plannedQueries = decomposePlan.plannedQueries;
 
     // Bước 1: Sinh vector embedding cho toàn bộ subQueries (bỏ qua nếu chỉ chạy keyword_only)
     const queryTexts = plannedQueries.map(
@@ -772,6 +932,19 @@ export class RetrievalService {
     );
 
     if (rrfPool.length === 0) {
+      onTelemetry?.({
+        decomposeTriggered: decomposePlan.decomposeTriggered,
+        decomposeSkippedByFlag: decomposePlan.decomposeSkippedByFlag,
+        subQueriesCount: plannedQueries.length,
+        decomposeLatencyMs: decomposePlan.decomposeLatencyMs,
+        rrfPoolSize: 0,
+        rerankApplied: false,
+        rerankLatencyMs: 0,
+        maxRerankScore: null,
+        scopedFallbackUsed: false,
+        totalRetrievalMs: Date.now() - totalStartMs,
+        resultCount: 0,
+      });
       return [];
     }
 
@@ -781,12 +954,16 @@ export class RetrievalService {
       normalizedInputKeywords.slice(0, MAX_KEYWORDS).join(' ');
     const subQueriesUsed = plannedQueries.map((q) => q.semanticQuery);
 
+    const rerankTracker = { rerankApplied: false, rerankLatencyMs: 0 };
+    let scopedFallbackUsed = false;
+
     let finalResults = await this.rerankCandidateChunks({
       query: originalQueryForRerank,
       rrfPool,
       topK,
       subQueriesUsed,
       enableRerank,
+      statsOut: rerankTracker,
     });
 
     // Bước 3b (Soft-Boost Fallback): Nếu Agent tự khoanh vùng documentIds nhưng điểm Rerank cao nhất thấp hơn ngưỡng,
@@ -833,13 +1010,19 @@ export class RetrievalService {
         }
 
         if (mergedPool.length > rrfPool.length) {
+          scopedFallbackUsed = true;
+          const fallbackRerankStats = { rerankApplied: false, rerankLatencyMs: 0 };
           finalResults = await this.rerankCandidateChunks({
             query: originalQueryForRerank,
             rrfPool: mergedPool,
             topK,
             subQueriesUsed,
             enableRerank,
+            statsOut: fallbackRerankStats,
           });
+          rerankTracker.rerankApplied =
+            rerankTracker.rerankApplied || fallbackRerankStats.rerankApplied;
+          rerankTracker.rerankLatencyMs += fallbackRerankStats.rerankLatencyMs;
         }
       }
     }
@@ -849,6 +1032,32 @@ export class RetrievalService {
       await this.attachNeighbors(finalResults);
     }
 
+    const finalScoredValues = finalResults
+      .map((c) => c.rerankScore)
+      .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+    const maxRerankScore =
+      finalScoredValues.length > 0 ? Math.max(...finalScoredValues) : null;
+    const totalRetrievalMs = Date.now() - totalStartMs;
+
+    const telemetryMetrics: RetrievalTelemetryMetrics = {
+      decomposeTriggered: decomposePlan.decomposeTriggered,
+      decomposeSkippedByFlag: decomposePlan.decomposeSkippedByFlag,
+      subQueriesCount: plannedQueries.length,
+      decomposeLatencyMs: decomposePlan.decomposeLatencyMs,
+      rrfPoolSize: rrfPool.length,
+      rerankApplied: rerankTracker.rerankApplied,
+      rerankLatencyMs: rerankTracker.rerankLatencyMs,
+      maxRerankScore,
+      scopedFallbackUsed,
+      totalRetrievalMs,
+      resultCount: finalResults.length,
+    };
+
+    this.logger.log(
+      `[RetrievalService] [Telemetry] conv=${conversationId} | decompose=${telemetryMetrics.decomposeTriggered} (skipFlag=${telemetryMetrics.decomposeSkippedByFlag}, subQ=${telemetryMetrics.subQueriesCount}, ${telemetryMetrics.decomposeLatencyMs}ms) | rerank=${telemetryMetrics.rerankApplied} (${telemetryMetrics.rerankLatencyMs}ms, maxScore=${telemetryMetrics.maxRerankScore ?? 'null'}) | fallback=${telemetryMetrics.scopedFallbackUsed} | total=${telemetryMetrics.totalRetrievalMs}ms | hits=${telemetryMetrics.resultCount}`,
+    );
+    onTelemetry?.(telemetryMetrics);
+
     return finalResults;
   }
 
@@ -856,7 +1065,13 @@ export class RetrievalService {
     semanticQuery: string,
     keywords: string[],
     enableQueryDecompose: boolean,
-  ): Promise<Array<{ semanticQuery: string; keywords: string[] }>> {
+    skipDecompose: boolean,
+  ): Promise<{
+    plannedQueries: Array<{ semanticQuery: string; keywords: string[] }>;
+    decomposeTriggered: boolean;
+    decomposeSkippedByFlag: boolean;
+    decomposeLatencyMs: number;
+  }> {
     const fallbackPlan = [
       {
         semanticQuery,
@@ -864,36 +1079,79 @@ export class RetrievalService {
       },
     ];
 
-    if (!enableQueryDecompose || !this.aiService || !semanticQuery) {
-      return fallbackPlan;
+    if (skipDecompose || !enableQueryDecompose || !this.aiService || !semanticQuery) {
+      return {
+        plannedQueries: fallbackPlan,
+        decomposeTriggered: false,
+        decomposeSkippedByFlag: Boolean(skipDecompose),
+        decomposeLatencyMs: 0,
+      };
     }
 
-    const isShortSimpleQuery =
-      semanticQuery.length < MIN_QUERY_LENGTH_FOR_DECOMPOSE &&
-      !COMPLEX_QUERY_HINT_REGEX.test(semanticQuery);
-    if (isShortSimpleQuery) {
+    if (!shouldDecomposeQuery(semanticQuery)) {
       this.logger.log(
-        `[RetrievalService] [Bước 0 - Fast-path] Truy vấn ngắn/đơn giản -> Giữ nguyên 1 truy vấn gốc (0ms LLM)`,
+        `[RetrievalService] [Bước 0 - Fast-path] Truy vấn đơn ý (rule gate) -> Giữ nguyên 1 truy vấn gốc (0ms LLM)`,
       );
-      return fallbackPlan;
+      return {
+        plannedQueries: fallbackPlan,
+        decomposeTriggered: false,
+        decomposeSkippedByFlag: false,
+        decomposeLatencyMs: 0,
+      };
     }
 
     const startTime = Date.now();
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(),
-      QUERY_DECOMPOSE_TIMEOUT_MS,
-    );
+    const invokeDecompose = async (
+      profileOverride?: 'STANDARD',
+    ) => {
+      const controller = new AbortController();
+      const timer = setTimeout(
+        () => controller.abort(),
+        QUERY_DECOMPOSE_TIMEOUT_MS,
+      );
+      try {
+        return await this.aiService!.generateObjectForFeature(
+          'QUERY_DECOMPOSE',
+          { semanticQuery, keywords },
+          {
+            abortSignal: controller.signal,
+            ...(profileOverride ? { profile: profileOverride } : {}),
+          },
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    };
 
     try {
-      const { object } = await this.aiService.generateObjectForFeature(
-        'QUERY_DECOMPOSE',
-        { semanticQuery, keywords },
-        { abortSignal: controller.signal },
-      );
+      let object:
+        | {
+            isComplex?: boolean;
+            subQueries?: Array<{
+              semanticQuery?: string;
+              keywords?: string[];
+            }>;
+          }
+        | undefined;
+
+      try {
+        ({ object } = await invokeDecompose());
+      } catch (fastError: unknown) {
+        const fastMsg =
+          fastError instanceof Error ? fastError.message : String(fastError);
+        this.logger.warn(
+          `[RetrievalService] [Bước 0 - Fallback STANDARD] QUERY_DECOMPOSE trên FAST thất bại (${fastMsg}), thử lại bằng profile STANDARD`,
+        );
+        ({ object } = await invokeDecompose('STANDARD'));
+      }
 
       if (!object || !Array.isArray(object.subQueries) || object.subQueries.length === 0) {
-        return fallbackPlan;
+        return {
+          plannedQueries: fallbackPlan,
+          decomposeTriggered: false,
+          decomposeSkippedByFlag: false,
+          decomposeLatencyMs: Date.now() - startTime,
+        };
       }
 
       const sanitizedSubQueries = object.subQueries
@@ -925,11 +1183,16 @@ export class RetrievalService {
         })
         .filter((sq) => sq.semanticQuery.length > 0 || sq.keywords.length > 0);
 
+      const elapsedMs = Date.now() - startTime;
       if (sanitizedSubQueries.length === 0) {
-        return fallbackPlan;
+        return {
+          plannedQueries: fallbackPlan,
+          decomposeTriggered: false,
+          decomposeSkippedByFlag: false,
+          decomposeLatencyMs: elapsedMs,
+        };
       }
 
-      const elapsedMs = Date.now() - startTime;
       const summary = sanitizedSubQueries
         .map(
           (sq, i) =>
@@ -940,15 +1203,23 @@ export class RetrievalService {
         `[RetrievalService] [Bước 0 - Query Decomposition] isComplex=${Boolean(object.isComplex)} | Tách thành ${sanitizedSubQueries.length} subQuery(s) (${elapsedMs}ms):\n${summary}`,
       );
 
-      return sanitizedSubQueries;
+      return {
+        plannedQueries: sanitizedSubQueries,
+        decomposeTriggered: true,
+        decomposeSkippedByFlag: false,
+        decomposeLatencyMs: elapsedMs,
+      };
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
       this.logger.warn(
-        `[RetrievalService] [Bước 0 - Fallback] Query Decomposition thất bại (${msg}), giữ nguyên truy vấn gốc`,
+        `[RetrievalService] [Bước 0 - Fallback] Query Decomposition thất bại ở cả FAST & STANDARD (${msg}), giữ nguyên truy vấn gốc`,
       );
-      return fallbackPlan;
-    } finally {
-      clearTimeout(timer);
+      return {
+        plannedQueries: fallbackPlan,
+        decomposeTriggered: false,
+        decomposeSkippedByFlag: false,
+        decomposeLatencyMs: Date.now() - startTime,
+      };
     }
   }
 
@@ -1091,8 +1362,10 @@ export class RetrievalService {
     topK: number;
     subQueriesUsed: string[];
     enableRerank: boolean;
+    statsOut?: { rerankApplied: boolean; rerankLatencyMs: number };
   }): Promise<RetrievedChunk[]> {
-    const { query, rrfPool, topK, subQueriesUsed, enableRerank } = options;
+    const { query, rrfPool, topK, subQueriesUsed, enableRerank, statsOut } =
+      options;
 
     if (!this.aiService || !enableRerank) {
       const sliced = rrfPool.slice(0, topK);
@@ -1134,6 +1407,9 @@ export class RetrievalService {
         .slice(0, topK);
 
       if (sortedRanking.length === 0) {
+        if (statsOut) {
+          statsOut.rerankLatencyMs = Date.now() - startTime;
+        }
         return rrfPool.slice(0, topK).map((chunk, idx) => ({
           ...chunk,
           rerankScore: null,
@@ -1153,6 +1429,10 @@ export class RetrievalService {
       });
 
       const elapsedMs = Date.now() - startTime;
+      if (statsOut) {
+        statsOut.rerankApplied = true;
+        statsOut.rerankLatencyMs = elapsedMs;
+      }
       const traceLines = rerankedChunks
         .map((c, idx) => {
           const pages = c.pageNumbers?.join(', ') || 'N/A';
@@ -1167,6 +1447,9 @@ export class RetrievalService {
       return rerankedChunks;
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : String(error);
+      if (statsOut) {
+        statsOut.rerankLatencyMs = Date.now() - startTime;
+      }
       this.logger.warn(
         `[RetrievalService] Rerank model không khả dụng (${msg}), tự động fallback về Top-K RRF`,
       );

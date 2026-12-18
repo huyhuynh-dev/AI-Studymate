@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { tool } from 'ai';
 import { toolDefinitionsToToolSet } from '@blocknote/xl-ai/server';
 import { canonicalizeUrl } from '../../web-sources/helpers/canonical-url.helper.js';
+import type { RetrievalTelemetryMetrics } from '../../documents/services/retrieval.service.js';
 import type {
   ChatAgentToolName,
   ChatSessionToolCallbacks,
@@ -82,6 +83,10 @@ export class ChatSessionToolTracker implements ToolCallTracker {
   private readonly lightweightOutputs = new Map<
     string,
     Record<string, unknown>
+  >();
+  private readonly ragTelemetryByToolCallId = new Map<
+    string,
+    RetrievalTelemetryMetrics
   >();
 
   // Turn-scoped citation counter & registry cho Document (c1, c2...)
@@ -206,6 +211,19 @@ export class ChatSessionToolTracker implements ToolCallTracker {
 
   getLightweightOutput(toolCallId: string): Record<string, unknown> | undefined {
     return this.lightweightOutputs.get(toolCallId);
+  }
+
+  recordRagTelemetry(
+    toolCallId: string,
+    metrics: RetrievalTelemetryMetrics,
+  ): void {
+    if (toolCallId) {
+      this.ragTelemetryByToolCallId.set(toolCallId, metrics);
+    }
+  }
+
+  getRagTelemetry(toolCallId: string): RetrievalTelemetryMetrics | undefined {
+    return this.ragTelemetryByToolCallId.get(toolCallId);
   }
 
   getCollectedChunkIds(): Set<string> {
@@ -339,6 +357,7 @@ export class ToolRegistryService {
   createChatSessionToolset(
     callbacks?: ChatSessionToolCallbacks,
     maxChunks: number = 15,
+    runtimeOptions?: { skipDecompose?: boolean },
   ): {
     tools: Record<string, any>;
     tracker: ToolCallTracker;
@@ -353,6 +372,7 @@ export class ToolRegistryService {
         callbacks.onSearchDocumentChunks,
         tracker,
         maxChunks,
+        runtimeOptions,
       );
     }
 

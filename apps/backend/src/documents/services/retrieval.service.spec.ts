@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { RetrievalService } from './retrieval.service.js';
+import {
+  RetrievalService,
+  shouldDecomposeQuery,
+  type RetrievalTelemetryMetrics,
+} from './retrieval.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EmbeddingService } from '../../ai/embedding.service.js';
 import type { AiService } from '../../ai/ai.service.js';
@@ -74,6 +78,18 @@ describe('RetrievalService', () => {
 
     it('nên trả về chuỗi rỗng nếu mảng từ khóa rỗng', () => {
       expect(service.buildPgroongaOrQuery([])).toBe('');
+    });
+
+    it('nên giữ nguyên cụm ngắn <= 3 từ và bổ sung bigram nội dung cho cụm tiếng Việt dài >= 4 từ', () => {
+      const query = service.buildPgroongaOrQuery([
+        'hướng dẫn thực hành khám chữa bệnh',
+        '05 người',
+      ]);
+      expect(query).toContain('"hướng dẫn thực hành khám chữa bệnh"');
+      expect(query).toContain('"hướng dẫn"');
+      expect(query).toContain('"thực hành"');
+      expect(query).toContain('"chữa bệnh"');
+      expect(query).toContain('"05 người"');
     });
   });
 
@@ -708,9 +724,9 @@ describe('RetrievalService', () => {
     });
 
     it('nên fallback an toàn khi Query Decomposition và Rerank Server gặp lỗi', async () => {
-      aiServiceMock.generateObjectForFeature.mockRejectedValueOnce(
-        new Error('FAST model timeout'),
-      );
+      aiServiceMock.generateObjectForFeature
+        .mockRejectedValueOnce(new Error('FAST model timeout'))
+        .mockRejectedValueOnce(new Error('STANDARD fallback error'));
       prismaMock.$queryRaw.mockResolvedValueOnce([
         {
           id: 'chunk-fallback-1',
@@ -734,19 +750,26 @@ describe('RetrievalService', () => {
         new Error('ECONNREFUSED 127.0.0.1:8081'),
       );
 
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
       const results = await enhancedService.searchRelevantChunks({
         userId: validUserId,
         conversationId: validConversationId,
         semanticQuery: 'So sánh ưu nhược điểm của CSDL quan hệ RDBMS và NoSQL trong tài liệu này',
         keywords: ['CSDL quan hệ', 'RDBMS'],
         topK: 5,
+        onTelemetry: (m) => {
+          capturedTelemetry = m;
+        },
       });
 
+      expect(aiServiceMock.generateObjectForFeature).toHaveBeenCalledTimes(2);
       expect(enhancedEmbeddingMock.embedSingle).toHaveBeenCalledTimes(1);
       expect(results).toHaveLength(1);
       expect(results[0].id).toBe('chunk-fallback-1');
       expect(results[0].rerankScore).toBeNull();
       expect(results[0].rrfRank).toBe(1);
+      expect(capturedTelemetry?.decomposeTriggered).toBe(false);
+      expect(capturedTelemetry?.subQueriesCount).toBe(1);
     });
 
     it('bỏ qua QUERY_DECOMPOSE khi enableQueryDecompose=false và không gọi rerankDocuments khi enableRerank=false', async () => {
@@ -1127,6 +1150,193 @@ describe('RetrievalService', () => {
       expect(aiMock.rerankDocuments).toHaveBeenCalledTimes(2);
       expect(results[0].id).toBe('right-chunk');
       expect(results[0].rerankScore).toBe(3.1);
+    });
+
+    it('bỏ qua QUERY_DECOMPOSE với câu hỏi dài nhưng chỉ hỏi 1 ý đơn (như tiền tố In the paper ...), đồng thời ghi đủ telemetry RAG', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        {
+          id: 'chk-qasper-single',
+          documentId: validDocId,
+          fileName: 'Paper.pdf',
+          chunkIndex: 0,
+          pageNumbers: [1],
+          content: 'The model operates on morphological inflection in context.',
+          headings: ['Abstract'],
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assetsJson: [],
+          rrfScore: 0.031,
+          vectorRank: 1,
+          keywordRank: 1,
+        },
+      ]);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 2.45, document: 'doc' }],
+      });
+
+      const longSingleIntentQuery =
+        'In the paper "Copenhagen at CoNLL--SIGMORPHON 2018: Multilingual Inflection in Context with Explicit Morphosyntactic Decoding", what type of inflections are considered?';
+      expect(shouldDecomposeQuery(longSingleIntentQuery)).toBe(false);
+
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      const results = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: longSingleIntentQuery,
+        keywords: ['morphological inflection'],
+        topK: 4,
+        onTelemetry: (metrics) => {
+          capturedTelemetry = metrics;
+        },
+      });
+
+      expect(aiServiceMock.generateObjectForFeature).not.toHaveBeenCalled();
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1);
+      expect(results).toHaveLength(1);
+      expect(capturedTelemetry).toMatchObject({
+        decomposeTriggered: false,
+        decomposeSkippedByFlag: false,
+        subQueriesCount: 1,
+        rerankApplied: true,
+        maxRerankScore: 2.45,
+        scopedFallbackUsed: false,
+        resultCount: 1,
+      });
+    });
+
+    it('bỏ qua QUERY_DECOMPOSE khi skipDecompose=true ngay cả khi câu chứa từ khóa so sánh, vẫn giữ Rerank hoạt động', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        {
+          id: 'chk-skip-flag',
+          documentId: validDocId,
+          fileName: 'OS.pdf',
+          chunkIndex: 1,
+          pageNumbers: [2],
+          content: 'So sánh nhanh.',
+          headings: [],
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assetsJson: [],
+          rrfScore: 0.02,
+          vectorRank: 1,
+          keywordRank: null,
+        },
+      ]);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 1.2, document: 'doc' }],
+      });
+
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'So sánh ngắn gọn A và B trong bài học',
+        keywords: ['A', 'B'],
+        skipDecompose: true,
+        onTelemetry: (m) => {
+          capturedTelemetry = m;
+        },
+      });
+
+      expect(aiServiceMock.generateObjectForFeature).not.toHaveBeenCalled();
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1);
+      expect(capturedTelemetry?.decomposeSkippedByFlag).toBe(true);
+      expect(capturedTelemetry?.decomposeTriggered).toBe(false);
+    });
+
+    it('tự động fallback sang profile STANDARD khi QUERY_DECOMPOSE trên FAST lỗi JSON 400 và tách thành công >= 2 subQueries', async () => {
+      aiServiceMock.generateObjectForFeature
+        .mockRejectedValueOnce(new Error('[400]: Failed to validate JSON'))
+        .mockResolvedValueOnce({
+          object: {
+            isComplex: true,
+            subQueries: [
+              {
+                semanticQuery: 'Đặc điểm và độ phức tạp Danh sách liên kết đơn',
+                keywords: ['danh sách liên kết đơn', 'Next'],
+              },
+              {
+                semanticQuery: 'Đặc điểm và độ phức tạp Danh sách liên kết kép',
+                keywords: ['danh sách liên kết kép', 'Prev'],
+              },
+            ],
+          },
+        });
+
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([
+          {
+            id: 'chk-sll',
+            documentId: validDocId,
+            fileName: 'SampleMarkdown.md',
+            chunkIndex: 1,
+            pageNumbers: [1],
+            content: 'Danh sách liên kết đơn dùng 1 con trỏ Next.',
+            headings: ['2. Danh sách liên kết đơn'],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.03,
+            vectorRank: 1,
+            keywordRank: 1,
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'chk-dll',
+            documentId: validDocId,
+            fileName: 'SampleMarkdown.md',
+            chunkIndex: 15,
+            pageNumbers: [1],
+            content: 'Danh sách liên kết kép dùng 2 con trỏ Prev và Next.',
+            headings: ['3. Danh sách liên kết kép'],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.03,
+            vectorRank: 1,
+            keywordRank: 1,
+          },
+        ]);
+
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [
+          { originalIndex: 0, score: 4.1, document: 'sll' },
+          { originalIndex: 1, score: 3.9, document: 'dll' },
+        ],
+      });
+
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      const results = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery:
+          'So sánh sự khác nhau về bộ nhớ phụ và hướng duyệt giữa Danh sách liên kết đơn và Danh sách liên kết kép?',
+        keywords: ['danh sách liên kết đơn', 'danh sách liên kết kép'],
+        topK: 4,
+        onTelemetry: (m) => {
+          capturedTelemetry = m;
+        },
+      });
+
+      expect(aiServiceMock.generateObjectForFeature).toHaveBeenCalledTimes(2);
+      expect(aiServiceMock.generateObjectForFeature).toHaveBeenNthCalledWith(
+        2,
+        'QUERY_DECOMPOSE',
+        expect.any(Object),
+        expect.objectContaining({ profile: 'STANDARD' }),
+      );
+      expect(results).toHaveLength(2);
+      expect(capturedTelemetry?.decomposeTriggered).toBe(true);
+      expect(capturedTelemetry?.subQueriesCount).toBe(2);
     });
   });
 });

@@ -80,11 +80,25 @@ export function resolveChatConfig(
   modelId?: string,
   effort?: string,
 ): ResolvedChatConfig {
+  const trimmedModelId = modelId?.trim();
+  const isLow = effort === 'low';
+  const isHigh = effort === 'high' || effort === 'extra' || effort === 'max';
+
+  // Hỗ trợ truyền trực tiếp model alias dạng provider/model (vd: oc-colab/gpt-oss:120b cho benchmark)
+  if (trimmedModelId && trimmedModelId.includes('/')) {
+    return {
+      modelName: trimmedModelId,
+      temperature: 0.2,
+      maxOutputTokens: isLow ? 1024 : isHigh ? 4096 : 3072,
+      topK: isLow ? 5 : isHigh ? 12 : 8,
+    };
+  }
+
   // 1. Phân giải base model
   let baseModel = 'cx/gpt-6-luna'; // Default: StudyMate Standar
-  if (modelId === 'studymate-flash') {
+  if (trimmedModelId === 'studymate-flash') {
     baseModel = 'cx/gpt-5.6-luna';
-  } else if (modelId === 'studymate-pro') {
+  } else if (trimmedModelId === 'studymate-pro') {
     baseModel = 'cx/gpt-5.6-terra';
   }
 
@@ -94,12 +108,12 @@ export function resolveChatConfig(
   let maxOutputTokens = 2048;
   let topK = 8;
 
-  if (effort === 'low') {
+  if (isLow) {
     suffix = '-low';
     temperature = 0.2;
     maxOutputTokens = 1024;
     topK = 5;
-  } else if (effort === 'high' || effort === 'extra' || effort === 'max') {
+  } else if (isHigh) {
     suffix = '-high';
     temperature = 0.2;
     maxOutputTokens = 4096;
@@ -1190,7 +1204,7 @@ export class ChatAgentService {
             chatConfig: config,
             ...webCallbacks,
             ...superdocBindings,
-            onSearchDocumentChunks: async (input) => {
+            onSearchDocumentChunks: async (input, runtimeContext) => {
               const catalogIds = new Set(
                 (availableDocuments ?? []).map((d) => d.documentId),
               );
@@ -1218,6 +1232,12 @@ export class ChatAgentService {
                 topK: input.topK || config.topK,
                 ...(requestedDocIds.length > 0
                   ? { allowGlobalFallbackOnLowRerank: true }
+                  : {}),
+                ...(runtimeContext?.skipDecompose
+                  ? { skipDecompose: true }
+                  : {}),
+                ...(runtimeContext?.onTelemetry
+                  ? { onTelemetry: runtimeContext.onTelemetry }
                   : {}),
               });
             },

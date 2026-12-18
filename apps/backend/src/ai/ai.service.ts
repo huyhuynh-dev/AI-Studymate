@@ -7,7 +7,7 @@ import {
   rerank,
   Output,
 } from 'ai';
-import { AiModelFactory } from './ai-model.factory.js';
+import { AiModelFactory, type LanguageModelProfile } from './ai-model.factory.js';
 import type { AiTask } from './ai-model.factory.js';
 import { PromptRegistryService } from './prompts/prompt-registry.service.js';
 import { FEATURE_MAP } from './configs/feature-mapping.config.js';
@@ -64,11 +64,13 @@ export class AiService {
     feature: T,
     payload: PromptPayloadMap[T],
     modelNameOverride?: string,
+    profileOverride?: LanguageModelProfile,
   ) {
     const config = FEATURE_MAP[feature];
+    const effectiveProfile = profileOverride ?? config.profile;
     const model = modelNameOverride
       ? this.aiModelFactory.getCustomModel(modelNameOverride)
-      : this.aiModelFactory.getModel(config.profile);
+      : this.aiModelFactory.getModel(effectiveProfile);
 
     const { system, prompt } = this.promptRegistry.render(feature, payload);
 
@@ -90,8 +92,14 @@ export class AiService {
     feature: K,
     payload: PromptPayloadMap[K],
     modelNameOverride?: string,
+    profileOverride?: LanguageModelProfile,
   ) {
-    const base = this.prepare(feature, payload, modelNameOverride);
+    const base = this.prepare(
+      feature,
+      payload,
+      modelNameOverride,
+      profileOverride,
+    );
     const schemaConfig = resolveFeatureSchema(feature, payload);
 
     return {
@@ -116,6 +124,7 @@ export class AiService {
       schemaName?: string;
       schemaDescription?: string;
       modelName?: string;
+      profile?: LanguageModelProfile;
       temperature?: number;
       maxRetries?: number;
       maxOutputTokens?: number;
@@ -130,6 +139,7 @@ export class AiService {
       feature,
       payload,
       options?.modelName,
+      options?.profile,
     );
 
     const targetSchema = (options?.schema ?? preparedObj.schema) as any;
@@ -138,7 +148,7 @@ export class AiService {
       options?.schemaDescription ?? preparedObj.schemaDescription;
 
     const startedAt = Date.now();
-    const profile = FEATURE_MAP[feature].profile;
+    const profile = options?.profile ?? FEATURE_MAP[feature].profile;
     const modelName = options?.modelName ?? resolveModelName(preparedObj.model, profile);
 
     const effectiveMaxOutputTokens =

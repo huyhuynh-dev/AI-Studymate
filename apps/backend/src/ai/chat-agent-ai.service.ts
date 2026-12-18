@@ -403,12 +403,6 @@ export class ChatAgentAiService {
       options?.activeWordDocument,
     );
 
-    const { tools, tracker } = this.toolRegistry.createChatSessionToolset(
-      options,
-      chatConfig.topK,
-    );
-
-    const activeTools = Object.keys(tools).length > 0 ? tools : undefined;
     const lastUserText = (() => {
       for (let i = messages.length - 1; i >= 0; i -= 1) {
         const msg = messages[i];
@@ -439,10 +433,23 @@ export class ChatAgentAiService {
       chatConfig.modelName === 'cx/gpt-6-luna-medium'
         ? 'cx/gpt-6-luna'
         : chatConfig.modelName;
+    const effectiveProfile =
+      effectiveModelName === 'cx/gpt-6-luna' ||
+      effectiveModelName.endsWith('-low')
+        ? 'STANDARD'
+        : 'REASONING';
     const effectiveTemperature =
       turnIntent === 'artifact_mutation'
         ? chatConfig.temperature
         : Math.min(chatConfig.temperature, 0.2);
+
+    const { tools, tracker } = this.toolRegistry.createChatSessionToolset(
+      options,
+      chatConfig.topK,
+      { skipDecompose: turnIntent === 'simple_qa' },
+    );
+
+    const activeTools = Object.keys(tools).length > 0 ? tools : undefined;
 
     const scopedActiveToolNames = activeTools
       ? resolveActiveToolsForTurn({
@@ -534,6 +541,8 @@ export class ChatAgentAiService {
         conversationId: options?.conversationId,
         chatSessionId: options?.chatSessionId,
         modelName: effectiveModelName,
+        profile: effectiveProfile,
+        turnIntent,
         promptVersion: CHAT_AGENT_PROMPT_VERSION,
         uiPageType: options?.workspaceContext?.location?.pageType ?? null,
         activeToolsCount: scopedActiveToolNames?.length ?? 0,
@@ -596,11 +605,43 @@ export class ChatAgentAiService {
                 (p: any) =>
                   p?.type === 'tool-approval-request' && p?.toolCallId === tcId,
               );
+            const ragMetrics =
+              tcName === 'searchDocumentChunks' &&
+              typeof tracker?.getRagTelemetry === 'function'
+                ? tracker.getRagTelemetry(tcId)
+                : undefined;
+            const ragAttributes:
+              | Record<string, string | number | boolean>
+              | undefined = ragMetrics
+              ? {
+                  'studymate.rag.decompose_triggered':
+                    ragMetrics.decomposeTriggered,
+                  'studymate.rag.decompose_skipped_by_flag':
+                    ragMetrics.decomposeSkippedByFlag,
+                  'studymate.rag.sub_queries_count':
+                    ragMetrics.subQueriesCount,
+                  'studymate.rag.decompose_ms': ragMetrics.decomposeLatencyMs,
+                  'studymate.rag.rerank_applied': ragMetrics.rerankApplied,
+                  'studymate.rag.rerank_ms': ragMetrics.rerankLatencyMs,
+                  'studymate.rag.scoped_fallback_used':
+                    ragMetrics.scopedFallbackUsed,
+                  'studymate.rag.total_retrieval_ms':
+                    ragMetrics.totalRetrievalMs,
+                  'studymate.rag.result_count': ragMetrics.resultCount,
+                  ...(ragMetrics.maxRerankScore !== null
+                    ? {
+                        'studymate.rag.max_rerank_score':
+                          ragMetrics.maxRerankScore,
+                      }
+                    : {}),
+                }
+              : undefined;
             traceSession?.recordToolSpan({
               toolName: tcName,
               toolCallId: tcId,
               riskTier: evaluateToolRiskTier(tcName, tc?.input),
               outcome: hasApprovalReq ? 'approval_requested' : 'ok',
+              ...(ragAttributes ? { attributes: ragAttributes } : {}),
             });
           }
         }
@@ -653,7 +694,7 @@ export class ChatAgentAiService {
         telemetryService?.recordUsage({
           userId: capturedUserId,
           featureKey: 'CHAT_AGENT',
-          profile: turnIntent === 'simple_qa' ? 'STANDARD' : 'REASONING',
+          profile: effectiveProfile,
           modelName: effectiveModelName,
           promptTokens: inputTok,
           completionTokens: outputTok,

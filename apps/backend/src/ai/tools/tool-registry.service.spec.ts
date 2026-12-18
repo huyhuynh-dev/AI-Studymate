@@ -1358,5 +1358,67 @@ describe('ToolRegistryService & ChatSessionToolTracker', () => {
         sourceDomain: 'react.dev',
       });
     });
+
+    it('truyền skipDecompose và ghi nhận RAG telemetry vào ChatSessionToolTracker', async () => {
+      const registry = new ToolRegistryService();
+      const onSearchDocumentChunks = vi.fn(async (_input, runtimeContext) => {
+        runtimeContext?.onTelemetry?.({
+          decomposeTriggered: false,
+          decomposeSkippedByFlag: Boolean(runtimeContext?.skipDecompose),
+          subQueriesCount: 1,
+          decomposeLatencyMs: 0,
+          rrfPoolSize: 12,
+          rerankApplied: true,
+          rerankLatencyMs: 420,
+          maxRerankScore: 1.85,
+          scopedFallbackUsed: false,
+          totalRetrievalMs: 560,
+          resultCount: 1,
+        });
+        return [
+          {
+            id: 'chk-rag-tel-1',
+            documentId: 'doc-1',
+            fileName: 'Lecture.pdf',
+            chunkIndex: 0,
+            pageNumbers: [1],
+            headings: ['Intro'],
+            content: 'Sample passage',
+            rawContent: 'Sample passage',
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assets: [],
+            rrfScore: 0.03,
+            vectorRank: 1,
+            keywordRank: 1,
+            rerankScore: 1.85,
+          },
+        ];
+      });
+
+      const { tools, tracker } = registry.createChatSessionToolset(
+        { onSearchDocumentChunks },
+        8,
+        { skipDecompose: true },
+      );
+
+      await tools.searchDocumentChunks.execute!(
+        { semanticQuery: 'Khái niệm cơ bản', keywords: ['khái niệm'] },
+        { toolCallId: 'tc-rag-tel-1', messages: [] },
+      );
+
+      expect(onSearchDocumentChunks).toHaveBeenCalledWith(
+        expect.objectContaining({ semanticQuery: 'Khái niệm cơ bản' }),
+        expect.objectContaining({ skipDecompose: true }),
+      );
+      expect(tracker.getRagTelemetry?.('tc-rag-tel-1')).toMatchObject({
+        decomposeSkippedByFlag: true,
+        rerankApplied: true,
+        maxRerankScore: 1.85,
+        totalRetrievalMs: 560,
+      });
+    });
   });
 });

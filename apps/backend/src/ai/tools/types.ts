@@ -2,6 +2,7 @@ import type { TextCitationAnchor } from '../../common/types/source-ref.types.js'
 import type {
   DocumentFullContent,
   DocumentSectionOrPagesOutput,
+  RetrievalTelemetryMetrics,
   RetrievedChunk,
 } from '../../documents/services/retrieval.service.js';
 
@@ -103,8 +104,14 @@ export interface SearchDocumentChunksToolOutput {
   }>;
 }
 
+export interface SearchDocumentChunksRuntimeContext {
+  skipDecompose?: boolean;
+  onTelemetry?: (metrics: RetrievalTelemetryMetrics) => void;
+}
+
 export type SearchDocumentChunksCallback = (
   input: SearchDocumentChunksToolInput,
+  runtimeContext?: SearchDocumentChunksRuntimeContext,
 ) => Promise<RetrievedChunk[]>;
 
 // ── Tool 2: getDocumentSectionOrPages (Nâng cấp thay thế getDocumentsFullContent) ──
@@ -979,6 +986,11 @@ export interface ToolCallTracker {
     lightweightOutput?: Record<string, unknown>,
   ): void;
   getLightweightOutput(toolCallId: string): Record<string, unknown> | undefined;
+  recordRagTelemetry?(
+    toolCallId: string,
+    metrics: RetrievalTelemetryMetrics,
+  ): void;
+  getRagTelemetry?(toolCallId: string): RetrievalTelemetryMetrics | undefined;
   getCollectedChunkIds(): Set<string>;
 }
 

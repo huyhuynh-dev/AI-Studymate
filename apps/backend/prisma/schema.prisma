@@ -363,6 +363,8 @@ model DocumentChunk {
   @@index([document_id])
   @@index([document_id, content_hash])
   @@index([page_numbers], type: Gin)
+  // Lưu ý quy trình Prisma migrate: giữ lại 2 custom indexes ngoài schema gồm
+  // `document_chunks_embedding_hnsw_idx` (HNSW) và `document_chunks_content_pgroonga_idx` (PGRoonga).
   @@map("document_chunks")
 }
 

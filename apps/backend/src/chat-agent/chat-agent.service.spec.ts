@@ -726,6 +726,35 @@ describe('ChatAgentService', () => {
     });
   });
 
+  it('nên truyền thẳng modelId dạng provider/model khi benchmark gửi oc-colab/gpt-oss:120b', async () => {
+    await service.handleChatStream(
+      'user-1',
+      'session-1',
+      [
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Kiểm tra model Colab' }],
+        },
+      ],
+      undefined,
+      [],
+      {
+        modelId: 'oc-colab/gpt-oss:120b',
+      },
+    );
+
+    expect(aiMock.executeChatStream).toHaveBeenCalled();
+    const calls = aiMock.executeChatStream.mock.calls;
+    const lastCall = calls[calls.length - 1];
+    expect(lastCall?.[3]?.chatConfig).toEqual({
+      modelName: 'oc-colab/gpt-oss:120b',
+      temperature: 0.2,
+      maxOutputTokens: 3072,
+      topK: 8,
+    });
+  });
+
   it('createChatUIMessageStream nên cấu hình toUIMessageStream chuẩn Vercel và lưu tin nhắn AI khi hoàn thành', async () => {
     let capturedOptions: any = null;
     const fakeStreamResult = {

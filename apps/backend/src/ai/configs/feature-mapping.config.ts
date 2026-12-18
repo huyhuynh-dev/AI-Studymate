@@ -65,6 +65,7 @@ export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
     profile: 'FAST',
     temperature: 0.1,
     maxRetries: 1,
+    maxOutputTokens: 1024,
   },
   CHAT_COMPACTION: {
     profile: 'FAST',

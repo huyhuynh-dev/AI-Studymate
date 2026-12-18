@@ -182,6 +182,34 @@ describe('risk-gate.helper', () => {
         }),
       ).toBe('artifact_mutation');
 
+      // Giữ Fast-path simple_qa cho câu hỏi đơn giản từ lượt 2+ và khi đang xem tab summaries
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Còn thuật toán Merge Sort thì độ phức tạp là bao nhiêu?',
+          userMessagesCount: 4,
+          activeTab: 'summaries',
+        }),
+      ).toBe('simple_qa');
+
+      // Đẩy sang complex_agentic khi có tham chiếu tổng hợp nhiều lượt hoặc câu hỏi thống kê ở tab analytics
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tổng hợp lại các ý chính so với câu trước giúp mình',
+          userMessagesCount: 3,
+        }),
+      ).toBe('complex_agentic');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tiến độ học tập tuần này của mình thế nào?',
+          userMessagesCount: 2,
+          activeTab: 'analytics',
+        }),
+      ).toBe('complex_agentic');
+
       const qaTools = resolveActiveToolsForTurn({
         registeredToolNames: [...base12, ...phase4Five],
         hasActiveWordDocument: false,

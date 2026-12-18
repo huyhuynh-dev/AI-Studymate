@@ -4,6 +4,7 @@ import {
   formatBackendChunkLocationLabel,
   isPagedDocumentFileName,
 } from '../../../../documents/helpers/text-anchor.helper.js';
+import type { RetrievalTelemetryMetrics } from '../../../../documents/services/retrieval.service.js';
 import type {
   SearchDocumentChunksCallback,
   SearchDocumentChunksSourceSummary,
@@ -76,6 +77,7 @@ export function createSearchDocumentChunksTool(
   callback: SearchDocumentChunksCallback,
   tracker?: ToolCallTracker,
   maxChunks: number = 8,
+  runtimeOptions?: { skipDecompose?: boolean },
 ) {
   return tool({
     description: `Search relevant passages (chunks) inside uploaded study documents (PDF/DOCX/TXT/Images) using Hybrid Search (pgvector + PGRoonga RRF). Use for specific questions about concepts, definitions, formulas, code, or details in uploaded documents. NEVER use this tool to read Notes/Summaries (use getNoteContent), Quiz questions/results (use getQuizContent), Flashcards (use getDeckCards), or to list workspace resources (use searchWorkspaceResources). Do NOT call for casual greetings or follow-up questions already answered by prior context. Supports scoping by documentIds, page filtering (pageNumbers/pageRange), and adjacent context expansion (includeNeighbors). Returns up to ${maxChunks} chunks with citation IDs [cX].`,
@@ -107,7 +109,8 @@ export function createSearchDocumentChunksTool(
         : undefined;
 
       const limit = Math.min(topK || maxChunks, 12);
-      const retrievedChunks = await callback({
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      const searchInput = {
         semanticQuery: semanticQuery || '',
         keywords: safeKeywords,
         ...(safeDocumentIds && safeDocumentIds.length > 0
@@ -117,7 +120,18 @@ export function createSearchDocumentChunksTool(
         pageRange,
         includeNeighbors,
         topK: limit,
-      });
+      };
+      const retrievedChunks = runtimeOptions
+        ? await callback(searchInput, {
+            ...(runtimeOptions.skipDecompose ? { skipDecompose: true } : {}),
+            onTelemetry: (metrics) => {
+              capturedTelemetry = metrics;
+            },
+          })
+        : await callback(searchInput);
+      if (toolCallId && capturedTelemetry && tracker?.recordRagTelemetry) {
+        tracker.recordRagTelemetry(toolCallId, capturedTelemetry);
+      }
 
       const sourceMap = new Map<
         string,
