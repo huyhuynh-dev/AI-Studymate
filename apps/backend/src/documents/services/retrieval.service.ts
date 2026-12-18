@@ -10,6 +10,9 @@ import {
 import { resolveWebHtmlSourceMetadata } from '../helpers/text-anchor.helper.js';
 
 export const DEFAULT_TOP_K = 8;
+export const MULTI_QUERY_MIN_TOP_K = 10;
+export const MAX_MULTI_QUERY_TOP_K = 12;
+export const MULTI_QUERY_SLOTS_PER_SUBQUERY = 2;
 export const DEFAULT_RRF_POOL_SIZE = 25;
 export const DEFAULT_CANDIDATE_LIMIT = 80;
 export const DEFAULT_RRF_K = 60;
@@ -22,9 +25,22 @@ const QUERY_DECOMPOSE_TIMEOUT_MS = 2500;
 const RERANK_TIMEOUT_MS = 8000;
 const MIN_QUERY_LENGTH_FOR_DECOMPOSE_HINT = 25;
 const COMPLEX_QUERY_HINT_REGEX =
-  /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|compare|versus|vs|difference|neither|synthesis|and which|and how|and what)(?=$|[\s,.;:!?()[\]"'“”])/iu;
+  /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|thỏa mãn cả|đáp ứng cả|compare|versus|vs|difference|neither|synthesis|satisfies both|meets both|and which|and how|and what)(?=$|[\s,.;:!?()[\]"'“”])/iu;
 const MULTI_CLAUSE_CONNECTOR_REGEX =
   /(?:^|[\s,;])(và cho biết|và giải thích|cũng như|ngoài ra|bên cạnh đó|while also)(?=$|[\s,;])/iu;
+const MULTI_CONSTRAINT_PAIR_REGEX =
+  /(?:vừa\s+[^?.!]{2,60}\s+vừa|both\s+[^?.!]{2,50}\s+and)/iu;
+
+export function isMultiQueryDiversityEnabled(override?: boolean): boolean {
+  if (typeof override === 'boolean') {
+    return override;
+  }
+  const envVal = process.env.RAG_MULTI_QUERY_DIVERSITY?.trim().toLowerCase();
+  if (envVal === 'false' || envVal === '0') {
+    return false;
+  }
+  return true;
+}
 
 const PGROONGA_STOPWORDS = new Set([
   'của',
@@ -81,7 +97,10 @@ export function shouldDecomposeQuery(semanticQuery: string): boolean {
     return false;
   }
 
-  if (COMPLEX_QUERY_HINT_REGEX.test(trimmed)) {
+  if (
+    COMPLEX_QUERY_HINT_REGEX.test(trimmed) ||
+    MULTI_CONSTRAINT_PAIR_REGEX.test(trimmed)
+  ) {
     return true;
   }
 
@@ -249,6 +268,10 @@ export interface HybridSearchParams {
    * Bỏ qua bước LLM Query Decomposition khi tầng điều phối (vd `simple_qa`) đã xác định truy vấn đơn giản.
    */
   skipDecompose?: boolean;
+  /**
+   * Bật/tắt bảo toàn slot đa dạng theo từng sub-query & mở rộng topK >= 10 khi tách >= 2 sub-query (mặc định theo env `RAG_MULTI_QUERY_DIVERSITY`, default `true`).
+   */
+  enableMultiQueryDiversity?: boolean;
   /**
    * Callback nhận telemetry chi tiết của lượt truy xuất (thời gian Decompose, Rerank, fallback, điểm maxRerankScore).
    */
@@ -823,6 +846,7 @@ export class RetrievalService {
       allowGlobalFallbackOnLowRerank = false,
       minScopedRerankScore = MIN_SCOPED_RERANK_SCORE,
       skipDecompose = false,
+      enableMultiQueryDiversity,
       onTelemetry,
     } = params;
 
@@ -856,9 +880,9 @@ export class RetrievalService {
     }
 
     const shouldRunRerank = Boolean(this.aiService && enableRerank);
-    const effectivePoolSize = shouldRunRerank
-      ? Math.max(rrfPoolSize ?? DEFAULT_RRF_POOL_SIZE, topK * 3)
-      : (rrfPoolSize ?? topK);
+    const multiQueryDiversityEnabled = isMultiQueryDiversityEnabled(
+      enableMultiQueryDiversity,
+    );
 
     // Bước 0: Query Transformation & Decomposition
     const decomposePlan = await this.decomposeAndExpandQuery(
@@ -868,6 +892,14 @@ export class RetrievalService {
       skipDecompose,
     );
     const plannedQueries = decomposePlan.plannedQueries;
+    const useMultiQueryDiversity =
+      plannedQueries.length > 1 && multiQueryDiversityEnabled;
+    const effectiveTopK = useMultiQueryDiversity
+      ? Math.min(Math.max(topK, MULTI_QUERY_MIN_TOP_K), MAX_MULTI_QUERY_TOP_K)
+      : topK;
+    const effectivePoolSize = shouldRunRerank
+      ? Math.max(rrfPoolSize ?? DEFAULT_RRF_POOL_SIZE, effectiveTopK * 3)
+      : (rrfPoolSize ?? effectiveTopK);
 
     // Bước 1: Sinh vector embedding cho toàn bộ subQueries (bỏ qua nếu chỉ chạy keyword_only)
     const queryTexts = plannedQueries.map(
@@ -882,6 +914,7 @@ export class RetrievalService {
 
     const validPreferredDocIds = this.extractValidUuids(preferredDocumentIds);
     let rrfPool: RetrievedChunk[] = [];
+    let perSubQueryTopIds: string[][] = [];
     let usedScopedDocs = false;
 
     // Bước 1 & 2: Truy xuất đa nguồn & Lọc thô RRF (ưu tiên tài liệu đính kèm)
@@ -889,7 +922,7 @@ export class RetrievalService {
       this.logger.log(
         `[RetrievalService] Ưu tiên tìm kiếm trên ${validPreferredDocIds.length} tài liệu đính kèm cho conversation [${conversationId}]`,
       );
-      rrfPool = await this.executeScopedMultiQueryRrf({
+      const scopedResult = await this.executeScopedMultiQueryRrf({
         userId,
         conversationId,
         plannedQueries,
@@ -902,6 +935,8 @@ export class RetrievalService {
         rrfK,
         searchMode,
       });
+      rrfPool = scopedResult.rrfPool;
+      perSubQueryTopIds = scopedResult.perSubQueryTopIds;
 
       if (rrfPool.length > 0) {
         usedScopedDocs = true;
@@ -913,7 +948,7 @@ export class RetrievalService {
     }
 
     if (rrfPool.length === 0) {
-      rrfPool = await this.executeScopedMultiQueryRrf({
+      const globalResult = await this.executeScopedMultiQueryRrf({
         userId,
         conversationId,
         plannedQueries,
@@ -925,6 +960,8 @@ export class RetrievalService {
         rrfK,
         searchMode,
       });
+      rrfPool = globalResult.rrfPool;
+      perSubQueryTopIds = globalResult.perSubQueryTopIds;
     }
 
     this.logger.log(
@@ -960,9 +997,11 @@ export class RetrievalService {
     let finalResults = await this.rerankCandidateChunks({
       query: originalQueryForRerank,
       rrfPool,
-      topK,
+      topK: effectiveTopK,
       subQueriesUsed,
       enableRerank,
+      perSubQueryTopIds,
+      enableMultiQueryDiversity: useMultiQueryDiversity,
       statsOut: rerankTracker,
     });
 
@@ -984,7 +1023,10 @@ export class RetrievalService {
         this.logger.log(
           `[RetrievalService] [Soft-Boost Fallback] maxRerankScore=${maxScopedScore} < ${minScopedRerankScore}, mở rộng tìm kiếm toàn conversation [${conversationId}]`,
         );
-        const globalPool = await this.executeScopedMultiQueryRrf({
+        const {
+          rrfPool: globalPool,
+          perSubQueryTopIds: globalPerSubQueryTopIds,
+        } = await this.executeScopedMultiQueryRrf({
           userId,
           conversationId,
           plannedQueries,
@@ -1009,15 +1051,25 @@ export class RetrievalService {
           }
         }
 
+        const mergedSubQueryTopIds =
+          perSubQueryTopIds.length === globalPerSubQueryTopIds.length &&
+          perSubQueryTopIds.length > 1
+            ? perSubQueryTopIds.map((ids, idx) => [
+                ...new Set([...ids, ...globalPerSubQueryTopIds[idx]]),
+              ])
+            : globalPerSubQueryTopIds;
+
         if (mergedPool.length > rrfPool.length) {
           scopedFallbackUsed = true;
           const fallbackRerankStats = { rerankApplied: false, rerankLatencyMs: 0 };
           finalResults = await this.rerankCandidateChunks({
             query: originalQueryForRerank,
             rrfPool: mergedPool,
-            topK,
+            topK: effectiveTopK,
             subQueriesUsed,
             enableRerank,
+            perSubQueryTopIds: mergedSubQueryTopIds,
+            enableMultiQueryDiversity: useMultiQueryDiversity,
             statsOut: fallbackRerankStats,
           });
           rerankTracker.rerankApplied =
@@ -1254,7 +1306,7 @@ export class RetrievalService {
     candidateLimit: number;
     rrfK: number;
     searchMode: RetrievalSearchMode;
-  }): Promise<RetrievedChunk[]> {
+  }): Promise<{ rrfPool: RetrievedChunk[]; perSubQueryTopIds: string[][] }> {
     const {
       userId,
       conversationId,
@@ -1288,10 +1340,19 @@ export class RetrievalService {
     );
 
     if (perQueryResults.length === 1) {
-      return perQueryResults[0].slice(0, poolSize);
+      return {
+        rrfPool: perQueryResults[0].slice(0, poolSize),
+        perSubQueryTopIds: [],
+      };
     }
 
-    return this.fuseMultiQueryRrfResults(perQueryResults, poolSize, rrfK);
+    const perSubQueryTopIds = perQueryResults.map((chunks) =>
+      chunks.slice(0, poolSize).map((c) => c.id),
+    );
+    return {
+      rrfPool: this.fuseMultiQueryRrfResults(perQueryResults, poolSize, rrfK),
+      perSubQueryTopIds,
+    };
   }
 
   private fuseMultiQueryRrfResults(
@@ -1356,19 +1417,99 @@ export class RetrievalService {
     return `${headingPrefix}${chunk.content}`;
   }
 
+  private selectMultiQueryDiverseTopK(
+    orderedCandidates: RetrievedChunk[],
+    perSubQueryTopIds: string[][],
+    topK: number,
+    slotsPerSubQuery = MULTI_QUERY_SLOTS_PER_SUBQUERY,
+  ): RetrievedChunk[] {
+    if (
+      orderedCandidates.length <= topK ||
+      perSubQueryTopIds.length <= 1
+    ) {
+      return orderedCandidates.slice(0, topK);
+    }
+
+    const selected: RetrievedChunk[] = [];
+    const selectedIds = new Set<string>();
+
+    // Bước 1: Đảm bảo mỗi sub-query giữ được tối đa `slotsPerSubQuery` ứng viên tốt nhất của nhánh đó
+    for (const subQueryIds of perSubQueryTopIds) {
+      if (subQueryIds.length === 0 || selected.length >= topK) {
+        continue;
+      }
+      const subQueryIdSet = new Set(subQueryIds);
+      let taken = 0;
+      for (const candidate of orderedCandidates) {
+        if (selected.length >= topK || taken >= slotsPerSubQuery) {
+          break;
+        }
+        if (subQueryIdSet.has(candidate.id) && !selectedIds.has(candidate.id)) {
+          selected.push(candidate);
+          selectedIds.add(candidate.id);
+          taken++;
+        }
+      }
+    }
+
+    // Bước 2: Lấp đầy phần còn lại theo đúng thứ tự tổng thể (Rerank hoặc RRF)
+    for (const candidate of orderedCandidates) {
+      if (selected.length >= topK) {
+        break;
+      }
+      if (!selectedIds.has(candidate.id)) {
+        selected.push(candidate);
+        selectedIds.add(candidate.id);
+      }
+    }
+
+    // Sắp xếp lại tập cuối theo rerankScore (nếu có) hoặc giữ nguyên thứ tự RRF ban đầu
+    const hasScores = selected.some((c) => typeof c.rerankScore === 'number');
+    if (hasScores) {
+      return selected.sort(
+        (a, b) =>
+          (b.rerankScore ?? Number.NEGATIVE_INFINITY) -
+          (a.rerankScore ?? Number.NEGATIVE_INFINITY),
+      );
+    }
+
+    const orderIndex = new Map(
+      orderedCandidates.map((c, idx) => [c.id, idx]),
+    );
+    return selected.sort(
+      (a, b) =>
+        (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0),
+    );
+  }
+
   private async rerankCandidateChunks(options: {
     query: string;
     rrfPool: RetrievedChunk[];
     topK: number;
     subQueriesUsed: string[];
     enableRerank: boolean;
+    perSubQueryTopIds?: string[][];
+    enableMultiQueryDiversity?: boolean;
     statsOut?: { rerankApplied: boolean; rerankLatencyMs: number };
   }): Promise<RetrievedChunk[]> {
-    const { query, rrfPool, topK, subQueriesUsed, enableRerank, statsOut } =
-      options;
+    const {
+      query,
+      rrfPool,
+      topK,
+      subQueriesUsed,
+      enableRerank,
+      perSubQueryTopIds = [],
+      enableMultiQueryDiversity = false,
+      statsOut,
+    } = options;
+
+    const applyMultiQueryDiversity =
+      enableMultiQueryDiversity && perSubQueryTopIds.length > 1;
 
     if (!this.aiService || !enableRerank) {
-      const sliced = rrfPool.slice(0, topK);
+      const sliced = applyMultiQueryDiversity
+        ? this.selectMultiQueryDiverseTopK(rrfPool, perSubQueryTopIds, topK)
+        : rrfPool.slice(0, topK);
       if (subQueriesUsed.length > 1) {
         return sliced.map((c) => ({ ...c, subQueriesUsed }));
       }
@@ -1386,12 +1527,12 @@ export class RetrievalService {
       const { ranking } = await this.aiService.rerankDocuments({
         query,
         documents: documentsForRerank,
-        topN: topK,
+        topN: applyMultiQueryDiversity ? rrfPool.length : topK,
         abortSignal: controller.signal,
       });
 
       const seenIndexes = new Set<number>();
-      const sortedRanking = [...ranking]
+      const sortedRankingAll = [...ranking]
         .filter(
           (item) =>
             Number.isInteger(item.originalIndex) &&
@@ -1403,14 +1544,20 @@ export class RetrievalService {
           if (seenIndexes.has(item.originalIndex)) return false;
           seenIndexes.add(item.originalIndex);
           return true;
-        })
-        .slice(0, topK);
+        });
+
+      const sortedRanking = applyMultiQueryDiversity
+        ? sortedRankingAll
+        : sortedRankingAll.slice(0, topK);
 
       if (sortedRanking.length === 0) {
         if (statsOut) {
           statsOut.rerankLatencyMs = Date.now() - startTime;
         }
-        return rrfPool.slice(0, topK).map((chunk, idx) => ({
+        const fallbackBase = applyMultiQueryDiversity
+          ? this.selectMultiQueryDiverseTopK(rrfPool, perSubQueryTopIds, topK)
+          : rrfPool.slice(0, topK);
+        return fallbackBase.map((chunk, idx) => ({
           ...chunk,
           rerankScore: null,
           rrfRank: idx + 1,
@@ -1418,7 +1565,7 @@ export class RetrievalService {
         }));
       }
 
-      const rerankedChunks: RetrievedChunk[] = sortedRanking.map((item) => {
+      const scoredCandidates: RetrievedChunk[] = sortedRanking.map((item) => {
         const candidate = rrfPool[item.originalIndex];
         return {
           ...candidate,
@@ -1427,6 +1574,14 @@ export class RetrievalService {
           ...(subQueriesUsed.length > 1 ? { subQueriesUsed } : {}),
         };
       });
+
+      const rerankedChunks = applyMultiQueryDiversity
+        ? this.selectMultiQueryDiverseTopK(
+            scoredCandidates,
+            perSubQueryTopIds,
+            topK,
+          )
+        : scoredCandidates;
 
       const elapsedMs = Date.now() - startTime;
       if (statsOut) {
@@ -1441,7 +1596,7 @@ export class RetrievalService {
         .join('\n');
 
       this.logger.log(
-        `[RetrievalService] [Bước 3 - Cross-Encoder Rerank] Model=bge-reranker-v2-m3 | Chấm điểm ${rrfPool.length} chunks -> chọn Top K=${rerankedChunks.length} (${elapsedMs}ms)\n[RetrievalService] [Kết quả Rerank Top-K]:\n${traceLines}`,
+        `[RetrievalService] [Bước 3 - Cross-Encoder Rerank] Model=bge-reranker-v2-m3 | Chấm điểm ${rrfPool.length} chunks -> chọn Top K=${rerankedChunks.length}${applyMultiQueryDiversity ? ' (multi-query diversity)' : ''} (${elapsedMs}ms)\n[RetrievalService] [Kết quả Rerank Top-K]:\n${traceLines}`,
       );
 
       return rerankedChunks;
@@ -1453,7 +1608,10 @@ export class RetrievalService {
       this.logger.warn(
         `[RetrievalService] Rerank model không khả dụng (${msg}), tự động fallback về Top-K RRF`,
       );
-      return rrfPool.slice(0, topK).map((chunk, idx) => ({
+      const fallbackBase = applyMultiQueryDiversity
+        ? this.selectMultiQueryDiverseTopK(rrfPool, perSubQueryTopIds, topK)
+        : rrfPool.slice(0, topK);
+      return fallbackBase.map((chunk, idx) => ({
         ...chunk,
         rerankScore: null,
         rrfRank: idx + 1,
