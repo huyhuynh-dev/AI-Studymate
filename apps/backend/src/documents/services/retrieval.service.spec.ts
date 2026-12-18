@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   RetrievalService,
   shouldDecomposeQuery,
+  containsVietnameseDiacritics,
+  evaluateConditionalRerankBypass,
   type RetrievalTelemetryMetrics,
 } from './retrieval.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -1443,6 +1445,123 @@ describe('RetrievalService', () => {
 
       expect(plainResults).toHaveLength(8);
       expect(plainResults.map((r) => r.id)).not.toContain('q1-0');
+    });
+
+    it('giữ nguyên Rerank mặc định (cờ 3A tắt) và chỉ bypass khi bật cờ cho simple_qa tiếng Anh đồng thuận cao hoặc pool nhỏ (3A)', async () => {
+      expect(containsVietnameseDiacritics('Binary search complexity')).toBe(
+        false,
+      );
+      expect(
+        containsVietnameseDiacritics('Độ phức tạp tìm kiếm nhị phân'),
+      ).toBe(true);
+
+      const makeRrfCandidate = (
+        id: string,
+        vectorRank: number | null,
+        keywordRank: number | null,
+      ) => ({
+        id,
+        documentId: validDocId,
+        fileName: 'SamplePDF.pdf',
+        chunkIndex: Number(id.replace(/\D/g, '')) || 1,
+        pageNumbers: [1],
+        content: `Binary search returns -1 in ${id}`,
+        headings: ['Code Listing 1'],
+        chunkType: 'text',
+        hasImage: false,
+        hasTable: false,
+        bboxes: null,
+        assetsJson: [],
+        rrfScore: 0.032,
+        vectorRank,
+        keywordRank,
+      });
+
+      const consensusPool = [
+        makeRrfCandidate('c1', 1, 1),
+        makeRrfCandidate('c2', 2, 2),
+        makeRrfCandidate('c3', 4, null),
+        makeRrfCandidate('c4', 5, null),
+        makeRrfCandidate('c5', 6, null),
+        makeRrfCandidate('c6', 7, null),
+      ];
+
+      // 1. Mặc định (flag tắt): tiếng Anh simple_qa vẫn BẮT BUỘC gọi Rerank
+      prismaMock.$queryRaw.mockResolvedValueOnce(consensusPool);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 4.5, document: 'c1' }],
+      });
+      let telemetryDefault: RetrievalTelemetryMetrics | undefined;
+      await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'What does Code Listing 1 return when missing?',
+        keywords: ['Code Listing 1', 'return'],
+        topK: 5,
+        skipDecompose: true,
+        onTelemetry: (m) => {
+          telemetryDefault = m;
+        },
+      });
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1);
+      expect(telemetryDefault?.rerankApplied).toBe(true);
+      expect(telemetryDefault?.rerankBypassReason).toBeNull();
+
+      // 2. Bật cờ 3A + tiếng Anh + skipDecompose + high_consensus -> bypass Rerank (0ms)
+      prismaMock.$queryRaw.mockResolvedValueOnce(consensusPool);
+      let telemetryBypass: RetrievalTelemetryMetrics | undefined;
+      const bypassedResults = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'What does Code Listing 1 return when missing?',
+        keywords: ['Code Listing 1', 'return'],
+        topK: 5,
+        skipDecompose: true,
+        enableConditionalRerankBypass: true,
+        onTelemetry: (m) => {
+          telemetryBypass = m;
+        },
+      });
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1); // Không gọi thêm lần nào
+      expect(bypassedResults).toHaveLength(5);
+      expect(telemetryBypass?.rerankApplied).toBe(false);
+      expect(telemetryBypass?.rerankBypassReason).toBe('high_consensus');
+
+      // 3. Bật cờ 3A nhưng câu tiếng Việt -> KHÔNG BAO GIỜ bypass Rerank
+      prismaMock.$queryRaw.mockResolvedValueOnce(consensusPool);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 3.9, document: 'c1' }],
+      });
+      let telemetryVi: RetrievalTelemetryMetrics | undefined;
+      await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'Tìm kiếm nhị phân trả về giá trị gì khi không thấy?',
+        keywords: ['tìm kiếm nhị phân'],
+        topK: 5,
+        skipDecompose: true,
+        enableConditionalRerankBypass: true,
+        onTelemetry: (m) => {
+          telemetryVi = m;
+        },
+      });
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(2);
+      expect(telemetryVi?.rerankApplied).toBe(true);
+      expect(telemetryVi?.rerankBypassReason).toBeNull();
+
+      // 4. Bật cờ 3A nhưng allowGlobalFallbackOnLowRerank=true -> KHÔNG bypass Rerank
+      expect(
+        evaluateConditionalRerankBypass({
+          shouldRunRerank: true,
+          bypassEnabled: true,
+          skipDecompose: true,
+          plannedQueriesCount: 1,
+          allowGlobalFallbackOnLowRerank: true,
+          queryText: 'Binary search complexity',
+          rrfPool: consensusPool.slice(0, 3),
+          effectiveTopK: 5,
+        }),
+      ).toEqual({ bypass: false, reason: null });
     });
   });
 });

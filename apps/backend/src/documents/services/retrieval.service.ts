@@ -120,6 +120,92 @@ export function shouldDecomposeQuery(semanticQuery: string): boolean {
   return false;
 }
 
+const VIETNAMESE_DIACRITIC_REGEX =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/iu;
+
+export type ConditionalRerankBypassReason =
+  | 'small_pool'
+  | 'high_consensus'
+  | null;
+
+export function isConditionalRerankBypassEnabled(override?: boolean): boolean {
+  if (typeof override === 'boolean') {
+    return override;
+  }
+  const envVal = process.env.RAG_ENABLE_CONDITIONAL_RERANK_BYPASS?.trim().toLowerCase();
+  return envVal === 'true' || envVal === '1';
+}
+
+export function containsVietnameseDiacritics(text: string): boolean {
+  return VIETNAMESE_DIACRITIC_REGEX.test(text);
+}
+
+/**
+ * Đánh giá điều kiện bỏ qua Rerank (`3A`) cho truy vấn `simple_qa` tiếng Anh:
+ * Chỉ kích hoạt khi cờ bật (`default: false`), không dùng Soft-Boost Fallback, không có dấu tiếng Việt,
+ * và tập RRF đầu vào đủ nhỏ hoặc có ít nhất 2 ứng viên đồng thuận cao cả Vector và Keyword (`<= 3`).
+ */
+export function evaluateConditionalRerankBypass(options: {
+  shouldRunRerank: boolean;
+  bypassEnabled: boolean;
+  skipDecompose: boolean;
+  plannedQueriesCount: number;
+  allowGlobalFallbackOnLowRerank: boolean;
+  queryText: string;
+  keywordsText?: string;
+  rrfPool: Array<{ vectorRank: number | null; keywordRank: number | null }>;
+  effectiveTopK: number;
+}): { bypass: boolean; reason: ConditionalRerankBypassReason } {
+  const {
+    shouldRunRerank,
+    bypassEnabled,
+    skipDecompose,
+    plannedQueriesCount,
+    allowGlobalFallbackOnLowRerank,
+    queryText,
+    keywordsText = '',
+    rrfPool,
+    effectiveTopK,
+  } = options;
+
+  if (
+    !shouldRunRerank ||
+    !bypassEnabled ||
+    !skipDecompose ||
+    plannedQueriesCount > 1 ||
+    allowGlobalFallbackOnLowRerank
+  ) {
+    return { bypass: false, reason: null };
+  }
+
+  if (
+    containsVietnameseDiacritics(queryText) ||
+    containsVietnameseDiacritics(keywordsText)
+  ) {
+    return { bypass: false, reason: null };
+  }
+
+  if (rrfPool.length <= effectiveTopK) {
+    return { bypass: true, reason: 'small_pool' };
+  }
+
+  const consensusHits = rrfPool
+    .slice(0, effectiveTopK)
+    .filter(
+      (c) =>
+        c.vectorRank !== null &&
+        c.vectorRank <= 3 &&
+        c.keywordRank !== null &&
+        c.keywordRank <= 3,
+    ).length;
+
+  if (consensusHits >= 2) {
+    return { bypass: true, reason: 'high_consensus' };
+  }
+
+  return { bypass: false, reason: null };
+}
+
 export interface RetrievalTelemetryMetrics {
   decomposeTriggered: boolean;
   decomposeSkippedByFlag: boolean;
@@ -128,6 +214,7 @@ export interface RetrievalTelemetryMetrics {
   rrfPoolSize: number;
   rerankApplied: boolean;
   rerankLatencyMs: number;
+  rerankBypassReason?: ConditionalRerankBypassReason;
   maxRerankScore: number | null;
   scopedFallbackUsed: boolean;
   totalRetrievalMs: number;
@@ -272,6 +359,10 @@ export interface HybridSearchParams {
    * Bật/tắt bảo toàn slot đa dạng theo từng sub-query & mở rộng topK >= 10 khi tách >= 2 sub-query (mặc định theo env `RAG_MULTI_QUERY_DIVERSITY`, default `true`).
    */
   enableMultiQueryDiversity?: boolean;
+  /**
+   * Thử nghiệm bỏ qua Cross-Encoder Rerank có điều kiện cho truy vấn `simple_qa` non-Vietnamese đồng thuận cao (mặc định theo env `RAG_ENABLE_CONDITIONAL_RERANK_BYPASS`, default `false`).
+   */
+  enableConditionalRerankBypass?: boolean;
   /**
    * Callback nhận telemetry chi tiết của lượt truy xuất (thời gian Decompose, Rerank, fallback, điểm maxRerankScore).
    */
@@ -847,6 +938,7 @@ export class RetrievalService {
       minScopedRerankScore = MIN_SCOPED_RERANK_SCORE,
       skipDecompose = false,
       enableMultiQueryDiversity,
+      enableConditionalRerankBypass,
       onTelemetry,
     } = params;
 
@@ -994,12 +1086,34 @@ export class RetrievalService {
     const rerankTracker = { rerankApplied: false, rerankLatencyMs: 0 };
     let scopedFallbackUsed = false;
 
+    const conditionalBypass = evaluateConditionalRerankBypass({
+      shouldRunRerank,
+      bypassEnabled: isConditionalRerankBypassEnabled(
+        enableConditionalRerankBypass,
+      ),
+      skipDecompose,
+      plannedQueriesCount: plannedQueries.length,
+      allowGlobalFallbackOnLowRerank,
+      queryText: originalQueryForRerank,
+      keywordsText: normalizedInputKeywords.join(' '),
+      rrfPool,
+      effectiveTopK,
+    });
+
+    if (conditionalBypass.bypass) {
+      this.logger.log(
+        `[RetrievalService] [Bước 3 - Conditional Rerank Bypass] reason=${conditionalBypass.reason} | pool=${rrfPool.length}, topK=${effectiveTopK} -> Giữ Top-K RRF (0ms Rerank)`,
+      );
+    }
+
+    const runRerankForPrimaryPass = enableRerank && !conditionalBypass.bypass;
+
     let finalResults = await this.rerankCandidateChunks({
       query: originalQueryForRerank,
       rrfPool,
       topK: effectiveTopK,
       subQueriesUsed,
-      enableRerank,
+      enableRerank: runRerankForPrimaryPass,
       perSubQueryTopIds,
       enableMultiQueryDiversity: useMultiQueryDiversity,
       statsOut: rerankTracker,
@@ -1010,6 +1124,7 @@ export class RetrievalService {
     if (
       usedScopedDocs &&
       allowGlobalFallbackOnLowRerank &&
+      runRerankForPrimaryPass &&
       shouldRunRerank &&
       finalResults.length > 0
     ) {
@@ -1099,6 +1214,7 @@ export class RetrievalService {
       rrfPoolSize: rrfPool.length,
       rerankApplied: rerankTracker.rerankApplied,
       rerankLatencyMs: rerankTracker.rerankLatencyMs,
+      rerankBypassReason: conditionalBypass.reason,
       maxRerankScore,
       scopedFallbackUsed,
       totalRetrievalMs,
@@ -1106,7 +1222,7 @@ export class RetrievalService {
     };
 
     this.logger.log(
-      `[RetrievalService] [Telemetry] conv=${conversationId} | decompose=${telemetryMetrics.decomposeTriggered} (skipFlag=${telemetryMetrics.decomposeSkippedByFlag}, subQ=${telemetryMetrics.subQueriesCount}, ${telemetryMetrics.decomposeLatencyMs}ms) | rerank=${telemetryMetrics.rerankApplied} (${telemetryMetrics.rerankLatencyMs}ms, maxScore=${telemetryMetrics.maxRerankScore ?? 'null'}) | fallback=${telemetryMetrics.scopedFallbackUsed} | total=${telemetryMetrics.totalRetrievalMs}ms | hits=${telemetryMetrics.resultCount}`,
+      `[RetrievalService] [Telemetry] conv=${conversationId} | decompose=${telemetryMetrics.decomposeTriggered} (skipFlag=${telemetryMetrics.decomposeSkippedByFlag}, subQ=${telemetryMetrics.subQueriesCount}, ${telemetryMetrics.decomposeLatencyMs}ms) | rerank=${telemetryMetrics.rerankApplied} (${telemetryMetrics.rerankLatencyMs}ms, maxScore=${telemetryMetrics.maxRerankScore ?? 'null'}${conditionalBypass.reason ? `, bypass=${conditionalBypass.reason}` : ''}) | fallback=${telemetryMetrics.scopedFallbackUsed} | total=${telemetryMetrics.totalRetrievalMs}ms | hits=${telemetryMetrics.resultCount}`,
     );
     onTelemetry?.(telemetryMetrics);
 
