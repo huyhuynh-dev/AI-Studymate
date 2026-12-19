@@ -1563,5 +1563,114 @@ describe('RetrievalService', () => {
         }),
       ).toEqual({ bypass: false, reason: null });
     });
+
+    it('kích hoạt shouldDecomposeQuery cho câu hỏi đa vế đã được Agent viết lại (, và ... là gì) và giữ cân bằng đa tài liệu (max 3/doc) trong multi-query diversity', async () => {
+      expect(
+        shouldDecomposeQuery(
+          'Trong tài liệu, thuật toán sắp xếp nào phân hoạch quanh Pivot, có độ phức tạp trung bình O(n log n), và độ phức tạp xấu nhất là gì?',
+        ),
+      ).toBe(true);
+      expect(
+        shouldDecomposeQuery(
+          'In the Popular Search Algorithms technical reference guide, in Code Listing 1, what index is returned if the target value is not present in the input array?',
+        ),
+      ).toBe(false);
+
+      const docPdfId = '44444444-4444-4444-8444-444444444444';
+      const docDocxId = '55555555-5555-4555-8555-555555555555';
+      const docTextId = '66666666-6666-4666-8666-666666666666';
+      const docMdId = '77777777-7777-4777-8777-777777777777';
+
+      aiServiceMock.generateObjectForFeature.mockResolvedValueOnce({
+        object: {
+          isComplex: true,
+          subQueries: [
+            {
+              semanticQuery: 'Điều kiện và độ phức tạp Binary Search',
+              keywords: ['Binary Search', 'O(log n)'],
+            },
+            {
+              semanticQuery: 'Duyệt cây nhị phân theo mức Level Order dùng Queue',
+              keywords: ['Level Order', 'Queue'],
+            },
+          ],
+        },
+      });
+
+      const makeDocChunk = (
+        id: string,
+        documentId: string,
+        fileName: string,
+        chunkIndex: number,
+        rrfScore: number,
+      ) => ({
+        id,
+        documentId,
+        fileName,
+        chunkIndex,
+        pageNumbers: [1],
+        content: `Chunk ${id} from ${fileName}`,
+        headings: [fileName],
+        chunkType: 'text',
+        hasImage: false,
+        hasTable: false,
+        bboxes: null,
+        assetsJson: [],
+        rrfScore,
+        vectorRank: chunkIndex + 1,
+        keywordRank: null,
+      });
+
+      const sq0 = [
+        makeDocChunk('pdf-1', docPdfId, 'SamplePDF.pdf', 1, 0.045),
+        makeDocChunk('pdf-2', docPdfId, 'SamplePDF.pdf', 2, 0.044),
+        makeDocChunk('pdf-3', docPdfId, 'SamplePDF.pdf', 3, 0.043),
+        makeDocChunk('pdf-4', docPdfId, 'SamplePDF.pdf', 4, 0.042),
+        makeDocChunk('pdf-5', docPdfId, 'SamplePDF.pdf', 5, 0.041),
+        makeDocChunk('docx-1', docDocxId, 'SampleDocx.docx', 1, 0.04),
+        makeDocChunk('docx-2', docDocxId, 'SampleDocx.docx', 2, 0.039),
+        makeDocChunk('docx-3', docDocxId, 'SampleDocx.docx', 3, 0.038),
+        makeDocChunk('docx-4', docDocxId, 'SampleDocx.docx', 4, 0.037),
+      ];
+      const sq1 = [
+        makeDocChunk('txt-1', docTextId, 'SampleText.txt', 6, 0.036),
+        makeDocChunk('txt-2', docTextId, 'SampleText.txt', 7, 0.035),
+        makeDocChunk('md-1', docMdId, 'SampleMarkdown.md', 33, 0.015),
+        makeDocChunk('md-2', docMdId, 'SampleMarkdown.md', 34, 0.014),
+      ];
+
+      prismaMock.$queryRaw.mockResolvedValueOnce(sq0).mockResolvedValueOnce(sq1);
+      aiServiceMock.rerankDocuments.mockImplementationOnce(
+        ({ documents }: { documents: string[] }) => ({
+          ranking: documents.map((doc, idx) => ({
+            originalIndex: idx,
+            score: doc.includes('SampleMarkdown.md')
+              ? 1.1 - idx * 0.01
+              : 5.0 - idx * 0.1,
+            document: doc,
+          })),
+        }),
+      );
+
+      const results = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery:
+          'So sánh Binary Search và phép duyệt Level Order trên cây nhị phân trong tài liệu?',
+        keywords: ['Binary Search', 'Level Order'],
+        topK: 8,
+      });
+
+      expect(results).toHaveLength(10);
+      expect(results.some((r) => r.fileName === 'SampleMarkdown.md')).toBe(
+        true,
+      );
+      expect(
+        results.filter((r) => r.fileName === 'SamplePDF.pdf').length,
+      ).toBeLessThanOrEqual(3);
+      expect(
+        results.filter((r) => r.fileName === 'SampleDocx.docx').length,
+      ).toBeLessThanOrEqual(3);
+    });
   });
 });

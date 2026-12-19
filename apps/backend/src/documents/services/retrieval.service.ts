@@ -28,8 +28,11 @@ const COMPLEX_QUERY_HINT_REGEX =
   /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|thỏa mãn cả|đáp ứng cả|compare|versus|vs|difference|neither|synthesis|satisfies both|meets both|and which|and how|and what)(?=$|[\s,.;:!?()[\]"'“”])/iu;
 const MULTI_CLAUSE_CONNECTOR_REGEX =
   /(?:^|[\s,;])(và cho biết|và giải thích|cũng như|ngoài ra|bên cạnh đó|while also)(?=$|[\s,;])/iu;
+const MULTI_CLAUSE_TAIL_QUESTION_REGEX =
+  /,\s*(?:và|and)\s+(?:[^?.!]{0,60}(?:là\s+gì|là\s+bao\s+nhiêu|như\s+thế\s+nào|độ\s+phức\s+tạp|kết\s+quả|ưu\s*nhược)|(?:what|how|which|why|when)\b)/iu;
 const MULTI_CONSTRAINT_PAIR_REGEX =
   /(?:vừa\s+[^?.!]{2,60}\s+vừa|both\s+[^?.!]{2,50}\s+and)/iu;
+const MAX_CHUNKS_PER_DOC_IN_DIVERSE_TOPK = 3;
 
 export function isMultiQueryDiversityEnabled(override?: boolean): boolean {
   if (typeof override === 'boolean') {
@@ -113,7 +116,11 @@ export function shouldDecomposeQuery(semanticQuery: string): boolean {
     return true;
   }
 
-  if (trimmed.length >= 70 && MULTI_CLAUSE_CONNECTOR_REGEX.test(trimmed)) {
+  if (
+    trimmed.length >= 70 &&
+    (MULTI_CLAUSE_CONNECTOR_REGEX.test(trimmed) ||
+      MULTI_CLAUSE_TAIL_QUESTION_REGEX.test(trimmed))
+  ) {
     return true;
   }
 
@@ -1538,6 +1545,7 @@ export class RetrievalService {
     perSubQueryTopIds: string[][],
     topK: number,
     slotsPerSubQuery = MULTI_QUERY_SLOTS_PER_SUBQUERY,
+    maxPerDoc = MAX_CHUNKS_PER_DOC_IN_DIVERSE_TOPK,
   ): RetrievedChunk[] {
     if (
       orderedCandidates.length <= topK ||
@@ -1548,8 +1556,23 @@ export class RetrievalService {
 
     const selected: RetrievedChunk[] = [];
     const selectedIds = new Set<string>();
+    const docCounts = new Map<string, number>();
 
-    // Bước 1: Đảm bảo mỗi sub-query giữ được tối đa `slotsPerSubQuery` ứng viên tốt nhất của nhánh đó
+    const trySelect = (candidate: RetrievedChunk, enforceDocCap: boolean) => {
+      if (selected.length >= topK || selectedIds.has(candidate.id)) {
+        return false;
+      }
+      const docCount = docCounts.get(candidate.documentId) ?? 0;
+      if (enforceDocCap && docCount >= maxPerDoc) {
+        return false;
+      }
+      selected.push(candidate);
+      selectedIds.add(candidate.id);
+      docCounts.set(candidate.documentId, docCount + 1);
+      return true;
+    };
+
+    // Bước 1: Luôn bảo toàn tối đa `slotsPerSubQuery` ứng viên tốt nhất của mỗi sub-query (không bị chặn bởi giới hạn tài liệu)
     for (const subQueryIds of perSubQueryTopIds) {
       if (subQueryIds.length === 0 || selected.length >= topK) {
         continue;
@@ -1560,23 +1583,26 @@ export class RetrievalService {
         if (selected.length >= topK || taken >= slotsPerSubQuery) {
           break;
         }
-        if (subQueryIdSet.has(candidate.id) && !selectedIds.has(candidate.id)) {
-          selected.push(candidate);
-          selectedIds.add(candidate.id);
+        if (subQueryIdSet.has(candidate.id) && trySelect(candidate, false)) {
           taken++;
         }
       }
     }
 
-    // Bước 2: Lấp đầy phần còn lại theo đúng thứ tự tổng thể (Rerank hoặc RRF)
+    // Bước 2: Lấp đầy phần còn lại theo thứ tự tổng thể trong khi giữ cân bằng đa tài liệu (`maxPerDoc`)
     for (const candidate of orderedCandidates) {
       if (selected.length >= topK) {
         break;
       }
-      if (!selectedIds.has(candidate.id)) {
-        selected.push(candidate);
-        selectedIds.add(candidate.id);
+      trySelect(candidate, true);
+    }
+
+    // Bước 3: Nới lỏng giới hạn tài liệu nếu chưa đủ `topK` (vd phiên chỉ có 1-2 tài liệu)
+    for (const candidate of orderedCandidates) {
+      if (selected.length >= topK) {
+        break;
       }
+      trySelect(candidate, false);
     }
 
     // Sắp xếp lại tập cuối theo rerankScore (nếu có) hoặc giữ nguyên thứ tự RRF ban đầu

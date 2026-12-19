@@ -9,6 +9,7 @@ describe('QUERY_DECOMPOSE_SYSTEM_PROMPT', () => {
     expect(QUERY_DECOMPOSE_SYSTEM_PROMPT).toContain(
       'multi-constraint inference',
     );
+    expect(QUERY_DECOMPOSE_SYSTEM_PROMPT).toContain('split by SUBJECT');
     expect(QUERY_DECOMPOSE_SYSTEM_PROMPT).toContain('<examples>');
     const userPrompt = queryDecomposePrompt.renderUser({
       semanticQuery: 'Thuật toán nào vừa A vừa B?',
