@@ -161,3 +161,13 @@ export type WebSourceCache = Prisma.WebSourceCacheModel
  * 
  */
 export type ChatMediaAsset = Prisma.ChatMediaAssetModel
+/**
+ * Model CanvasArtifact
+ * 
+ */
+export type CanvasArtifact = Prisma.CanvasArtifactModel
+/**
+ * Model CanvasArtifactVersion
+ * 
+ */
+export type CanvasArtifactVersion = Prisma.CanvasArtifactVersionModel

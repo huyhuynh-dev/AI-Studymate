@@ -52,4 +52,34 @@ describe('PdfExportService', () => {
     expect(html).not.toContain('position: fixed');
     expect(html).toContain('margin: 18mm 15mm 24mm 15mm');
   });
+
+  it('xuất đúng divider, mathBlock, inline math và diagram (Mermaid) sang HTML PDF', () => {
+    const html = service.convertBlockNoteToHtml('Tài liệu từ Canvas', [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Độ phức tạp là ' },
+          { type: 'math', content: 'O(\\log n)' },
+        ],
+      },
+      {
+        type: 'mathBlock',
+        content: 'T(n) = T(n/2) + O(1)',
+      },
+      {
+        type: 'divider',
+      },
+      {
+        type: 'diagram',
+        content: 'flowchart TD\n  A["Start"] --> B["End"]',
+      },
+    ]);
+
+    expect(html).toContain('doc-inline-math');
+    expect(html).toContain('doc-math-block');
+    expect(html).toContain('T(n) = T(n/2) + O(1)');
+    expect(html).toContain('<hr');
+    expect(html).toContain('doc-diagram-block');
+    expect(html).toContain('Sơ đồ Mermaid');
+  });
 });

@@ -27,6 +27,7 @@ import { parseBackgroundJobCompletionMessage } from "../utils/job-completion-car
 import { AgentActivityGroup } from "./AgentActivityGroup";
 import { ArtifactActionCard } from "./ArtifactActionCard";
 import { AskUserQuestionCard } from "./AskUserQuestionCard";
+import { CanvasArtifactCard } from "./canvas/CanvasArtifactCard";
 import { ChatImageViewer } from "./ChatImageViewer";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { MermaidDiagramBlock } from "./MermaidDiagramBlock";
@@ -55,6 +56,12 @@ interface AiMessageProps {
   onOpenSummary?: (summaryId: string) => void;
   onOpenFlashcardDeck?: (deckId: string) => void;
   onOpenQuiz?: (quizId: string) => void;
+  onOpenCanvas?: (artifactId: string) => void;
+  onPromoteToCanvas?: (payload: {
+    messageId: string;
+    title: string;
+    content: string;
+  }) => void;
 }
 
 const MUTATION_TOOLS = new Set([
@@ -84,6 +91,8 @@ export const AiMessage = React.memo(function AiMessage({
   onOpenSummary,
   onOpenFlashcardDeck,
   onOpenQuiz,
+  onOpenCanvas,
+  onPromoteToCanvas,
 }: AiMessageProps) {
   const { focusDocumentReviewBanner } = useWordAgent();
   const { activePopover, activeCitationKey, openPopover, closePopover } =
@@ -499,6 +508,79 @@ export const AiMessage = React.memo(function AiMessage({
               );
             }
 
+            if (toolName === "manageCanvas") {
+              const state: string = part.state || "input-available";
+              const out =
+                part.output && typeof part.output === "object"
+                  ? (part.output as Record<string, unknown>)
+                  : undefined;
+              const inp =
+                part.input && typeof part.input === "object"
+                  ? (part.input as Record<string, unknown>)
+                  : undefined;
+              const action = String(out?.action ?? inp?.action ?? "create");
+              if (action === "get") {
+                return null;
+              }
+              const status =
+                state === "input-streaming" || state === "input-available"
+                  ? "running"
+                  : state === "output-error" || out?.ok === false
+                    ? "error"
+                    : "ready";
+              const rawKind = String(out?.kind ?? inp?.kind ?? "document");
+              const kind =
+                rawKind === "code" ||
+                rawKind === "html" ||
+                rawKind === "svg" ||
+                rawKind === "mermaid"
+                  ? rawKind
+                  : "document";
+              return (
+                <CanvasArtifactCard
+                  key={part.toolCallId || originalIndex}
+                  artifactId={
+                    typeof out?.artifactId === "string"
+                      ? out.artifactId
+                      : typeof inp?.artifactId === "string"
+                        ? inp.artifactId
+                        : undefined
+                  }
+                  title={String(out?.title ?? inp?.title ?? "Canvas mới")}
+                  kind={kind}
+                  language={
+                    typeof out?.language === "string"
+                      ? out.language
+                      : typeof inp?.language === "string"
+                        ? inp.language
+                        : null
+                  }
+                  versionNumber={
+                    typeof out?.versionNumber === "number"
+                      ? out.versionNumber
+                      : undefined
+                  }
+                  changeSummary={
+                    typeof out?.changeSummary === "string"
+                      ? out.changeSummary
+                      : typeof inp?.changeSummary === "string"
+                        ? inp.changeSummary
+                        : null
+                  }
+                  previewSnippet={
+                    typeof out?.previewSnippet === "string"
+                      ? out.previewSnippet
+                      : undefined
+                  }
+                  status={status}
+                  errorMessage={
+                    typeof out?.message === "string" ? out.message : undefined
+                  }
+                  onOpenCanvas={onOpenCanvas}
+                />
+              );
+            }
+
             if (WORD_TOOLS.has(toolName)) {
               return (
                 <WordToolStatusCard
@@ -654,6 +736,25 @@ export const AiMessage = React.memo(function AiMessage({
         alwaysVisible={isLastAssistantMessage}
         sourcesCount={allCitedList.length || assetsList.length}
         isSourcesOpen={isSourcesDrawerOpen}
+        onOpenInCanvas={
+          onPromoteToCanvas && !isStreaming && fullText.trim().length >= 280
+            ? () => {
+                const firstLine = String(fullText)
+                  .split("\n")
+                  .map((line: string) => line.replace(/^#+\s*/, "").trim())
+                  .find((line: string) => line.length > 0);
+                const derivedTitle = (firstLine || "Bản nháp từ trò chuyện").slice(
+                  0,
+                  80,
+                );
+                onPromoteToCanvas({
+                  messageId: message.id,
+                  title: derivedTitle,
+                  content: fullText,
+                });
+              }
+            : undefined
+        }
         onToggleSources={() => {
           if (isSourcesDrawerOpen) {
             closePopover("sources-drawer");

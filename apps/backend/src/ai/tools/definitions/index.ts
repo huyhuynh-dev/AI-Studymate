@@ -6,3 +6,4 @@ export * from './quiz/index.js';
 export * from './web/index.js';
 export * from './superdoc/index.js';
 export * from './mutations/index.js';
+export * from './canvas/index.js';

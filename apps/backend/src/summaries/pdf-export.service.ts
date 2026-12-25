@@ -446,6 +446,25 @@ export class PdfExportService {
                         : '';
                 return `<pre class="doc-code"><code class="language-${lang}">${this.escapeHtml(codeText)}</code></pre>${childrenHtml}`;
             }
+            case 'divider': {
+                return `<hr style="border:0;border-top:1px solid #CBD5E1;margin:18px 0;" />${childrenHtml}`;
+            }
+            case 'mathBlock': {
+                const mathText = Array.isArray(block?.content)
+                    ? block.content.map((c: any) => c?.text || c || '').join('')
+                    : typeof block?.content === 'string'
+                        ? block.content
+                        : '';
+                return `<div class="doc-math-block" style="margin:12px 0;padding:12px 16px;border-left:3.5px solid #4F46E5;background:#F8FAFC;border-radius:8px;font-family:'Cambria Math','Times New Roman',serif;font-size:14px;color:#0F172A;white-space:pre-wrap;">${this.escapeHtml(mathText)}</div>${childrenHtml}`;
+            }
+            case 'diagram': {
+                const diagramText = Array.isArray(block?.content)
+                    ? block.content.map((c: any) => c?.text || c || '').join('')
+                    : typeof block?.content === 'string'
+                        ? block.content
+                        : '';
+                return `<div class="doc-diagram-block" style="margin:12px 0;border:1px solid #CBD5E1;border-radius:8px;overflow:hidden;"><div style="padding:6px 12px;background:#EEF2FF;color:#4338CA;font-size:11px;font-weight:700;">Sơ đồ Mermaid</div><pre class="doc-code" style="margin:0;border-radius:0;"><code class="language-mermaid">${this.escapeHtml(diagramText)}</code></pre></div>${childrenHtml}`;
+            }
             case 'table': {
                 const rows = block?.content?.rows || block?.rows;
                 if (!Array.isArray(rows) || rows.length === 0) {
@@ -514,6 +533,12 @@ export class PdfExportService {
             return content
                 .map((item) => {
                     if (typeof item === 'string') return this.escapeHtml(item);
+                    if (item?.type === 'math') {
+                        const expr = this.escapeHtml(
+                            typeof item.content === 'string' ? item.content : String(item.text || ''),
+                        );
+                        return `<span class="doc-inline-math" style="font-family:'Cambria Math','Times New Roman',serif;background:#F1F5F9;padding:1px 5px;border-radius:4px;">${expr}</span>`;
+                    }
                     if (item?.type === 'link') {
                         const linkText = this.renderInlineContent(item.content) || this.escapeHtml(item.href || '#');
                         return `<a href="${this.escapeHtml(item.href || '#')}" target="_blank">${linkText}</a>`;

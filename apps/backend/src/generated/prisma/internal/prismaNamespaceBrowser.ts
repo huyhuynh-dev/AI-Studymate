@@ -74,7 +74,9 @@ export const ModelName = {
   AgentTrace: 'AgentTrace',
   UserWorkspaceState: 'UserWorkspaceState',
   WebSourceCache: 'WebSourceCache',
-  ChatMediaAsset: 'ChatMediaAsset'
+  ChatMediaAsset: 'ChatMediaAsset',
+  CanvasArtifact: 'CanvasArtifact',
+  CanvasArtifactVersion: 'CanvasArtifactVersion'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -539,6 +541,38 @@ export const ChatMediaAssetScalarFieldEnum = {
 } as const
 
 export type ChatMediaAssetScalarFieldEnum = (typeof ChatMediaAssetScalarFieldEnum)[keyof typeof ChatMediaAssetScalarFieldEnum]
+
+
+export const CanvasArtifactScalarFieldEnum = {
+  id: 'id',
+  conversation_id: 'conversation_id',
+  chat_session_id: 'chat_session_id',
+  user_id: 'user_id',
+  source_message_id: 'source_message_id',
+  title: 'title',
+  kind: 'kind',
+  language: 'language',
+  current_version_number: 'current_version_number',
+  linked_summary_id: 'linked_summary_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type CanvasArtifactScalarFieldEnum = (typeof CanvasArtifactScalarFieldEnum)[keyof typeof CanvasArtifactScalarFieldEnum]
+
+
+export const CanvasArtifactVersionScalarFieldEnum = {
+  id: 'id',
+  artifact_id: 'artifact_id',
+  version_number: 'version_number',
+  author_type: 'author_type',
+  content_markdown: 'content_markdown',
+  content_json: 'content_json',
+  change_summary: 'change_summary',
+  created_at: 'created_at'
+} as const
+
+export type CanvasArtifactVersionScalarFieldEnum = (typeof CanvasArtifactVersionScalarFieldEnum)[keyof typeof CanvasArtifactVersionScalarFieldEnum]
 
 
 export const SortOrder = {

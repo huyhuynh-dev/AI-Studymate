@@ -234,6 +234,16 @@ export const SandboxedHtmlBlock = React.memo(function SandboxedHtmlBlock({
             srcDoc={srcDoc}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
+            onLoad={() => {
+              const el = inlineIframeRef.current;
+              const w = el ? Math.round(el.getBoundingClientRect().width) : 0;
+              if (el && w > 0) {
+                el.contentWindow?.postMessage(
+                  { type: "studymate:host-width", width: w },
+                  "*",
+                );
+              }
+            }}
             style={{ height: `${frameHeight}px` }}
             className="mx-auto block w-full border-0 bg-white dark:bg-[#0D1017]"
           />
@@ -264,6 +274,16 @@ export const SandboxedHtmlBlock = React.memo(function SandboxedHtmlBlock({
                 srcDoc={modalSrcDoc}
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
+                onLoad={() => {
+                  const el = modalIframeRef.current;
+                  const w = el ? Math.round(el.getBoundingClientRect().width) : 0;
+                  if (el && w > 0) {
+                    el.contentWindow?.postMessage(
+                      { type: "studymate:host-width", width: w },
+                      "*",
+                    );
+                  }
+                }}
                 className="block h-full w-full border-0"
               />
             ) : null}

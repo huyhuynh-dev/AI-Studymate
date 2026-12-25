@@ -80,6 +80,10 @@ import {
   manageQuizInputSchema,
   manageWorkspaceAndJobsInputSchema,
 } from './definitions/mutations/index.js';
+import {
+  createManageCanvasTool,
+  manageCanvasInputSchema,
+} from './definitions/canvas/index.js';
 
 export class ChatSessionToolTracker implements ToolCallTracker {
   private readonly collectedChunkIds = new Set<string>();
@@ -503,6 +507,11 @@ export class ToolRegistryService {
           'Điều hướng giao diện, cập nhật cài đặt, hoàn tác hành động và quản lý tác vụ nền',
         inputSchema: manageWorkspaceAndJobsInputSchema,
       }),
+      manageCanvas: tool({
+        description:
+          'Tạo, đọc hoặc cập nhật Canvas artifact (văn bản dài, mã nguồn, HTML/CSS/JS tương tác, SVG, Mermaid) kèm lịch sử phiên bản',
+        inputSchema: manageCanvasInputSchema,
+      }),
     };
   }
 
@@ -711,6 +720,13 @@ export class ToolRegistryService {
     if (callbacks?.onManageEditableDocument) {
       tools.manageEditableDocument = createManageEditableDocumentTool(
         callbacks.onManageEditableDocument,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onManageCanvas) {
+      tools.manageCanvas = createManageCanvasTool(
+        callbacks.onManageCanvas,
         tracker,
       );
     }

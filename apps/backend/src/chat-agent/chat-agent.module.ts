@@ -18,6 +18,7 @@ import { DeckFlashcardModule } from '../deck-flashcard/deck-flashcard.module.js'
 import { QuizModule } from '../quiz/quiz.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { StorageModule } from '../storage/storage.module.js';
+import { CanvasArtifactsModule } from '../canvas-artifacts/canvas-artifacts.module.js';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { StorageModule } from '../storage/storage.module.js';
     QuizModule,
     UsersModule,
     StorageModule,
+    CanvasArtifactsModule,
   ],
   providers: [
     ChatAgentService,

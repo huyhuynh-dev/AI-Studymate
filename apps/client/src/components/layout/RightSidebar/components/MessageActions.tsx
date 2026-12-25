@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   Copy,
+  PanelRightOpen,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
@@ -18,6 +19,8 @@ interface MessageActionsProps {
   sourcesCount?: number;
   isSourcesOpen?: boolean;
   onToggleSources?: () => void;
+  /** Tùy chọn mở nhanh nội dung tin nhắn dài sang không gian làm việc Canvas */
+  onOpenInCanvas?: () => void;
 }
 
 const ghostBtnBase =
@@ -29,6 +32,7 @@ export function MessageActions({
   sourcesCount = 0,
   isSourcesOpen = false,
   onToggleSources,
+  onOpenInCanvas,
 }: MessageActionsProps) {
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
@@ -114,6 +118,19 @@ export function MessageActions({
       >
         <ThumbsDown aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
+
+      {onOpenInCanvas && (
+        <button
+          type="button"
+          onClick={onOpenInCanvas}
+          title="Mở nội dung này trong Canvas để chỉnh sửa tách biệt"
+          aria-label="Mở nội dung trong Canvas"
+          className={`${ghostBtnBase} text-[#4F46E5] dark:text-[#A5B4FC] hover:bg-[#EEF2FF] dark:hover:bg-indigo-500/15 hover:text-[#4338CA] dark:hover:text-[#C7D2FE]`}
+        >
+          <PanelRightOpen aria-hidden="true" className="h-3.5 w-3.5" />
+          <span>Mở Canvas</span>
+        </button>
+      )}
 
       {sourcesCount > 0 && onToggleSources && (
         <>

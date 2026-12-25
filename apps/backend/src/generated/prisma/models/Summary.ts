@@ -216,6 +216,7 @@ export type SummaryWhereInput = {
   updated_at?: Prisma.DateTimeFilter<"Summary"> | Date | string
   conversation?: Prisma.XOR<Prisma.ConversationScalarRelationFilter, Prisma.ConversationWhereInput>
   document?: Prisma.XOR<Prisma.DocumentNullableScalarRelationFilter, Prisma.DocumentWhereInput> | null
+  canvas_artifacts?: Prisma.CanvasArtifactListRelationFilter
 }
 
 export type SummaryOrderByWithRelationInput = {
@@ -231,6 +232,7 @@ export type SummaryOrderByWithRelationInput = {
   updated_at?: Prisma.SortOrder
   conversation?: Prisma.ConversationOrderByWithRelationInput
   document?: Prisma.DocumentOrderByWithRelationInput
+  canvas_artifacts?: Prisma.CanvasArtifactOrderByRelationAggregateInput
 }
 
 export type SummaryWhereUniqueInput = Prisma.AtLeast<{
@@ -249,6 +251,7 @@ export type SummaryWhereUniqueInput = Prisma.AtLeast<{
   updated_at?: Prisma.DateTimeFilter<"Summary"> | Date | string
   conversation?: Prisma.XOR<Prisma.ConversationScalarRelationFilter, Prisma.ConversationWhereInput>
   document?: Prisma.XOR<Prisma.DocumentNullableScalarRelationFilter, Prisma.DocumentWhereInput> | null
+  canvas_artifacts?: Prisma.CanvasArtifactListRelationFilter
 }, "id">
 
 export type SummaryOrderByWithAggregationInput = {
@@ -294,6 +297,7 @@ export type SummaryCreateInput = {
   updated_at?: Date | string
   conversation: Prisma.ConversationCreateNestedOneWithoutSummariesInput
   document?: Prisma.DocumentCreateNestedOneWithoutSummariesInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutLinked_summaryInput
 }
 
 export type SummaryUncheckedCreateInput = {
@@ -307,6 +311,7 @@ export type SummaryUncheckedCreateInput = {
   pdf_storage_key?: string | null
   created_at?: Date | string
   updated_at?: Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutLinked_summaryInput
 }
 
 export type SummaryUpdateInput = {
@@ -320,6 +325,7 @@ export type SummaryUpdateInput = {
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   conversation?: Prisma.ConversationUpdateOneRequiredWithoutSummariesNestedInput
   document?: Prisma.DocumentUpdateOneWithoutSummariesNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutLinked_summaryNestedInput
 }
 
 export type SummaryUncheckedUpdateInput = {
@@ -333,6 +339,7 @@ export type SummaryUncheckedUpdateInput = {
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutLinked_summaryNestedInput
 }
 
 export type SummaryCreateManyInput = {
@@ -415,6 +422,11 @@ export type SummaryMinOrderByAggregateInput = {
   pdf_storage_key?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+}
+
+export type SummaryNullableScalarRelationFilter = {
+  is?: Prisma.SummaryWhereInput | null
+  isNot?: Prisma.SummaryWhereInput | null
 }
 
 export type SummaryCreateNestedManyWithoutConversationInput = {
@@ -501,6 +513,22 @@ export type SummaryUncheckedUpdateManyWithoutDocumentNestedInput = {
   deleteMany?: Prisma.SummaryScalarWhereInput | Prisma.SummaryScalarWhereInput[]
 }
 
+export type SummaryCreateNestedOneWithoutCanvas_artifactsInput = {
+  create?: Prisma.XOR<Prisma.SummaryCreateWithoutCanvas_artifactsInput, Prisma.SummaryUncheckedCreateWithoutCanvas_artifactsInput>
+  connectOrCreate?: Prisma.SummaryCreateOrConnectWithoutCanvas_artifactsInput
+  connect?: Prisma.SummaryWhereUniqueInput
+}
+
+export type SummaryUpdateOneWithoutCanvas_artifactsNestedInput = {
+  create?: Prisma.XOR<Prisma.SummaryCreateWithoutCanvas_artifactsInput, Prisma.SummaryUncheckedCreateWithoutCanvas_artifactsInput>
+  connectOrCreate?: Prisma.SummaryCreateOrConnectWithoutCanvas_artifactsInput
+  upsert?: Prisma.SummaryUpsertWithoutCanvas_artifactsInput
+  disconnect?: Prisma.SummaryWhereInput | boolean
+  delete?: Prisma.SummaryWhereInput | boolean
+  connect?: Prisma.SummaryWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.SummaryUpdateToOneWithWhereWithoutCanvas_artifactsInput, Prisma.SummaryUpdateWithoutCanvas_artifactsInput>, Prisma.SummaryUncheckedUpdateWithoutCanvas_artifactsInput>
+}
+
 export type SummaryCreateWithoutConversationInput = {
   id?: string
   source?: string
@@ -511,6 +539,7 @@ export type SummaryCreateWithoutConversationInput = {
   created_at?: Date | string
   updated_at?: Date | string
   document?: Prisma.DocumentCreateNestedOneWithoutSummariesInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutLinked_summaryInput
 }
 
 export type SummaryUncheckedCreateWithoutConversationInput = {
@@ -523,6 +552,7 @@ export type SummaryUncheckedCreateWithoutConversationInput = {
   pdf_storage_key?: string | null
   created_at?: Date | string
   updated_at?: Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutLinked_summaryInput
 }
 
 export type SummaryCreateOrConnectWithoutConversationInput = {
@@ -577,6 +607,7 @@ export type SummaryCreateWithoutDocumentInput = {
   created_at?: Date | string
   updated_at?: Date | string
   conversation: Prisma.ConversationCreateNestedOneWithoutSummariesInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutLinked_summaryInput
 }
 
 export type SummaryUncheckedCreateWithoutDocumentInput = {
@@ -589,6 +620,7 @@ export type SummaryUncheckedCreateWithoutDocumentInput = {
   pdf_storage_key?: string | null
   created_at?: Date | string
   updated_at?: Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutLinked_summaryInput
 }
 
 export type SummaryCreateOrConnectWithoutDocumentInput = {
@@ -617,6 +649,74 @@ export type SummaryUpdateManyWithWhereWithoutDocumentInput = {
   data: Prisma.XOR<Prisma.SummaryUpdateManyMutationInput, Prisma.SummaryUncheckedUpdateManyWithoutDocumentInput>
 }
 
+export type SummaryCreateWithoutCanvas_artifactsInput = {
+  id?: string
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  title: string
+  content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  pdf_storage_key?: string | null
+  created_at?: Date | string
+  updated_at?: Date | string
+  conversation: Prisma.ConversationCreateNestedOneWithoutSummariesInput
+  document?: Prisma.DocumentCreateNestedOneWithoutSummariesInput
+}
+
+export type SummaryUncheckedCreateWithoutCanvas_artifactsInput = {
+  id?: string
+  conversation_id: string
+  document_id?: string | null
+  source?: string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  title: string
+  content_json: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  pdf_storage_key?: string | null
+  created_at?: Date | string
+  updated_at?: Date | string
+}
+
+export type SummaryCreateOrConnectWithoutCanvas_artifactsInput = {
+  where: Prisma.SummaryWhereUniqueInput
+  create: Prisma.XOR<Prisma.SummaryCreateWithoutCanvas_artifactsInput, Prisma.SummaryUncheckedCreateWithoutCanvas_artifactsInput>
+}
+
+export type SummaryUpsertWithoutCanvas_artifactsInput = {
+  update: Prisma.XOR<Prisma.SummaryUpdateWithoutCanvas_artifactsInput, Prisma.SummaryUncheckedUpdateWithoutCanvas_artifactsInput>
+  create: Prisma.XOR<Prisma.SummaryCreateWithoutCanvas_artifactsInput, Prisma.SummaryUncheckedCreateWithoutCanvas_artifactsInput>
+  where?: Prisma.SummaryWhereInput
+}
+
+export type SummaryUpdateToOneWithWhereWithoutCanvas_artifactsInput = {
+  where?: Prisma.SummaryWhereInput
+  data: Prisma.XOR<Prisma.SummaryUpdateWithoutCanvas_artifactsInput, Prisma.SummaryUncheckedUpdateWithoutCanvas_artifactsInput>
+}
+
+export type SummaryUpdateWithoutCanvas_artifactsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  conversation?: Prisma.ConversationUpdateOneRequiredWithoutSummariesNestedInput
+  document?: Prisma.DocumentUpdateOneWithoutSummariesNestedInput
+}
+
+export type SummaryUncheckedUpdateWithoutCanvas_artifactsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
+  document_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  source_meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  content_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type SummaryCreateManyConversationInput = {
   id?: string
   document_id?: string | null
@@ -639,6 +739,7 @@ export type SummaryUpdateWithoutConversationInput = {
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   document?: Prisma.DocumentUpdateOneWithoutSummariesNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutLinked_summaryNestedInput
 }
 
 export type SummaryUncheckedUpdateWithoutConversationInput = {
@@ -651,6 +752,7 @@ export type SummaryUncheckedUpdateWithoutConversationInput = {
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutLinked_summaryNestedInput
 }
 
 export type SummaryUncheckedUpdateManyWithoutConversationInput = {
@@ -687,6 +789,7 @@ export type SummaryUpdateWithoutDocumentInput = {
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   conversation?: Prisma.ConversationUpdateOneRequiredWithoutSummariesNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutLinked_summaryNestedInput
 }
 
 export type SummaryUncheckedUpdateWithoutDocumentInput = {
@@ -699,6 +802,7 @@ export type SummaryUncheckedUpdateWithoutDocumentInput = {
   pdf_storage_key?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutLinked_summaryNestedInput
 }
 
 export type SummaryUncheckedUpdateManyWithoutDocumentInput = {
@@ -714,6 +818,35 @@ export type SummaryUncheckedUpdateManyWithoutDocumentInput = {
 }
 
 
+/**
+ * Count Type SummaryCountOutputType
+ */
+
+export type SummaryCountOutputType = {
+  canvas_artifacts: number
+}
+
+export type SummaryCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  canvas_artifacts?: boolean | SummaryCountOutputTypeCountCanvas_artifactsArgs
+}
+
+/**
+ * SummaryCountOutputType without action
+ */
+export type SummaryCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SummaryCountOutputType
+   */
+  select?: Prisma.SummaryCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * SummaryCountOutputType without action
+ */
+export type SummaryCountOutputTypeCountCanvas_artifactsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CanvasArtifactWhereInput
+}
+
 
 export type SummarySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -728,6 +861,8 @@ export type SummarySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   updated_at?: boolean
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
   document?: boolean | Prisma.Summary$documentArgs<ExtArgs>
+  canvas_artifacts?: boolean | Prisma.Summary$canvas_artifactsArgs<ExtArgs>
+  _count?: boolean | Prisma.SummaryCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["summary"]>
 
 export type SummarySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -777,6 +912,8 @@ export type SummaryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
 export type SummaryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
   document?: boolean | Prisma.Summary$documentArgs<ExtArgs>
+  canvas_artifacts?: boolean | Prisma.Summary$canvas_artifactsArgs<ExtArgs>
+  _count?: boolean | Prisma.SummaryCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type SummaryIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
@@ -792,6 +929,7 @@ export type $SummaryPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
   objects: {
     conversation: Prisma.$ConversationPayload<ExtArgs>
     document: Prisma.$DocumentPayload<ExtArgs> | null
+    canvas_artifacts: Prisma.$CanvasArtifactPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1200,6 +1338,7 @@ export interface Prisma__SummaryClient<T, Null = never, ExtArgs extends runtime.
   readonly [Symbol.toStringTag]: "PrismaPromise"
   conversation<T extends Prisma.ConversationDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConversationDefaultArgs<ExtArgs>>): Prisma.Prisma__ConversationClient<runtime.Types.Result.GetResult<Prisma.$ConversationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   document<T extends Prisma.Summary$documentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Summary$documentArgs<ExtArgs>>): Prisma.Prisma__DocumentClient<runtime.Types.Result.GetResult<Prisma.$DocumentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  canvas_artifacts<T extends Prisma.Summary$canvas_artifactsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Summary$canvas_artifactsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CanvasArtifactPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1656,6 +1795,30 @@ export type Summary$documentArgs<ExtArgs extends runtime.Types.Extensions.Intern
    */
   include?: Prisma.DocumentInclude<ExtArgs> | null
   where?: Prisma.DocumentWhereInput
+}
+
+/**
+ * Summary.canvas_artifacts
+ */
+export type Summary$canvas_artifactsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CanvasArtifact
+   */
+  select?: Prisma.CanvasArtifactSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CanvasArtifact
+   */
+  omit?: Prisma.CanvasArtifactOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CanvasArtifactInclude<ExtArgs> | null
+  where?: Prisma.CanvasArtifactWhereInput
+  orderBy?: Prisma.CanvasArtifactOrderByWithRelationInput | Prisma.CanvasArtifactOrderByWithRelationInput[]
+  cursor?: Prisma.CanvasArtifactWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CanvasArtifactScalarFieldEnum | Prisma.CanvasArtifactScalarFieldEnum[]
 }
 
 /**

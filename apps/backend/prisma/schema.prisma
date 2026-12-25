@@ -99,6 +99,7 @@ model User {
   agent_jobs         AgentBackgroundJob[]
   agent_traces       AgentTrace[]
   chat_media_assets  ChatMediaAsset[]
+  canvas_artifacts   CanvasArtifact[]
   workspace_state    UserWorkspaceState?
 
   @@map("users")
@@ -138,6 +139,7 @@ model Conversation {
   flashcard_decks   FlashcardDeck[]
   quizzes           Quiz[]
   chat_media_assets ChatMediaAsset[]
+  canvas_artifacts  CanvasArtifact[]
 
   @@map("conversations")
 }
@@ -397,8 +399,9 @@ model ChatSession {
   title           String   @db.VarChar(255)
   created_at      DateTime @default(now()) @db.Timestamptz(6)
 
-  conversation Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
-  messages     Message[]
+  conversation     Conversation     @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  messages         Message[]
+  canvas_artifacts CanvasArtifact[]
 
   @@index([conversation_id])
   @@map("chat_sessions")
@@ -430,8 +433,9 @@ model Summary {
   created_at      DateTime @default(now()) @db.Timestamptz(6)
   updated_at      DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
-  conversation Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
-  document     Document?    @relation(fields: [document_id], references: [id], onDelete: SetNull)
+  conversation     Conversation     @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  document         Document?        @relation(fields: [document_id], references: [id], onDelete: SetNull)
+  canvas_artifacts CanvasArtifact[]
 
   @@index([conversation_id])
   @@index([conversation_id, source])
@@ -656,4 +660,47 @@ model ChatMediaAsset {
 
   @@index([user_id, conversation_id], map: "idx_chat_media_assets_user_conv")
   @@map("chat_media_assets")
+}
+
+model CanvasArtifact {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id        String   @db.Uuid
+  chat_session_id        String?  @db.Uuid
+  user_id                String   @db.Uuid
+  source_message_id      String?  @db.VarChar(255)
+  title                  String   @db.VarChar(255)
+  kind                   String   @db.VarChar(30) // 'document' | 'code' | 'html' | 'svg' | 'mermaid'
+  language               String?  @db.VarChar(40)
+  current_version_number Int      @default(1)
+  linked_summary_id      String?  @db.Uuid
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  conversation   Conversation            @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  chat_session   ChatSession?            @relation(fields: [chat_session_id], references: [id], onDelete: SetNull)
+  user           User                    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  linked_summary Summary?                @relation(fields: [linked_summary_id], references: [id], onDelete: SetNull)
+  versions       CanvasArtifactVersion[]
+
+  @@index([conversation_id, updated_at(sort: Desc)], map: "idx_canvas_artifacts_conv_updated")
+  @@index([chat_session_id], map: "idx_canvas_artifacts_session")
+  @@index([user_id], map: "idx_canvas_artifacts_user")
+  @@map("canvas_artifacts")
+}
+
+model CanvasArtifactVersion {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  artifact_id     String   @db.Uuid
+  version_number  Int
+  author_type     String   @db.VarChar(16) // 'ai' | 'user'
+  content_markdown String? @db.Text
+  content_json    Json?    @db.JsonB
+  change_summary  String?  @db.VarChar(500)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  artifact CanvasArtifact @relation(fields: [artifact_id], references: [id], onDelete: Cascade)
+
+  @@unique([artifact_id, version_number], map: "uq_canvas_artifact_version")
+  @@index([artifact_id, version_number(sort: Desc)], map: "idx_canvas_artifact_versions_art_ver")
+  @@map("canvas_artifact_versions")
 }

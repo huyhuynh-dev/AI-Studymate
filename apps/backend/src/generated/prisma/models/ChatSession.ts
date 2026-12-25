@@ -176,6 +176,7 @@ export type ChatSessionWhereInput = {
   created_at?: Prisma.DateTimeFilter<"ChatSession"> | Date | string
   conversation?: Prisma.XOR<Prisma.ConversationScalarRelationFilter, Prisma.ConversationWhereInput>
   messages?: Prisma.MessageListRelationFilter
+  canvas_artifacts?: Prisma.CanvasArtifactListRelationFilter
 }
 
 export type ChatSessionOrderByWithRelationInput = {
@@ -185,6 +186,7 @@ export type ChatSessionOrderByWithRelationInput = {
   created_at?: Prisma.SortOrder
   conversation?: Prisma.ConversationOrderByWithRelationInput
   messages?: Prisma.MessageOrderByRelationAggregateInput
+  canvas_artifacts?: Prisma.CanvasArtifactOrderByRelationAggregateInput
 }
 
 export type ChatSessionWhereUniqueInput = Prisma.AtLeast<{
@@ -197,6 +199,7 @@ export type ChatSessionWhereUniqueInput = Prisma.AtLeast<{
   created_at?: Prisma.DateTimeFilter<"ChatSession"> | Date | string
   conversation?: Prisma.XOR<Prisma.ConversationScalarRelationFilter, Prisma.ConversationWhereInput>
   messages?: Prisma.MessageListRelationFilter
+  canvas_artifacts?: Prisma.CanvasArtifactListRelationFilter
 }, "id">
 
 export type ChatSessionOrderByWithAggregationInput = {
@@ -225,6 +228,7 @@ export type ChatSessionCreateInput = {
   created_at?: Date | string
   conversation: Prisma.ConversationCreateNestedOneWithoutChat_sessionsInput
   messages?: Prisma.MessageCreateNestedManyWithoutChat_sessionInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutChat_sessionInput
 }
 
 export type ChatSessionUncheckedCreateInput = {
@@ -233,6 +237,7 @@ export type ChatSessionUncheckedCreateInput = {
   title: string
   created_at?: Date | string
   messages?: Prisma.MessageUncheckedCreateNestedManyWithoutChat_sessionInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutChat_sessionInput
 }
 
 export type ChatSessionUpdateInput = {
@@ -241,6 +246,7 @@ export type ChatSessionUpdateInput = {
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   conversation?: Prisma.ConversationUpdateOneRequiredWithoutChat_sessionsNestedInput
   messages?: Prisma.MessageUpdateManyWithoutChat_sessionNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutChat_sessionNestedInput
 }
 
 export type ChatSessionUncheckedUpdateInput = {
@@ -249,6 +255,7 @@ export type ChatSessionUncheckedUpdateInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   messages?: Prisma.MessageUncheckedUpdateManyWithoutChat_sessionNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutChat_sessionNestedInput
 }
 
 export type ChatSessionCreateManyInput = {
@@ -307,6 +314,11 @@ export type ChatSessionScalarRelationFilter = {
   isNot?: Prisma.ChatSessionWhereInput
 }
 
+export type ChatSessionNullableScalarRelationFilter = {
+  is?: Prisma.ChatSessionWhereInput | null
+  isNot?: Prisma.ChatSessionWhereInput | null
+}
+
 export type ChatSessionCreateNestedManyWithoutConversationInput = {
   create?: Prisma.XOR<Prisma.ChatSessionCreateWithoutConversationInput, Prisma.ChatSessionUncheckedCreateWithoutConversationInput> | Prisma.ChatSessionCreateWithoutConversationInput[] | Prisma.ChatSessionUncheckedCreateWithoutConversationInput[]
   connectOrCreate?: Prisma.ChatSessionCreateOrConnectWithoutConversationInput | Prisma.ChatSessionCreateOrConnectWithoutConversationInput[]
@@ -363,11 +375,28 @@ export type ChatSessionUpdateOneRequiredWithoutMessagesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ChatSessionUpdateToOneWithWhereWithoutMessagesInput, Prisma.ChatSessionUpdateWithoutMessagesInput>, Prisma.ChatSessionUncheckedUpdateWithoutMessagesInput>
 }
 
+export type ChatSessionCreateNestedOneWithoutCanvas_artifactsInput = {
+  create?: Prisma.XOR<Prisma.ChatSessionCreateWithoutCanvas_artifactsInput, Prisma.ChatSessionUncheckedCreateWithoutCanvas_artifactsInput>
+  connectOrCreate?: Prisma.ChatSessionCreateOrConnectWithoutCanvas_artifactsInput
+  connect?: Prisma.ChatSessionWhereUniqueInput
+}
+
+export type ChatSessionUpdateOneWithoutCanvas_artifactsNestedInput = {
+  create?: Prisma.XOR<Prisma.ChatSessionCreateWithoutCanvas_artifactsInput, Prisma.ChatSessionUncheckedCreateWithoutCanvas_artifactsInput>
+  connectOrCreate?: Prisma.ChatSessionCreateOrConnectWithoutCanvas_artifactsInput
+  upsert?: Prisma.ChatSessionUpsertWithoutCanvas_artifactsInput
+  disconnect?: Prisma.ChatSessionWhereInput | boolean
+  delete?: Prisma.ChatSessionWhereInput | boolean
+  connect?: Prisma.ChatSessionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ChatSessionUpdateToOneWithWhereWithoutCanvas_artifactsInput, Prisma.ChatSessionUpdateWithoutCanvas_artifactsInput>, Prisma.ChatSessionUncheckedUpdateWithoutCanvas_artifactsInput>
+}
+
 export type ChatSessionCreateWithoutConversationInput = {
   id?: string
   title: string
   created_at?: Date | string
   messages?: Prisma.MessageCreateNestedManyWithoutChat_sessionInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutChat_sessionInput
 }
 
 export type ChatSessionUncheckedCreateWithoutConversationInput = {
@@ -375,6 +404,7 @@ export type ChatSessionUncheckedCreateWithoutConversationInput = {
   title: string
   created_at?: Date | string
   messages?: Prisma.MessageUncheckedCreateNestedManyWithoutChat_sessionInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutChat_sessionInput
 }
 
 export type ChatSessionCreateOrConnectWithoutConversationInput = {
@@ -418,6 +448,7 @@ export type ChatSessionCreateWithoutMessagesInput = {
   title: string
   created_at?: Date | string
   conversation: Prisma.ConversationCreateNestedOneWithoutChat_sessionsInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutChat_sessionInput
 }
 
 export type ChatSessionUncheckedCreateWithoutMessagesInput = {
@@ -425,6 +456,7 @@ export type ChatSessionUncheckedCreateWithoutMessagesInput = {
   conversation_id: string
   title: string
   created_at?: Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutChat_sessionInput
 }
 
 export type ChatSessionCreateOrConnectWithoutMessagesInput = {
@@ -448,6 +480,7 @@ export type ChatSessionUpdateWithoutMessagesInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   conversation?: Prisma.ConversationUpdateOneRequiredWithoutChat_sessionsNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutChat_sessionNestedInput
 }
 
 export type ChatSessionUncheckedUpdateWithoutMessagesInput = {
@@ -455,6 +488,55 @@ export type ChatSessionUncheckedUpdateWithoutMessagesInput = {
   conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
   title?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutChat_sessionNestedInput
+}
+
+export type ChatSessionCreateWithoutCanvas_artifactsInput = {
+  id?: string
+  title: string
+  created_at?: Date | string
+  conversation: Prisma.ConversationCreateNestedOneWithoutChat_sessionsInput
+  messages?: Prisma.MessageCreateNestedManyWithoutChat_sessionInput
+}
+
+export type ChatSessionUncheckedCreateWithoutCanvas_artifactsInput = {
+  id?: string
+  conversation_id: string
+  title: string
+  created_at?: Date | string
+  messages?: Prisma.MessageUncheckedCreateNestedManyWithoutChat_sessionInput
+}
+
+export type ChatSessionCreateOrConnectWithoutCanvas_artifactsInput = {
+  where: Prisma.ChatSessionWhereUniqueInput
+  create: Prisma.XOR<Prisma.ChatSessionCreateWithoutCanvas_artifactsInput, Prisma.ChatSessionUncheckedCreateWithoutCanvas_artifactsInput>
+}
+
+export type ChatSessionUpsertWithoutCanvas_artifactsInput = {
+  update: Prisma.XOR<Prisma.ChatSessionUpdateWithoutCanvas_artifactsInput, Prisma.ChatSessionUncheckedUpdateWithoutCanvas_artifactsInput>
+  create: Prisma.XOR<Prisma.ChatSessionCreateWithoutCanvas_artifactsInput, Prisma.ChatSessionUncheckedCreateWithoutCanvas_artifactsInput>
+  where?: Prisma.ChatSessionWhereInput
+}
+
+export type ChatSessionUpdateToOneWithWhereWithoutCanvas_artifactsInput = {
+  where?: Prisma.ChatSessionWhereInput
+  data: Prisma.XOR<Prisma.ChatSessionUpdateWithoutCanvas_artifactsInput, Prisma.ChatSessionUncheckedUpdateWithoutCanvas_artifactsInput>
+}
+
+export type ChatSessionUpdateWithoutCanvas_artifactsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  conversation?: Prisma.ConversationUpdateOneRequiredWithoutChat_sessionsNestedInput
+  messages?: Prisma.MessageUpdateManyWithoutChat_sessionNestedInput
+}
+
+export type ChatSessionUncheckedUpdateWithoutCanvas_artifactsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  conversation_id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  messages?: Prisma.MessageUncheckedUpdateManyWithoutChat_sessionNestedInput
 }
 
 export type ChatSessionCreateManyConversationInput = {
@@ -468,6 +550,7 @@ export type ChatSessionUpdateWithoutConversationInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   messages?: Prisma.MessageUpdateManyWithoutChat_sessionNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutChat_sessionNestedInput
 }
 
 export type ChatSessionUncheckedUpdateWithoutConversationInput = {
@@ -475,6 +558,7 @@ export type ChatSessionUncheckedUpdateWithoutConversationInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   messages?: Prisma.MessageUncheckedUpdateManyWithoutChat_sessionNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutChat_sessionNestedInput
 }
 
 export type ChatSessionUncheckedUpdateManyWithoutConversationInput = {
@@ -490,10 +574,12 @@ export type ChatSessionUncheckedUpdateManyWithoutConversationInput = {
 
 export type ChatSessionCountOutputType = {
   messages: number
+  canvas_artifacts: number
 }
 
 export type ChatSessionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   messages?: boolean | ChatSessionCountOutputTypeCountMessagesArgs
+  canvas_artifacts?: boolean | ChatSessionCountOutputTypeCountCanvas_artifactsArgs
 }
 
 /**
@@ -513,6 +599,13 @@ export type ChatSessionCountOutputTypeCountMessagesArgs<ExtArgs extends runtime.
   where?: Prisma.MessageWhereInput
 }
 
+/**
+ * ChatSessionCountOutputType without action
+ */
+export type ChatSessionCountOutputTypeCountCanvas_artifactsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CanvasArtifactWhereInput
+}
+
 
 export type ChatSessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -521,6 +614,7 @@ export type ChatSessionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   created_at?: boolean
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
   messages?: boolean | Prisma.ChatSession$messagesArgs<ExtArgs>
+  canvas_artifacts?: boolean | Prisma.ChatSession$canvas_artifactsArgs<ExtArgs>
   _count?: boolean | Prisma.ChatSessionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["chatSession"]>
 
@@ -551,6 +645,7 @@ export type ChatSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArg
 export type ChatSessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   conversation?: boolean | Prisma.ConversationDefaultArgs<ExtArgs>
   messages?: boolean | Prisma.ChatSession$messagesArgs<ExtArgs>
+  canvas_artifacts?: boolean | Prisma.ChatSession$canvas_artifactsArgs<ExtArgs>
   _count?: boolean | Prisma.ChatSessionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ChatSessionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -565,6 +660,7 @@ export type $ChatSessionPayload<ExtArgs extends runtime.Types.Extensions.Interna
   objects: {
     conversation: Prisma.$ConversationPayload<ExtArgs>
     messages: Prisma.$MessagePayload<ExtArgs>[]
+    canvas_artifacts: Prisma.$CanvasArtifactPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -967,6 +1063,7 @@ export interface Prisma__ChatSessionClient<T, Null = never, ExtArgs extends runt
   readonly [Symbol.toStringTag]: "PrismaPromise"
   conversation<T extends Prisma.ConversationDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ConversationDefaultArgs<ExtArgs>>): Prisma.Prisma__ConversationClient<runtime.Types.Result.GetResult<Prisma.$ConversationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   messages<T extends Prisma.ChatSession$messagesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ChatSession$messagesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MessagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  canvas_artifacts<T extends Prisma.ChatSession$canvas_artifactsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ChatSession$canvas_artifactsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CanvasArtifactPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1422,6 +1519,30 @@ export type ChatSession$messagesArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.MessageScalarFieldEnum | Prisma.MessageScalarFieldEnum[]
+}
+
+/**
+ * ChatSession.canvas_artifacts
+ */
+export type ChatSession$canvas_artifactsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CanvasArtifact
+   */
+  select?: Prisma.CanvasArtifactSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CanvasArtifact
+   */
+  omit?: Prisma.CanvasArtifactOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CanvasArtifactInclude<ExtArgs> | null
+  where?: Prisma.CanvasArtifactWhereInput
+  orderBy?: Prisma.CanvasArtifactOrderByWithRelationInput | Prisma.CanvasArtifactOrderByWithRelationInput[]
+  cursor?: Prisma.CanvasArtifactWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CanvasArtifactScalarFieldEnum | Prisma.CanvasArtifactScalarFieldEnum[]
 }
 
 /**

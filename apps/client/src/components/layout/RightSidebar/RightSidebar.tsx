@@ -31,6 +31,7 @@ import {
   type WorkspaceActionEvent,
 } from "@/lib/workspace-sync";
 import { chatSessionsApi } from "@/services/chatSessions.api";
+import { canvasArtifactsApi } from "@/services/canvasArtifacts.api";
 import { documentsApi } from "@/services/documents.api";
 
 import { BackgroundJobsTray } from "./components/BackgroundJobsTray";
@@ -117,6 +118,22 @@ const SidePanelLegacyDocPreview = dynamic(
       <div className="flex flex-1 flex-col items-center justify-center gap-2.5 bg-neutral-50/80 dark:bg-[#0F1218] text-neutral-500 dark:text-neutral-400">
         <Loader2 className="h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" />
         <span className="text-xs font-medium">Đang tải bản xem trước tài liệu…</span>
+      </div>
+    ),
+  }
+);
+
+const CanvasWorkspaceShell = dynamic(
+  () =>
+    import("./components/canvas/CanvasWorkspaceShell").then((mod) => ({
+      default: mod.CanvasWorkspaceShell,
+    })),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2.5 border-l border-[#E5EEFF] dark:border-white/[0.08] bg-white dark:bg-[#12151C] text-neutral-500 dark:text-neutral-400">
+        <Loader2 className="h-6 w-6 animate-spin text-[#4F46E5] dark:text-[#818CF8]" />
+        <span className="text-xs font-medium">Đang mở không gian Canvas…</span>
       </div>
     ),
   }
@@ -349,6 +366,23 @@ export default function RightSidebar({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isFullscreenHistoryOpen, setIsFullscreenHistoryOpen] =
     useState<boolean>(true);
+  const [activeCanvasArtifactId, setActiveCanvasArtifactId] = useState<
+    string | null
+  >(null);
+  const [canvasRefreshNonce, setCanvasRefreshNonce] = useState<number>(0);
+  const [isCanvasMaximized, setIsCanvasMaximized] = useState<boolean>(false);
+  const [isCanvasResizing, setIsCanvasResizing] = useState<boolean>(false);
+  const [canvasWidthRatio, setCanvasWidthRatio] = useState<number>(() => {
+    if (typeof window === "undefined") return 0.62;
+    const saved = Number(window.localStorage.getItem("studymate:canvas-split-ratio"));
+    if (Number.isFinite(saved) && saved >= 0.38 && saved <= 0.78) {
+      return saved;
+    }
+    return 0.62;
+  });
+  const lastSeenCanvasUpdateKeyRef = useRef<string | null>(null);
+  const canvasSplitStartXRef = useRef<number>(0);
+  const canvasSplitStartRatioRef = useRef<number>(0.62);
   const [mounted, setMounted] = useState<boolean>(false);
   const [dismissedSidePanelCitationNonce, setDismissedSidePanelCitationNonce] =
     useState<number | null>(null);
@@ -377,12 +411,21 @@ export default function RightSidebar({
     setMounted(true);
   }, []);
 
-  // Hỗ trợ phím ESC để thoát nhanh toàn màn hình hoặc đóng trình xem nguồn bên phải
+  // Hỗ trợ phím ESC để thoát nhanh phóng to Canvas, đóng Canvas, toàn màn hình hoặc trình xem nguồn
   useEffect(() => {
-    if (!isFullscreen && !isSidePanelOpen) return;
+    if (!isFullscreen && !isSidePanelOpen && !activeCanvasArtifactId) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (activeCanvasArtifactId && isCanvasMaximized) {
+        setIsCanvasMaximized(false);
+        return;
+      }
+      if (activeCanvasArtifactId) {
+        setActiveCanvasArtifactId(null);
+        setIsCanvasMaximized(false);
+        return;
+      }
       if (isFullscreen) {
         setIsFullscreen(false);
         return;
@@ -394,7 +437,68 @@ export default function RightSidebar({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isFullscreen, isSidePanelOpen, closeSidePanelCitation]);
+  }, [
+    isFullscreen,
+    isSidePanelOpen,
+    activeCanvasArtifactId,
+    isCanvasMaximized,
+    closeSidePanelCitation,
+  ]);
+
+  const handleCanvasSeparatorPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      canvasSplitStartXRef.current = e.clientX;
+      canvasSplitStartRatioRef.current = canvasWidthRatio;
+      setIsCanvasResizing(true);
+      const containerWidth = Math.max(window.innerWidth, 1);
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        const deltaX = canvasSplitStartXRef.current - moveEvent.clientX;
+        const rawRatio = canvasSplitStartRatioRef.current + deltaX / containerWidth;
+        const clamped = Math.min(0.78, Math.max(0.38, rawRatio));
+        setCanvasWidthRatio(clamped);
+      };
+
+      const handlePointerUp = () => {
+        setIsCanvasResizing(false);
+        setCanvasWidthRatio((latest) => {
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem(
+              "studymate:canvas-split-ratio",
+              String(Math.round(latest * 1000) / 1000),
+            );
+          }
+          return latest;
+        });
+        window.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("pointerup", handlePointerUp);
+      };
+
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerUp);
+    },
+    [canvasWidthRatio],
+  );
+
+  const handleCanvasSeparatorKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const step = e.key === "ArrowLeft" ? 0.04 : -0.04;
+      setCanvasWidthRatio((prev) => {
+        const next = Math.min(0.78, Math.max(0.38, prev + step));
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(
+            "studymate:canvas-split-ratio",
+            String(Math.round(next * 1000) / 1000),
+          );
+        }
+        return next;
+      });
+    },
+    [],
+  );
 
   // ── Follow-up Suggestions state ──
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -847,6 +951,9 @@ export default function RightSidebar({
   const handleOpenSummary = useCallback(
     (summaryId: string) => {
       if (!summaryId) return;
+      if (activeCanvasArtifactId) {
+        setActiveCanvasArtifactId(null);
+      }
       if (isFullscreen) {
         setIsFullscreen(false);
       }
@@ -857,7 +964,72 @@ export default function RightSidebar({
         );
       }
     },
-    [isFullscreen]
+    [activeCanvasArtifactId, isFullscreen]
+  );
+
+  const handleOpenCanvas = useCallback((artifactId: string) => {
+    if (!artifactId) return;
+    setActiveCanvasArtifactId(artifactId);
+    setIsFullscreenHistoryOpen(false);
+    setIsFullscreen(true);
+  }, []);
+
+  // Tự động đồng bộ Canvas đang mở khi AI gọi manageCanvas(action="update") lên phiên bản mới
+  useEffect(() => {
+    if (!activeCanvasArtifactId || !Array.isArray(messages) || messages.length === 0) {
+      return;
+    }
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i] as { role?: string; parts?: Array<Record<string, unknown>> };
+      if (msg.role === "user") break;
+      const parts = Array.isArray(msg.parts) ? msg.parts : [];
+      for (const part of parts) {
+        const partType = typeof part.type === "string" ? part.type : "";
+        const isManageCanvas =
+          partType === "tool-manageCanvas" || part.toolName === "manageCanvas";
+        if (!isManageCanvas || part.state !== "output-available") continue;
+        const out =
+          part.output && typeof part.output === "object"
+            ? (part.output as Record<string, unknown>)
+            : null;
+        if (
+          out?.ok === true &&
+          out.action === "update" &&
+          out.artifactId === activeCanvasArtifactId &&
+          typeof out.versionNumber === "number"
+        ) {
+          const updateKey = `${activeCanvasArtifactId}:v${out.versionNumber}`;
+          if (lastSeenCanvasUpdateKeyRef.current !== updateKey) {
+            lastSeenCanvasUpdateKeyRef.current = updateKey;
+            setCanvasRefreshNonce((prev) => prev + 1);
+          }
+          return;
+        }
+      }
+    }
+  }, [activeCanvasArtifactId, messages]);
+
+  const handlePromoteToCanvas = useCallback(
+    async (payload: { messageId: string; title: string; content: string }) => {
+      if (!conversationId || !payload.content.trim()) return;
+      try {
+        const created = await canvasArtifactsApi.create(conversationId, {
+          title: payload.title,
+          kind: "document",
+          chatSessionId: activeChatId ?? undefined,
+          sourceMessageId: payload.messageId,
+          authorType: "ai",
+          contentMarkdown: payload.content,
+          changeSummary: "Mở từ nội dung trò chuyện",
+        });
+        setActiveCanvasArtifactId(created.id);
+        setIsFullscreenHistoryOpen(false);
+        setIsFullscreen(true);
+      } catch (err) {
+        console.error("[Canvas] Không thể tạo artifact từ tin nhắn:", err);
+      }
+    },
+    [conversationId, activeChatId]
   );
 
   const handleOpenFlashcardDeck = useCallback(
@@ -1415,8 +1587,17 @@ export default function RightSidebar({
 
       {/* Cột nội dung chính (chứa trình xem nguồn hoặc khung chat, là container query ở chế độ Fullscreen) */}
       <div
-        className={`relative flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden ${
-          isFullscreen ? "@container/sidebar" : ""
+        style={
+          isFullscreen && activeCanvasArtifactId && !isCanvasMaximized && !isMobileViewport
+            ? { width: `${Math.round((1 - canvasWidthRatio) * 1000) / 10}%` }
+            : undefined
+        }
+        className={`relative flex min-w-0 min-h-0 overflow-hidden ${
+          isFullscreen && activeCanvasArtifactId
+            ? isCanvasMaximized
+              ? "hidden"
+              : "hidden md:flex md:min-w-[300px] md:shrink-0 md:flex-col @container/sidebar"
+            : `flex-1 flex-col ${isFullscreen ? "@container/sidebar" : ""}`
         }`.trim()}
       >
       {/* Input ẩn để chọn tệp từ thiết bị */}
@@ -1693,6 +1874,8 @@ export default function RightSidebar({
               onOpenSummary={handleOpenSummary}
               onOpenFlashcardDeck={handleOpenFlashcardDeck}
               onOpenQuiz={handleOpenQuiz}
+              onOpenCanvas={handleOpenCanvas}
+              onPromoteToCanvas={(payload) => void handlePromoteToCanvas(payload)}
             />
           )}
 
@@ -1759,6 +1942,49 @@ export default function RightSidebar({
         </div>
       </div>
       </div>
+
+      {/* Thanh kéo dãn chiều rộng giữa Chat và Canvas */}
+      {isFullscreen && activeCanvasArtifactId && !isCanvasMaximized && !isMobileViewport && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Kéo để thay đổi độ rộng khung Canvas"
+          aria-valuemin={38}
+          aria-valuemax={78}
+          aria-valuenow={Math.round(canvasWidthRatio * 100)}
+          tabIndex={0}
+          onPointerDown={handleCanvasSeparatorPointerDown}
+          onKeyDown={handleCanvasSeparatorKeyDown}
+          title="Kéo sang trái/phải để thay đổi kích thước Canvas"
+          className="group relative z-40 hidden md:flex w-2.5 -mx-1.25 shrink-0 cursor-col-resize select-none touch-none items-center justify-center focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+        >
+          <div
+            className={`h-full w-1 rounded-full transition-colors duration-150 ${
+              isCanvasResizing
+                ? "bg-[#4F46E5]"
+                : "bg-transparent group-hover:bg-[#4F46E5]/65 group-focus-visible:bg-[#4F46E5]"
+            }`}
+          />
+        </div>
+      )}
+
+      {/* Khung Canvas Split-pane bên cạnh Chat (mở khi isFullscreen && activeCanvasArtifactId) */}
+      {isFullscreen && activeCanvasArtifactId && (
+        <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
+          <CanvasWorkspaceShell
+            artifactId={activeCanvasArtifactId}
+            refreshNonce={canvasRefreshNonce}
+            isMaximized={isCanvasMaximized}
+            onToggleMaximize={() => setIsCanvasMaximized((prev) => !prev)}
+            isResizing={isCanvasResizing}
+            onClose={() => {
+              setActiveCanvasArtifactId(null);
+              setIsCanvasMaximized(false);
+            }}
+            onOpenSummary={handleOpenSummary}
+          />
+        </div>
+      )}
     </aside>
   );
 

@@ -1053,7 +1053,38 @@ export type ChatAgentToolName =
   | 'manageFlashcards'
   | 'manageQuiz'
   | 'manageEditableDocument'
-  | 'manageWorkspaceAndJobs';
+  | 'manageWorkspaceAndJobs'
+  | 'manageCanvas';
+
+export interface ManageCanvasToolInput {
+  action: 'create' | 'update' | 'get';
+  artifactId?: string;
+  title?: string;
+  kind?: 'document' | 'code' | 'html' | 'svg' | 'mermaid';
+  language?: string;
+  content?: string;
+  changeSummary?: string;
+  versionNumber?: number;
+}
+
+export interface ManageCanvasToolOutput {
+  ok: boolean;
+  action: ManageCanvasToolInput['action'];
+  artifactId?: string;
+  title?: string;
+  kind?: 'document' | 'code' | 'html' | 'svg' | 'mermaid';
+  language?: string | null;
+  versionNumber?: number;
+  changeSummary?: string | null;
+  previewSnippet?: string;
+  content?: string | null;
+  message: string;
+}
+
+export type ManageCanvasCallback = (
+  input: ManageCanvasToolInput,
+  toolCallId?: string,
+) => Promise<ManageCanvasToolOutput>;
 
 export interface ToolCallTracker {
   recordChunkId(chunkId: string): void;
@@ -1132,4 +1163,5 @@ export interface ChatSessionToolCallbacks {
   onManageQuiz?: ManageQuizCallback;
   onManageEditableDocument?: ManageEditableDocumentCallback;
   onManageWorkspaceAndJobs?: ManageWorkspaceAndJobsCallback;
+  onManageCanvas?: ManageCanvasCallback;
 }

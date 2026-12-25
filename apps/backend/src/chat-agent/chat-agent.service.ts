@@ -52,6 +52,8 @@ import type {
   SuperDocStreamTextLiveHandlers,
 } from '../ai/tools/types.js';
 import { SummariesService } from '../summaries/summaries.service.js';
+import { CanvasArtifactsService } from '../canvas-artifacts/canvas-artifacts.service.js';
+import { serializeBlockNoteToMarkdown } from '../common/utils/blocknote-markdown.helper.js';
 import { FlashcardAiManageService } from '../deck-flashcard/flashcard-ai-manage.service.js';
 import { QuizService } from '../quiz/quiz.service.js';
 import { QuestionTypeEnum } from '../generated/prisma/client.js';
@@ -174,6 +176,7 @@ export class ChatAgentService {
     @Optional() private readonly chatMediaAssetsRepo?: ChatMediaAssetsRepoService,
     @Optional() private readonly storageService?: StorageService,
     @Optional() private readonly aiService?: AiService,
+    @Optional() private readonly canvasArtifactsService?: CanvasArtifactsService,
   ) {}
 
   async getChatMediaBinary(
@@ -2242,6 +2245,172 @@ export class ChatAgentService {
                       ),
                   };
                 })()
+              : {}),
+            ...(this.canvasArtifactsService
+              ? {
+                  onManageCanvas: async (input: {
+                    action: 'create' | 'update' | 'get';
+                    artifactId?: string;
+                    title?: string;
+                    kind?: 'document' | 'code' | 'html' | 'svg' | 'mermaid';
+                    language?: string;
+                    content?: string;
+                    changeSummary?: string;
+                    versionNumber?: number;
+                  }) => {
+                    const svc = this.canvasArtifactsService!;
+                    const kind = input.kind ?? 'document';
+                    try {
+                      if (input.action === 'get') {
+                        if (!input.artifactId || !UUID_REGEX.test(input.artifactId)) {
+                          return {
+                            ok: false,
+                            action: 'get' as const,
+                            message: 'Thiếu hoặc sai định dạng artifactId.',
+                          };
+                        }
+                        const detail = await svc.getArtifactById(
+                          ragContext.userId,
+                          input.artifactId,
+                        );
+                        const version = input.versionNumber
+                          ? await svc.getVersion(
+                              ragContext.userId,
+                              input.artifactId,
+                              input.versionNumber,
+                            )
+                          : detail.active_version;
+                        const content =
+                          version?.content_markdown ??
+                          (Array.isArray(version?.content_json)
+                            ? serializeBlockNoteToMarkdown(version.content_json)
+                                .markdown
+                            : '');
+                        return {
+                          ok: true,
+                          action: 'get' as const,
+                          artifactId: detail.id,
+                          title: detail.title,
+                          kind: detail.kind as
+                            | 'document'
+                            | 'code'
+                            | 'html'
+                            | 'svg'
+                            | 'mermaid',
+                          language: detail.language,
+                          versionNumber:
+                            version?.version_number ??
+                            detail.current_version_number,
+                          changeSummary: version?.change_summary ?? null,
+                          content,
+                          message: `Đã đọc nội dung "${detail.title}" (v${version?.version_number ?? detail.current_version_number}).`,
+                        };
+                      }
+
+                      if (input.action === 'create') {
+                        if (!input.content || !input.content.trim()) {
+                          return {
+                            ok: false,
+                            action: 'create' as const,
+                            message: 'Thiếu nội dung để tạo Canvas artifact.',
+                          };
+                        }
+                        const { artifact, previewSnippet } =
+                          await svc.createArtifact(
+                            ragContext.userId,
+                            ragContext.conversationId,
+                            {
+                              title: input.title?.trim() || 'Canvas mới',
+                              kind,
+                              language: input.language,
+                              chat_session_id: chatSessionId,
+                              author_type: 'ai',
+                              content_markdown: input.content,
+                              change_summary:
+                                input.changeSummary?.trim() ||
+                                'Phiên bản đầu tiên từ AI',
+                            },
+                          );
+                        return {
+                          ok: true,
+                          action: 'create' as const,
+                          artifactId: artifact.id,
+                          title: artifact.title,
+                          kind: artifact.kind as
+                            | 'document'
+                            | 'code'
+                            | 'html'
+                            | 'svg'
+                            | 'mermaid',
+                          language: artifact.language,
+                          versionNumber: artifact.current_version_number,
+                          changeSummary:
+                            artifact.active_version?.change_summary ?? null,
+                          previewSnippet,
+                          message: `Đã tạo Canvas "${artifact.title}" (v${artifact.current_version_number}).`,
+                        };
+                      }
+
+                      // update
+                      if (!input.artifactId || !UUID_REGEX.test(input.artifactId)) {
+                        return {
+                          ok: false,
+                          action: 'update' as const,
+                          message: 'Thiếu hoặc sai định dạng artifactId để cập nhật.',
+                        };
+                      }
+                      if (!input.content || !input.content.trim()) {
+                        return {
+                          ok: false,
+                          action: 'update' as const,
+                          message: 'Thiếu nội dung cập nhật cho Canvas artifact.',
+                        };
+                      }
+                      const { artifact, previewSnippet } =
+                        await svc.saveNewVersion(
+                          ragContext.userId,
+                          input.artifactId,
+                          {
+                            title: input.title,
+                            author_type: 'ai',
+                            content_markdown: input.content,
+                            change_summary:
+                              input.changeSummary?.trim() ||
+                              'Cập nhật nội dung từ AI',
+                          },
+                        );
+                      return {
+                        ok: true,
+                        action: 'update' as const,
+                        artifactId: artifact.id,
+                        title: artifact.title,
+                        kind: artifact.kind as
+                          | 'document'
+                          | 'code'
+                          | 'html'
+                          | 'svg'
+                          | 'mermaid',
+                        language: artifact.language,
+                        versionNumber: artifact.current_version_number,
+                        changeSummary:
+                          artifact.active_version?.change_summary ?? null,
+                        previewSnippet,
+                        message: `Đã cập nhật Canvas "${artifact.title}" lên phiên bản v${artifact.current_version_number}.`,
+                      };
+                    } catch (err: unknown) {
+                      const msg =
+                        err instanceof Error
+                          ? err.message
+                          : 'Không thể thao tác với Canvas artifact.';
+                      return {
+                        ok: false,
+                        action: input.action,
+                        artifactId: input.artifactId,
+                        message: msg,
+                      };
+                    }
+                  },
+                }
               : {}),
           }
         : { chatSessionId, chatConfig: config, ...webCallbacks },

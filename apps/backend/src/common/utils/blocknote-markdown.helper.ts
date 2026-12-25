@@ -290,6 +290,26 @@ export function serializeBlockNoteToMarkdown(
           }
           break;
         }
+        case 'svgBlock': {
+          const svgCode =
+            typeof block.content === 'string'
+              ? block.content.trim()
+              : renderPlainInlineText(block.content);
+          if (svgCode) {
+            pushBlockLines(`${indent}\`\`\`svg\n${svgCode}\n${indent}\`\`\``);
+          }
+          break;
+        }
+        case 'htmlPreviewBlock': {
+          const htmlCode =
+            typeof block.content === 'string'
+              ? block.content.trim()
+              : renderPlainInlineText(block.content);
+          if (htmlCode) {
+            pushBlockLines(`${indent}\`\`\`html-preview\n${htmlCode}\n${indent}\`\`\``);
+          }
+          break;
+        }
         case 'divider': {
           pushBlockLines(`${indent}---`);
           break;
@@ -558,10 +578,65 @@ function parseInlineMarkdown(raw: string): BlockNoteInlineSpan[] {
 }
 
 /**
+ * Tự động bọc ngoặc kép quanh nhãn node Mermaid flowchart/graph nếu chứa ký tự đặc biệt
+ * (`()`, `[]`, `;`, `=`, `<`, `>`, `?`, `/`) để tránh lỗi parser `Invalid diagram`
+ * trong `@blocknote/diagram-block`.
+ */
+export function normalizeMermaidFlowchartLabels(rawCode: string): string {
+  const lines = rawCode.replace(/\r\n/g, '\n').split('\n');
+  const firstMeaningful = lines
+    .map((l) => l.trim())
+    .find((l) => l.length > 0 && !l.startsWith('%%'));
+  if (!firstMeaningful || !/^(flowchart|graph)\b/i.test(firstMeaningful)) {
+    return rawCode;
+  }
+
+  const SPECIAL_LABEL_CHARS = /[()[\]{};=<>?/\\]/;
+
+  const quoteIfNeeded = (inner: string): string => {
+    const trimmed = inner.trim();
+    if (!trimmed) return inner;
+    if (trimmed.startsWith('"') && trimmed.endsWith('"')) return trimmed;
+    if (!SPECIAL_LABEL_CHARS.test(trimmed)) return trimmed;
+    const escaped = trimmed.replace(/"/g, '&quot;');
+    return `"${escaped}"`;
+  };
+
+  return lines
+    .map((line) => {
+      if (line.trim().startsWith('%%')) return line;
+      let next = line;
+      // Stadium node: ID([label])
+      next = next.replace(
+        /\b([A-Za-z_][A-Za-z0-9_]*)\(\[([^\]\n"]+)\]\)/g,
+        (_m, id: string, label: string) => `${id}([${quoteIfNeeded(label)}])`,
+      );
+      // Diamond node: ID{label} (không đụng double-curly {{...}})
+      next = next.replace(
+        /\b([A-Za-z_][A-Za-z0-9_]*)\{(?!\{)([^}\n"]+)\}/g,
+        (_m, id: string, label: string) => `${id}{${quoteIfNeeded(label)}}`,
+      );
+      // Rect node: ID[label] (tránh đụng subgraph, stadium ([...]), hoặc mảng đã quote)
+      next = next.replace(
+        /\b([A-Za-z_][A-Za-z0-9_]*)\[(?![[("])([^\n"]+)\](?!\))/g,
+        (_m, id: string, label: string) => `${id}[${quoteIfNeeded(label)}]`,
+      );
+      return next;
+    })
+    .join('\n');
+}
+
+export interface ParseMarkdownToBlockNoteOptions {
+  /** Bật chuyển ```svg -> svgBlock và ```html-preview -> htmlPreviewBlock cho Canvas */
+  supportCustomEmbedBlocks?: boolean;
+}
+
+/**
  * Chuyển đổi Markdown sang mảng BlockNote JSON chuẩn hợp lệ cho StudyMate Summaries/Notes.
  */
 export function parseMarkdownToBlockNoteBlocks(
   markdown: string,
+  options?: ParseMarkdownToBlockNoteOptions,
 ): BlockNoteBlock[] {
   const normalized = markdown.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const lines = normalized.split('\n');
@@ -577,7 +652,7 @@ export function parseMarkdownToBlockNoteBlocks(
       continue;
     }
 
-    // Fenced Code / Mermaid Block
+    // Fenced Code / Mermaid / Custom Embed Block
     const fenceMatch = /^```([a-zA-Z0-9_-]*)\s*$/.exec(trimmed);
     if (fenceMatch) {
       const lang = fenceMatch[1].toLowerCase();
@@ -592,7 +667,23 @@ export function parseMarkdownToBlockNoteBlocks(
       }
       const codeContent = bodyLines.join('\n');
       if (lang === 'mermaid') {
-        blocks.push({ type: 'diagram', content: codeContent });
+        blocks.push({
+          type: 'diagram',
+          content: normalizeMermaidFlowchartLabels(codeContent),
+        });
+      } else if (options?.supportCustomEmbedBlocks && lang === 'svg') {
+        blocks.push({
+          type: 'svgBlock',
+          content: codeContent,
+        });
+      } else if (
+        options?.supportCustomEmbedBlocks &&
+        lang === 'html-preview'
+      ) {
+        blocks.push({
+          type: 'htmlPreviewBlock',
+          content: codeContent,
+        });
       } else {
         blocks.push({
           type: 'codeBlock',

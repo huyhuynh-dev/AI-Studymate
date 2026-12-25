@@ -75,6 +75,25 @@ export function buildSandboxedHtmlSrcDoc(
     }
     *, *::before, *::after { box-sizing: border-box; }
   </style>`;
+  const hostWidthSyncScript = `<script>
+    (function () {
+      window.addEventListener("message", function (e) {
+        if (!e || !e.data || e.data.type !== "studymate:host-width") return;
+        var w = Number(e.data.width);
+        if (!Number.isFinite(w) || w <= 0) return;
+        if (window.innerWidth > w + 8) {
+          var px = Math.round(w) + "px";
+          document.documentElement.style.width = px;
+          document.documentElement.style.maxWidth = px;
+          if (document.body) {
+            document.body.style.width = px;
+            document.body.style.maxWidth = px;
+            document.body.style.margin = "0";
+          }
+        }
+      });
+    })();
+  </script>`;
   const resizeScript = enableResize
     ? `<script>
     (function () {
@@ -95,8 +114,8 @@ export function buildSandboxedHtmlSrcDoc(
       setTimeout(reportHeight, 120);
       setTimeout(reportHeight, 500);
     })();
-  </script>`
-    : "";
+  </script>\n${hostWidthSyncScript}`
+    : hostWidthSyncScript;
 
   const trimmed = rawHtml.trim();
   const isFullDoc = /<!doctype html/i.test(trimmed) || /<html\b/i.test(trimmed);

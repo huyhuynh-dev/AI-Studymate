@@ -35,6 +35,12 @@ interface MessageListProps {
   onOpenSummary?: (summaryId: string) => void;
   onOpenFlashcardDeck?: (deckId: string) => void;
   onOpenQuiz?: (quizId: string) => void;
+  onOpenCanvas?: (artifactId: string) => void;
+  onPromoteToCanvas?: (payload: {
+    messageId: string;
+    title: string;
+    content: string;
+  }) => void;
   /** Chế độ phóng to dùng cụm Floating Pill nên cần đệm đỉnh lớn hơn */
   isFullscreen?: boolean;
 }
@@ -58,6 +64,8 @@ export function MessageList({
   onOpenSummary,
   onOpenFlashcardDeck,
   onOpenQuiz,
+  onOpenCanvas,
+  onPromoteToCanvas,
   isFullscreen = false,
 }: MessageListProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -115,7 +123,7 @@ export function MessageList({
         ref={scrollContainerRef}
         onScroll={handleScroll}
         className={`min-h-0 flex-1 select-text space-y-5 overflow-y-auto overscroll-contain px-4 pb-6 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
-          isFullscreen ? "pt-14" : "pt-4"
+          isFullscreen ? "pt-16" : "pt-4"
         }`}
       >
         {messages.map((msg, index) => {
@@ -142,6 +150,8 @@ export function MessageList({
                   onOpenSummary={onOpenSummary}
                   onOpenFlashcardDeck={onOpenFlashcardDeck}
                   onOpenQuiz={onOpenQuiz}
+                  onOpenCanvas={onOpenCanvas}
+                  onPromoteToCanvas={onPromoteToCanvas}
                 />
               )}
 

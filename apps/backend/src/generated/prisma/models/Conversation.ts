@@ -198,6 +198,7 @@ export type ConversationWhereInput = {
   flashcard_decks?: Prisma.FlashcardDeckListRelationFilter
   quizzes?: Prisma.QuizListRelationFilter
   chat_media_assets?: Prisma.ChatMediaAssetListRelationFilter
+  canvas_artifacts?: Prisma.CanvasArtifactListRelationFilter
 }
 
 export type ConversationOrderByWithRelationInput = {
@@ -215,6 +216,7 @@ export type ConversationOrderByWithRelationInput = {
   flashcard_decks?: Prisma.FlashcardDeckOrderByRelationAggregateInput
   quizzes?: Prisma.QuizOrderByRelationAggregateInput
   chat_media_assets?: Prisma.ChatMediaAssetOrderByRelationAggregateInput
+  canvas_artifacts?: Prisma.CanvasArtifactOrderByRelationAggregateInput
 }
 
 export type ConversationWhereUniqueInput = Prisma.AtLeast<{
@@ -235,6 +237,7 @@ export type ConversationWhereUniqueInput = Prisma.AtLeast<{
   flashcard_decks?: Prisma.FlashcardDeckListRelationFilter
   quizzes?: Prisma.QuizListRelationFilter
   chat_media_assets?: Prisma.ChatMediaAssetListRelationFilter
+  canvas_artifacts?: Prisma.CanvasArtifactListRelationFilter
 }, "id">
 
 export type ConversationOrderByWithAggregationInput = {
@@ -274,6 +277,7 @@ export type ConversationCreateInput = {
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateInput = {
@@ -289,6 +293,7 @@ export type ConversationUncheckedCreateInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUpdateInput = {
@@ -304,6 +309,7 @@ export type ConversationUpdateInput = {
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateInput = {
@@ -319,6 +325,7 @@ export type ConversationUncheckedUpdateInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateManyInput = {
@@ -556,6 +563,20 @@ export type ConversationUpdateOneRequiredWithoutChat_media_assetsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ConversationUpdateToOneWithWhereWithoutChat_media_assetsInput, Prisma.ConversationUpdateWithoutChat_media_assetsInput>, Prisma.ConversationUncheckedUpdateWithoutChat_media_assetsInput>
 }
 
+export type ConversationCreateNestedOneWithoutCanvas_artifactsInput = {
+  create?: Prisma.XOR<Prisma.ConversationCreateWithoutCanvas_artifactsInput, Prisma.ConversationUncheckedCreateWithoutCanvas_artifactsInput>
+  connectOrCreate?: Prisma.ConversationCreateOrConnectWithoutCanvas_artifactsInput
+  connect?: Prisma.ConversationWhereUniqueInput
+}
+
+export type ConversationUpdateOneRequiredWithoutCanvas_artifactsNestedInput = {
+  create?: Prisma.XOR<Prisma.ConversationCreateWithoutCanvas_artifactsInput, Prisma.ConversationUncheckedCreateWithoutCanvas_artifactsInput>
+  connectOrCreate?: Prisma.ConversationCreateOrConnectWithoutCanvas_artifactsInput
+  upsert?: Prisma.ConversationUpsertWithoutCanvas_artifactsInput
+  connect?: Prisma.ConversationWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ConversationUpdateToOneWithWhereWithoutCanvas_artifactsInput, Prisma.ConversationUpdateWithoutCanvas_artifactsInput>, Prisma.ConversationUncheckedUpdateWithoutCanvas_artifactsInput>
+}
+
 export type ConversationCreateWithoutUserInput = {
   id?: string
   title: string
@@ -568,6 +589,7 @@ export type ConversationCreateWithoutUserInput = {
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutUserInput = {
@@ -582,6 +604,7 @@ export type ConversationUncheckedCreateWithoutUserInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutUserInput = {
@@ -634,6 +657,7 @@ export type ConversationCreateWithoutSubjectInput = {
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutSubjectInput = {
@@ -648,6 +672,7 @@ export type ConversationUncheckedCreateWithoutSubjectInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutSubjectInput = {
@@ -688,6 +713,7 @@ export type ConversationCreateWithoutFlashcard_decksInput = {
   summaries?: Prisma.SummaryCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutFlashcard_decksInput = {
@@ -702,6 +728,7 @@ export type ConversationUncheckedCreateWithoutFlashcard_decksInput = {
   summaries?: Prisma.SummaryUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutFlashcard_decksInput = {
@@ -732,6 +759,7 @@ export type ConversationUpdateWithoutFlashcard_decksInput = {
   summaries?: Prisma.SummaryUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutFlashcard_decksInput = {
@@ -746,6 +774,7 @@ export type ConversationUncheckedUpdateWithoutFlashcard_decksInput = {
   summaries?: Prisma.SummaryUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateWithoutQuizzesInput = {
@@ -760,6 +789,7 @@ export type ConversationCreateWithoutQuizzesInput = {
   summaries?: Prisma.SummaryCreateNestedManyWithoutConversationInput
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutQuizzesInput = {
@@ -774,6 +804,7 @@ export type ConversationUncheckedCreateWithoutQuizzesInput = {
   summaries?: Prisma.SummaryUncheckedCreateNestedManyWithoutConversationInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutQuizzesInput = {
@@ -804,6 +835,7 @@ export type ConversationUpdateWithoutQuizzesInput = {
   summaries?: Prisma.SummaryUpdateManyWithoutConversationNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutQuizzesInput = {
@@ -818,6 +850,7 @@ export type ConversationUncheckedUpdateWithoutQuizzesInput = {
   summaries?: Prisma.SummaryUncheckedUpdateManyWithoutConversationNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateWithoutDocumentsInput = {
@@ -832,6 +865,7 @@ export type ConversationCreateWithoutDocumentsInput = {
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutDocumentsInput = {
@@ -846,6 +880,7 @@ export type ConversationUncheckedCreateWithoutDocumentsInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutDocumentsInput = {
@@ -876,6 +911,7 @@ export type ConversationUpdateWithoutDocumentsInput = {
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutDocumentsInput = {
@@ -890,6 +926,7 @@ export type ConversationUncheckedUpdateWithoutDocumentsInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateWithoutChat_sessionsInput = {
@@ -904,6 +941,7 @@ export type ConversationCreateWithoutChat_sessionsInput = {
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutChat_sessionsInput = {
@@ -918,6 +956,7 @@ export type ConversationUncheckedCreateWithoutChat_sessionsInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutChat_sessionsInput = {
@@ -948,6 +987,7 @@ export type ConversationUpdateWithoutChat_sessionsInput = {
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutChat_sessionsInput = {
@@ -962,6 +1002,7 @@ export type ConversationUncheckedUpdateWithoutChat_sessionsInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateWithoutSummariesInput = {
@@ -976,6 +1017,7 @@ export type ConversationCreateWithoutSummariesInput = {
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutSummariesInput = {
@@ -990,6 +1032,7 @@ export type ConversationUncheckedCreateWithoutSummariesInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutSummariesInput = {
@@ -1020,6 +1063,7 @@ export type ConversationUpdateWithoutSummariesInput = {
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutSummariesInput = {
@@ -1034,6 +1078,7 @@ export type ConversationUncheckedUpdateWithoutSummariesInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateWithoutChat_media_assetsInput = {
@@ -1048,6 +1093,7 @@ export type ConversationCreateWithoutChat_media_assetsInput = {
   summaries?: Prisma.SummaryCreateNestedManyWithoutConversationInput
   flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationUncheckedCreateWithoutChat_media_assetsInput = {
@@ -1062,6 +1108,7 @@ export type ConversationUncheckedCreateWithoutChat_media_assetsInput = {
   summaries?: Prisma.SummaryUncheckedCreateNestedManyWithoutConversationInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
   quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedCreateNestedManyWithoutConversationInput
 }
 
 export type ConversationCreateOrConnectWithoutChat_media_assetsInput = {
@@ -1092,6 +1139,7 @@ export type ConversationUpdateWithoutChat_media_assetsInput = {
   summaries?: Prisma.SummaryUpdateManyWithoutConversationNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutChat_media_assetsInput = {
@@ -1106,6 +1154,83 @@ export type ConversationUncheckedUpdateWithoutChat_media_assetsInput = {
   summaries?: Prisma.SummaryUncheckedUpdateManyWithoutConversationNestedInput
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
+}
+
+export type ConversationCreateWithoutCanvas_artifactsInput = {
+  id?: string
+  title: string
+  created_at?: Date | string
+  updated_at?: Date | string
+  subject: Prisma.SubjectCreateNestedOneWithoutConversationsInput
+  user: Prisma.UserCreateNestedOneWithoutConversationsInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutConversationInput
+  chat_sessions?: Prisma.ChatSessionCreateNestedManyWithoutConversationInput
+  summaries?: Prisma.SummaryCreateNestedManyWithoutConversationInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutConversationInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutConversationInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutConversationInput
+}
+
+export type ConversationUncheckedCreateWithoutCanvas_artifactsInput = {
+  id?: string
+  subject_id: string
+  user_id: string
+  title: string
+  created_at?: Date | string
+  updated_at?: Date | string
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutConversationInput
+  chat_sessions?: Prisma.ChatSessionUncheckedCreateNestedManyWithoutConversationInput
+  summaries?: Prisma.SummaryUncheckedCreateNestedManyWithoutConversationInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutConversationInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutConversationInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutConversationInput
+}
+
+export type ConversationCreateOrConnectWithoutCanvas_artifactsInput = {
+  where: Prisma.ConversationWhereUniqueInput
+  create: Prisma.XOR<Prisma.ConversationCreateWithoutCanvas_artifactsInput, Prisma.ConversationUncheckedCreateWithoutCanvas_artifactsInput>
+}
+
+export type ConversationUpsertWithoutCanvas_artifactsInput = {
+  update: Prisma.XOR<Prisma.ConversationUpdateWithoutCanvas_artifactsInput, Prisma.ConversationUncheckedUpdateWithoutCanvas_artifactsInput>
+  create: Prisma.XOR<Prisma.ConversationCreateWithoutCanvas_artifactsInput, Prisma.ConversationUncheckedCreateWithoutCanvas_artifactsInput>
+  where?: Prisma.ConversationWhereInput
+}
+
+export type ConversationUpdateToOneWithWhereWithoutCanvas_artifactsInput = {
+  where?: Prisma.ConversationWhereInput
+  data: Prisma.XOR<Prisma.ConversationUpdateWithoutCanvas_artifactsInput, Prisma.ConversationUncheckedUpdateWithoutCanvas_artifactsInput>
+}
+
+export type ConversationUpdateWithoutCanvas_artifactsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  subject?: Prisma.SubjectUpdateOneRequiredWithoutConversationsNestedInput
+  user?: Prisma.UserUpdateOneRequiredWithoutConversationsNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutConversationNestedInput
+  chat_sessions?: Prisma.ChatSessionUpdateManyWithoutConversationNestedInput
+  summaries?: Prisma.SummaryUpdateManyWithoutConversationNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+}
+
+export type ConversationUncheckedUpdateWithoutCanvas_artifactsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  subject_id?: Prisma.StringFieldUpdateOperationsInput | string
+  user_id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutConversationNestedInput
+  chat_sessions?: Prisma.ChatSessionUncheckedUpdateManyWithoutConversationNestedInput
+  summaries?: Prisma.SummaryUncheckedUpdateManyWithoutConversationNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationCreateManyUserInput = {
@@ -1128,6 +1253,7 @@ export type ConversationUpdateWithoutUserInput = {
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutUserInput = {
@@ -1142,6 +1268,7 @@ export type ConversationUncheckedUpdateWithoutUserInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateManyWithoutUserInput = {
@@ -1172,6 +1299,7 @@ export type ConversationUpdateWithoutSubjectInput = {
   flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateWithoutSubjectInput = {
@@ -1186,6 +1314,7 @@ export type ConversationUncheckedUpdateWithoutSubjectInput = {
   flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutConversationNestedInput
   quizzes?: Prisma.QuizUncheckedUpdateManyWithoutConversationNestedInput
   chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutConversationNestedInput
+  canvas_artifacts?: Prisma.CanvasArtifactUncheckedUpdateManyWithoutConversationNestedInput
 }
 
 export type ConversationUncheckedUpdateManyWithoutSubjectInput = {
@@ -1208,6 +1337,7 @@ export type ConversationCountOutputType = {
   flashcard_decks: number
   quizzes: number
   chat_media_assets: number
+  canvas_artifacts: number
 }
 
 export type ConversationCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1217,6 +1347,7 @@ export type ConversationCountOutputTypeSelect<ExtArgs extends runtime.Types.Exte
   flashcard_decks?: boolean | ConversationCountOutputTypeCountFlashcard_decksArgs
   quizzes?: boolean | ConversationCountOutputTypeCountQuizzesArgs
   chat_media_assets?: boolean | ConversationCountOutputTypeCountChat_media_assetsArgs
+  canvas_artifacts?: boolean | ConversationCountOutputTypeCountCanvas_artifactsArgs
 }
 
 /**
@@ -1271,6 +1402,13 @@ export type ConversationCountOutputTypeCountChat_media_assetsArgs<ExtArgs extend
   where?: Prisma.ChatMediaAssetWhereInput
 }
 
+/**
+ * ConversationCountOutputType without action
+ */
+export type ConversationCountOutputTypeCountCanvas_artifactsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CanvasArtifactWhereInput
+}
+
 
 export type ConversationSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1287,6 +1425,7 @@ export type ConversationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   flashcard_decks?: boolean | Prisma.Conversation$flashcard_decksArgs<ExtArgs>
   quizzes?: boolean | Prisma.Conversation$quizzesArgs<ExtArgs>
   chat_media_assets?: boolean | Prisma.Conversation$chat_media_assetsArgs<ExtArgs>
+  canvas_artifacts?: boolean | Prisma.Conversation$canvas_artifactsArgs<ExtArgs>
   _count?: boolean | Prisma.ConversationCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["conversation"]>
 
@@ -1331,6 +1470,7 @@ export type ConversationInclude<ExtArgs extends runtime.Types.Extensions.Interna
   flashcard_decks?: boolean | Prisma.Conversation$flashcard_decksArgs<ExtArgs>
   quizzes?: boolean | Prisma.Conversation$quizzesArgs<ExtArgs>
   chat_media_assets?: boolean | Prisma.Conversation$chat_media_assetsArgs<ExtArgs>
+  canvas_artifacts?: boolean | Prisma.Conversation$canvas_artifactsArgs<ExtArgs>
   _count?: boolean | Prisma.ConversationCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ConversationIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1353,6 +1493,7 @@ export type $ConversationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     flashcard_decks: Prisma.$FlashcardDeckPayload<ExtArgs>[]
     quizzes: Prisma.$QuizPayload<ExtArgs>[]
     chat_media_assets: Prisma.$ChatMediaAssetPayload<ExtArgs>[]
+    canvas_artifacts: Prisma.$CanvasArtifactPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1763,6 +1904,7 @@ export interface Prisma__ConversationClient<T, Null = never, ExtArgs extends run
   flashcard_decks<T extends Prisma.Conversation$flashcard_decksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Conversation$flashcard_decksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FlashcardDeckPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   quizzes<T extends Prisma.Conversation$quizzesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Conversation$quizzesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$QuizPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   chat_media_assets<T extends Prisma.Conversation$chat_media_assetsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Conversation$chat_media_assetsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ChatMediaAssetPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  canvas_artifacts<T extends Prisma.Conversation$canvas_artifactsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Conversation$canvas_artifactsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CanvasArtifactPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2340,6 +2482,30 @@ export type Conversation$chat_media_assetsArgs<ExtArgs extends runtime.Types.Ext
   take?: number
   skip?: number
   distinct?: Prisma.ChatMediaAssetScalarFieldEnum | Prisma.ChatMediaAssetScalarFieldEnum[]
+}
+
+/**
+ * Conversation.canvas_artifacts
+ */
+export type Conversation$canvas_artifactsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CanvasArtifact
+   */
+  select?: Prisma.CanvasArtifactSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CanvasArtifact
+   */
+  omit?: Prisma.CanvasArtifactOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CanvasArtifactInclude<ExtArgs> | null
+  where?: Prisma.CanvasArtifactWhereInput
+  orderBy?: Prisma.CanvasArtifactOrderByWithRelationInput | Prisma.CanvasArtifactOrderByWithRelationInput[]
+  cursor?: Prisma.CanvasArtifactWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CanvasArtifactScalarFieldEnum | Prisma.CanvasArtifactScalarFieldEnum[]
 }
 
 /**

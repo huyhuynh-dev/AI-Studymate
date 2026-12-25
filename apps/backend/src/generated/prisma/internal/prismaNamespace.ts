@@ -420,7 +420,9 @@ export const ModelName = {
   AgentTrace: 'AgentTrace',
   UserWorkspaceState: 'UserWorkspaceState',
   WebSourceCache: 'WebSourceCache',
-  ChatMediaAsset: 'ChatMediaAsset'
+  ChatMediaAsset: 'ChatMediaAsset',
+  CanvasArtifact: 'CanvasArtifact',
+  CanvasArtifactVersion: 'CanvasArtifactVersion'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -436,7 +438,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState" | "webSourceCache" | "chatMediaAsset"
+    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState" | "webSourceCache" | "chatMediaAsset" | "canvasArtifact" | "canvasArtifactVersion"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2216,6 +2218,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    CanvasArtifact: {
+      payload: Prisma.$CanvasArtifactPayload<ExtArgs>
+      fields: Prisma.CanvasArtifactFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CanvasArtifactFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CanvasArtifactFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>
+        }
+        findFirst: {
+          args: Prisma.CanvasArtifactFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CanvasArtifactFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>
+        }
+        findMany: {
+          args: Prisma.CanvasArtifactFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>[]
+        }
+        create: {
+          args: Prisma.CanvasArtifactCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>
+        }
+        createMany: {
+          args: Prisma.CanvasArtifactCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CanvasArtifactCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>[]
+        }
+        delete: {
+          args: Prisma.CanvasArtifactDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>
+        }
+        update: {
+          args: Prisma.CanvasArtifactUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>
+        }
+        deleteMany: {
+          args: Prisma.CanvasArtifactDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CanvasArtifactUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CanvasArtifactUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>[]
+        }
+        upsert: {
+          args: Prisma.CanvasArtifactUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactPayload>
+        }
+        aggregate: {
+          args: Prisma.CanvasArtifactAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCanvasArtifact>
+        }
+        groupBy: {
+          args: Prisma.CanvasArtifactGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CanvasArtifactGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CanvasArtifactCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CanvasArtifactCountAggregateOutputType> | number
+        }
+      }
+    }
+    CanvasArtifactVersion: {
+      payload: Prisma.$CanvasArtifactVersionPayload<ExtArgs>
+      fields: Prisma.CanvasArtifactVersionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CanvasArtifactVersionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CanvasArtifactVersionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>
+        }
+        findFirst: {
+          args: Prisma.CanvasArtifactVersionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CanvasArtifactVersionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>
+        }
+        findMany: {
+          args: Prisma.CanvasArtifactVersionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>[]
+        }
+        create: {
+          args: Prisma.CanvasArtifactVersionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>
+        }
+        createMany: {
+          args: Prisma.CanvasArtifactVersionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CanvasArtifactVersionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>[]
+        }
+        delete: {
+          args: Prisma.CanvasArtifactVersionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>
+        }
+        update: {
+          args: Prisma.CanvasArtifactVersionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>
+        }
+        deleteMany: {
+          args: Prisma.CanvasArtifactVersionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CanvasArtifactVersionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CanvasArtifactVersionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>[]
+        }
+        upsert: {
+          args: Prisma.CanvasArtifactVersionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CanvasArtifactVersionPayload>
+        }
+        aggregate: {
+          args: Prisma.CanvasArtifactVersionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCanvasArtifactVersion>
+        }
+        groupBy: {
+          args: Prisma.CanvasArtifactVersionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CanvasArtifactVersionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CanvasArtifactVersionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CanvasArtifactVersionCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2703,6 +2853,38 @@ export const ChatMediaAssetScalarFieldEnum = {
 export type ChatMediaAssetScalarFieldEnum = (typeof ChatMediaAssetScalarFieldEnum)[keyof typeof ChatMediaAssetScalarFieldEnum]
 
 
+export const CanvasArtifactScalarFieldEnum = {
+  id: 'id',
+  conversation_id: 'conversation_id',
+  chat_session_id: 'chat_session_id',
+  user_id: 'user_id',
+  source_message_id: 'source_message_id',
+  title: 'title',
+  kind: 'kind',
+  language: 'language',
+  current_version_number: 'current_version_number',
+  linked_summary_id: 'linked_summary_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type CanvasArtifactScalarFieldEnum = (typeof CanvasArtifactScalarFieldEnum)[keyof typeof CanvasArtifactScalarFieldEnum]
+
+
+export const CanvasArtifactVersionScalarFieldEnum = {
+  id: 'id',
+  artifact_id: 'artifact_id',
+  version_number: 'version_number',
+  author_type: 'author_type',
+  content_markdown: 'content_markdown',
+  content_json: 'content_json',
+  change_summary: 'change_summary',
+  created_at: 'created_at'
+} as const
+
+export type CanvasArtifactVersionScalarFieldEnum = (typeof CanvasArtifactVersionScalarFieldEnum)[keyof typeof CanvasArtifactVersionScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3162,6 +3344,8 @@ export type GlobalOmitConfig = {
   userWorkspaceState?: Prisma.UserWorkspaceStateOmit
   webSourceCache?: Prisma.WebSourceCacheOmit
   chatMediaAsset?: Prisma.ChatMediaAssetOmit
+  canvasArtifact?: Prisma.CanvasArtifactOmit
+  canvasArtifactVersion?: Prisma.CanvasArtifactVersionOmit
 }
 
 /* Types for Logging */
