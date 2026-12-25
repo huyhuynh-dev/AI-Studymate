@@ -13,6 +13,9 @@ export interface ChatImageViewerProps {
   alt?: string;
   title?: string;
   caption?: string;
+  sourceKind?: "document" | "web" | "generated";
+  sourceUrl?: string;
+  sourceDomain?: string;
 }
 
 function isSafeImageUrl(rawUrl?: string): boolean {
@@ -27,6 +30,9 @@ interface InnerImageCardProps {
   src: string;
   alt: string;
   caption: string;
+  sourceKind?: "document" | "web" | "generated";
+  sourceUrl?: string;
+  sourceDomain?: string;
   onRetry: () => void;
 }
 
@@ -34,6 +40,9 @@ function InnerImageCard({
   src,
   alt,
   caption,
+  sourceKind,
+  sourceUrl,
+  sourceDomain,
   onRetry,
 }: InnerImageCardProps) {
   const [status, setStatus] = useState<"loading" | "loaded" | "error">(
@@ -157,11 +166,26 @@ function InnerImageCard({
           )}
         </div>
 
-        {caption && (
-          <figcaption className="border-t border-[#E5EEFF]/75 dark:border-white/[0.06] px-3 py-1.5 text-[11px] leading-snug text-[#5E5C6E] dark:text-[#9DA3AF]">
-            {caption}
+        {caption || (sourceKind === "web" && sourceUrl) || sourceKind === "generated" ? (
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EEFF]/75 dark:border-white/[0.06] px-3 py-1.5 text-[11px] leading-snug text-[#5E5C6E] dark:text-[#9DA3AF]">
+            <span className="min-w-0 line-clamp-2 break-words">{caption}</span>
+            {sourceKind === "web" && sourceUrl ? (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 font-medium text-[#4F46E5] dark:text-[#A5B4FC] hover:underline"
+              >
+                <ExternalLink aria-hidden="true" className="h-2.5 w-2.5" />
+                <span>{sourceDomain || "Nguồn web"}</span>
+              </a>
+            ) : sourceKind === "generated" ? (
+              <span className="shrink-0 rounded-full bg-[#EEF2FF] dark:bg-[#4F46E5]/20 px-2 py-0.5 text-[10px] font-semibold text-[#4F46E5] dark:text-[#A5B4FC]">
+                AI
+              </span>
+            ) : null}
           </figcaption>
-        )}
+        ) : null}
       </figure>
 
       <Lightbox
@@ -176,6 +200,10 @@ function InnerImageCard({
           },
         ]}
         zoom={{ scrollToZoom: true, maxZoomPixelRatio: 5 }}
+        styles={{
+          container: { backgroundColor: "rgba(0, 0, 0, 0.94)" },
+          slide: { paddingTop: 48, paddingBottom: 16 },
+        }}
       />
     </>
   );
@@ -190,6 +218,9 @@ export function ChatImageViewer({
   alt = "",
   title,
   caption,
+  sourceKind,
+  sourceUrl,
+  sourceDomain,
 }: ChatImageViewerProps) {
   const [retryCount, setRetryCount] = useState(0);
 
@@ -209,6 +240,9 @@ export function ChatImageViewer({
       src={effectiveSrc}
       alt={alt}
       caption={resolvedCaption}
+      sourceKind={sourceKind}
+      sourceUrl={sourceUrl}
+      sourceDomain={sourceDomain}
       onRetry={() => setRetryCount((c) => c + 1)}
     />
   );

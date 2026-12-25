@@ -260,8 +260,20 @@ const SIMPLE_QA_ALLOWED_TOOLS = new Set([
   'searchWorkspaceResources',
 ]);
 
-const ARTIFACT_MUTATION_INTENT_REGEX =
-  /(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra|create.*summary|tạo\s+(?:bản\s+)?tóm tắt|lập\s+(?:bản\s+)?tóm tắt|tóm tắt\s+(?:toàn bộ\s+|cả\s+)?(?:tài liệu|file|chương|trang|pdf|docx)|https?:\/\/|tìm trên\s+(?:mạng|internet|web)|tra cứu\s+(?:internet|web|mạng)|mở tab|chuyển(?:\s+sang)?\s+tab|hoàn tác|undo|background\s+job|công việc nền|dark\s*mode|light\s*mode|(?:tạo|lập|sinh|lưu|xuất|cập nhật|chỉnh|sửa|xóa|đổi tên|gộp|sắp xếp)\s+(?:ghi chú|note|bản tóm tắt|tài liệu|file))/iu;
+const WEB_SEARCH_MEDIA_INTENT_REGEX =
+  /(?:https?:\/\/|tìm\s+(?:kiếm\s+)?(?:thông\s+tin|tài\s+liệu|nội\s+dung|hình(?:\s+ảnh)?|ảnh)(?:\s+[^.?!]{0,40})?\s+(?:trên|từ|ở)\s+(?:mạng|internet|web)|tra\s+cứu\s+(?:trên\s+)?(?:internet|web|mạng)|tìm\s+(?:kiếm\s+)?(?:hình(?:\s+ảnh)?|ảnh)(?:\s+minh\s+họa)?|includeimages|search\s+(?:the\s+)?(?:web|internet)|web\s+images?)/iu;
+
+const AI_IMAGE_GENERATION_INTENT_REGEX =
+  /(?:(?:tạo|sinh|vẽ)(?:\s+(?:giúp|cho)(?:\s+(?:mình|tôi|em|bạn))?)?(?:\s+(?:\d+|một|vài))?(?:\s+(?:bức|tấm))?\s+(?:hình(?:\s+ảnh)?|ảnh)(?:\s+(?:minh\s+họa|mới|bằng\s+ai))?|generate\s+(?:an?\s+)?(?:new\s+)?(?:ai\s+)?(?:illustration|image|picture)|create\s+(?:an?\s+)?(?:illustration|image))/iu;
+
+const ARTIFACT_MUTATION_INTENT_REGEX = new RegExp(
+  [
+    '(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra|create.*summary|tạo\\s+(?:bản\\s+)?tóm tắt|lập\\s+(?:bản\\s+)?tóm tắt|tóm tắt\\s+(?:toàn bộ\\s+|cả\\s+)?(?:tài liệu|file|chương|trang|pdf|docx)|mở tab|chuyển(?:\\s+sang)?\\s+tab|hoàn tác|undo|background\\s+job|công việc nền|dark\\s*mode|light\\s*mode|(?:tạo|lập|sinh|lưu|xuất|cập nhật|chỉnh|sửa|xóa|đổi tên|gộp|sắp xếp)\\s+(?:ghi chú|note|bản tóm tắt|tài liệu|file))',
+    WEB_SEARCH_MEDIA_INTENT_REGEX.source,
+    AI_IMAGE_GENERATION_INTENT_REGEX.source,
+  ].join('|'),
+  'iu',
+);
 
 const COMPLEX_AGENTIC_INTENT_REGEX =
   /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|thỏa mãn cả|đáp ứng cả|compare|versus|vs|difference|synthesis|neither|satisfies both|meets both|and which|and how|and what|tài liệu nào|bao nhiêu tài liệu)(?=$|[\s,.;:!?()[\]"'“”])/iu;
@@ -362,6 +374,7 @@ export function resolveActiveToolsForTurn(params: {
           'manageEditableDocument',
           'superdoc_api_search',
           'superdoc_api_call',
+          'generateIllustrationImage',
         ])
       : new Set([
           'manageEditableDocument',
@@ -369,6 +382,7 @@ export function resolveActiveToolsForTurn(params: {
           'getDeckCards',
           'manageFlashcards',
           'manageQuiz',
+          'generateIllustrationImage',
         ]);
 
     filtered = registeredToolNames.filter((name) => !hiddenSet.has(name));

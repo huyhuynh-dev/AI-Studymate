@@ -593,7 +593,7 @@ export default function RightSidebar({
       const msg = err?.message || "";
       const isExpectedNetworkInterrupt =
         err?.name === "AbortError" ||
-        /failed to fetch|networkerror|load failed|aborted/i.test(msg);
+        /failed to fetch|network\s*error|load failed|aborted/i.test(msg);
       if (isExpectedNetworkInterrupt) {
         console.warn("[RightSidebar] useChat network interrupted:", msg);
       } else {

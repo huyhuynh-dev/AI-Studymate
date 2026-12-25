@@ -12,12 +12,15 @@ import "katex/dist/katex.min.css";
 import type { CitationItem } from "@/lib/citation-parser";
 import {
   formatAssetCaptionWithPage,
+  normalizeLatexDelimiters,
   type DocumentImageAssetMeta,
 } from "../utils/chat-asset.helper";
 import { ChatImageViewer } from "./ChatImageViewer";
 import { CitationBadge } from "./CitationBadge";
 import { ExpandableTableBlock } from "./ExpandableTableBlock";
 import { MermaidDiagramBlock } from "./MermaidDiagramBlock";
+import { SandboxedHtmlBlock } from "./SandboxedHtmlBlock";
+import { SvgDiagramBlock } from "./SvgDiagramBlock";
 
 interface CodeBlockProps {
   language?: string;
@@ -95,6 +98,11 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   assetsByUrl?: Map<string, DocumentImageAssetMeta>;
   isStreaming?: boolean;
 }) {
+  const normalizedContent = React.useMemo(
+    () => normalizeLatexDelimiters(content),
+    [content],
+  );
+
   return (
     <div className="prose prose-sm max-w-none text-inherit leading-[1.68]">
       <ReactMarkdown
@@ -129,6 +137,9 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 alt={alt || matchedAsset?.caption || undefined}
                 title={title}
                 caption={resolvedCaption || undefined}
+                sourceKind={matchedAsset?.sourceKind}
+                sourceUrl={matchedAsset?.sourceUrl}
+                sourceDomain={matchedAsset?.sourceDomain}
               />
             );
           },
@@ -154,6 +165,36 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 <MermaidDiagramBlock
                   code={codeString}
                   isStreaming={isStreaming}
+                />
+              );
+            }
+
+            if (lang === "svg") {
+              return (
+                <SvgDiagramBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                />
+              );
+            }
+
+            if (lang === "html-preview") {
+              return (
+                <SandboxedHtmlBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                  defaultViewMode="preview"
+                />
+              );
+            }
+
+            if (lang === "html") {
+              return (
+                <SandboxedHtmlBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                  defaultViewMode="code"
+                  title="Mã HTML (nhấn Xem trước để chạy)"
                 />
               );
             }
@@ -225,7 +266,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </div>
   );
@@ -238,6 +279,11 @@ export const InlineMathMarkdown = React.memo(function InlineMathMarkdown({
 }: {
   content: string;
 }) {
+  const normalizedContent = React.useMemo(
+    () => normalizeLatexDelimiters(content),
+    [content],
+  );
+
   return (
     <span className="inline [&_.katex]:text-[1em]">
       <ReactMarkdown
@@ -255,7 +301,7 @@ export const InlineMathMarkdown = React.memo(function InlineMathMarkdown({
           ),
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </span>
   );

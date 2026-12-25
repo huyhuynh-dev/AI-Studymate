@@ -53,6 +53,10 @@ import {
   extractWebPageInputSchema,
 } from './definitions/web/index.js';
 import {
+  createGenerateIllustrationImageTool,
+  generateIllustrationImageInputSchema,
+} from './definitions/media/index.js';
+import {
   createSuperDocInspectTool,
   superdocInspectInputSchema,
   createSuperDocPerformActionTool,
@@ -101,11 +105,15 @@ export class ChatSessionToolTracker implements ToolCallTracker {
   private webCitationCounter = 0;
   private readonly webCitationsByUrl = new Map<string, WebCitationItem>();
 
-  // Turn-scoped image asset counter & registry (img1, img2...)
+  // Turn-scoped image asset counter & registry (img1, webimg1, gen1...)
   private imageAssetCounter = 0;
+  private webImageCounter = 0;
+  private generatedImageCounter = 0;
   private readonly imageAssetsByAssetId = new Map<string, DocumentImageAssetItem>();
+  private readonly imageAssetsByUrl = new Map<string, DocumentImageAssetItem>();
   private readonly imageAssetsByRef = new Map<string, DocumentImageAssetItem>();
   private imageInspectionCount = 0;
+  private imageGenerationCount = 0;
 
   recordChunkId(chunkId: string): void {
     if (chunkId) {
@@ -293,6 +301,79 @@ export class ChatSessionToolTracker implements ToolCallTracker {
   getImageInspectionCount(): number {
     return this.imageInspectionCount;
   }
+
+  allocateWebImage(image: {
+    url: string;
+    domain: string;
+    description?: string;
+  }): DocumentImageAssetItem {
+    const cleanUrl = image.url.trim();
+    const existing = this.imageAssetsByUrl.get(cleanUrl);
+    if (existing) {
+      return existing;
+    }
+
+    this.webImageCounter += 1;
+    const imageRef = `webimg${this.webImageCounter}`;
+    const item: DocumentImageAssetItem = {
+      imageRef,
+      assetId: imageRef,
+      documentId: '',
+      fileName: image.domain,
+      assetType: 'web_image',
+      sourceKind: 'web',
+      sourceUrl: cleanUrl,
+      sourceDomain: image.domain,
+      pageNo: null,
+      caption: image.description?.trim() || null,
+      hasVlmDescription: Boolean(image.description?.trim()),
+      previewUrl: cleanUrl,
+    };
+
+    this.imageAssetsByUrl.set(cleanUrl, item);
+    this.imageAssetsByRef.set(imageRef.toLowerCase(), item);
+    return item;
+  }
+
+  allocateGeneratedImage(image: {
+    assetId: string;
+    alt?: string;
+    previewUrl: string;
+    caption?: string | null;
+  }): DocumentImageAssetItem {
+    const existing = this.imageAssetsByAssetId.get(image.assetId);
+    if (existing) {
+      return existing;
+    }
+
+    this.generatedImageCounter += 1;
+    const imageRef = `gen${this.generatedImageCounter}`;
+    const item: DocumentImageAssetItem = {
+      imageRef,
+      assetId: image.assetId,
+      documentId: '',
+      fileName: 'AI Generated',
+      assetType: 'ai_generated',
+      sourceKind: 'generated',
+      pageNo: null,
+      caption: image.caption ?? image.alt ?? null,
+      hasVlmDescription: false,
+      previewUrl: image.previewUrl,
+    };
+
+    this.imageAssetsByAssetId.set(image.assetId, item);
+    this.imageAssetsByRef.set(imageRef.toLowerCase(), item);
+    return item;
+  }
+
+  recordImageGeneration(): number {
+    this.imageGenerationCount += 1;
+    return this.imageGenerationCount;
+  }
+
+  getImageGenerationCount(): number {
+    return this.imageGenerationCount;
+  }
 }
 
 export type BlocknoteToolDefinitions = Parameters<
@@ -368,6 +449,11 @@ export class ToolRegistryService {
         description:
           'Đọc sâu và bóc tách nội dung từ 1-3 URLs qua Tavily Extract API',
         inputSchema: extractWebPageInputSchema,
+      }),
+      generateIllustrationImage: tool({
+        description:
+          'Tạo hình ảnh minh họa mới bằng AI (Cloudflare Workers AI FLUX.1 schnell) và lưu lên R2',
+        inputSchema: generateIllustrationImageInputSchema,
       }),
       superdoc_inspect: tool({
         description:
@@ -526,6 +612,13 @@ export class ToolRegistryService {
     if (callbacks?.onExtractWebPage) {
       tools.extractWebPage = createExtractWebPageTool(
         callbacks.onExtractWebPage,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onGenerateIllustrationImage) {
+      tools.generateIllustrationImage = createGenerateIllustrationImageTool(
+        callbacks.onGenerateIllustrationImage,
         tracker,
       );
     }

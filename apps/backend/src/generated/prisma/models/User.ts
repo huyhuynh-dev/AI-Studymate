@@ -316,6 +316,7 @@ export type UserWhereInput = {
   agent_action_logs?: Prisma.AgentActionLogListRelationFilter
   agent_jobs?: Prisma.AgentBackgroundJobListRelationFilter
   agent_traces?: Prisma.AgentTraceListRelationFilter
+  chat_media_assets?: Prisma.ChatMediaAssetListRelationFilter
   workspace_state?: Prisma.XOR<Prisma.UserWorkspaceStateNullableScalarRelationFilter, Prisma.UserWorkspaceStateWhereInput> | null
 }
 
@@ -348,6 +349,7 @@ export type UserOrderByWithRelationInput = {
   agent_action_logs?: Prisma.AgentActionLogOrderByRelationAggregateInput
   agent_jobs?: Prisma.AgentBackgroundJobOrderByRelationAggregateInput
   agent_traces?: Prisma.AgentTraceOrderByRelationAggregateInput
+  chat_media_assets?: Prisma.ChatMediaAssetOrderByRelationAggregateInput
   workspace_state?: Prisma.UserWorkspaceStateOrderByWithRelationInput
 }
 
@@ -383,6 +385,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   agent_action_logs?: Prisma.AgentActionLogListRelationFilter
   agent_jobs?: Prisma.AgentBackgroundJobListRelationFilter
   agent_traces?: Prisma.AgentTraceListRelationFilter
+  chat_media_assets?: Prisma.ChatMediaAssetListRelationFilter
   workspace_state?: Prisma.XOR<Prisma.UserWorkspaceStateNullableScalarRelationFilter, Prisma.UserWorkspaceStateWhereInput> | null
 }, "id" | "email">
 
@@ -461,6 +464,7 @@ export type UserCreateInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -493,6 +497,7 @@ export type UserUncheckedCreateInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -525,6 +530,7 @@ export type UserUpdateInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -557,6 +563,7 @@ export type UserUncheckedUpdateInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -902,6 +909,20 @@ export type UserUpdateOneRequiredWithoutWorkspace_stateNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutWorkspace_stateInput, Prisma.UserUpdateWithoutWorkspace_stateInput>, Prisma.UserUncheckedUpdateWithoutWorkspace_stateInput>
 }
 
+export type UserCreateNestedOneWithoutChat_media_assetsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutChat_media_assetsInput, Prisma.UserUncheckedCreateWithoutChat_media_assetsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutChat_media_assetsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutChat_media_assetsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutChat_media_assetsInput, Prisma.UserUncheckedCreateWithoutChat_media_assetsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutChat_media_assetsInput
+  upsert?: Prisma.UserUpsertWithoutChat_media_assetsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutChat_media_assetsInput, Prisma.UserUpdateWithoutChat_media_assetsInput>, Prisma.UserUncheckedUpdateWithoutChat_media_assetsInput>
+}
+
 export type UserCreateWithoutSubjectsInput = {
   id?: string
   email: string
@@ -930,6 +951,7 @@ export type UserCreateWithoutSubjectsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -961,6 +983,7 @@ export type UserUncheckedCreateWithoutSubjectsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1008,6 +1031,7 @@ export type UserUpdateWithoutSubjectsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1039,6 +1063,7 @@ export type UserUncheckedUpdateWithoutSubjectsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1070,6 +1095,7 @@ export type UserCreateWithoutConversationsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1101,6 +1127,7 @@ export type UserUncheckedCreateWithoutConversationsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1148,6 +1175,7 @@ export type UserUpdateWithoutConversationsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1179,6 +1207,7 @@ export type UserUncheckedUpdateWithoutConversationsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1210,6 +1239,7 @@ export type UserCreateWithoutFlashcard_decksInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1241,6 +1271,7 @@ export type UserUncheckedCreateWithoutFlashcard_decksInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1288,6 +1319,7 @@ export type UserUpdateWithoutFlashcard_decksInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1319,6 +1351,7 @@ export type UserUncheckedUpdateWithoutFlashcard_decksInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1350,6 +1383,7 @@ export type UserCreateWithoutFlashcard_reviewsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1381,6 +1415,7 @@ export type UserUncheckedCreateWithoutFlashcard_reviewsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1428,6 +1463,7 @@ export type UserUpdateWithoutFlashcard_reviewsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1459,6 +1495,7 @@ export type UserUncheckedUpdateWithoutFlashcard_reviewsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1490,6 +1527,7 @@ export type UserCreateWithoutQuizzesInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1521,6 +1559,7 @@ export type UserUncheckedCreateWithoutQuizzesInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1568,6 +1607,7 @@ export type UserUpdateWithoutQuizzesInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1599,6 +1639,7 @@ export type UserUncheckedUpdateWithoutQuizzesInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1630,6 +1671,7 @@ export type UserCreateWithoutQuiz_attemptsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1661,6 +1703,7 @@ export type UserUncheckedCreateWithoutQuiz_attemptsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1708,6 +1751,7 @@ export type UserUpdateWithoutQuiz_attemptsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1739,6 +1783,7 @@ export type UserUncheckedUpdateWithoutQuiz_attemptsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1770,6 +1815,7 @@ export type UserCreateWithoutDocumentsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1801,6 +1847,7 @@ export type UserUncheckedCreateWithoutDocumentsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1848,6 +1895,7 @@ export type UserUpdateWithoutDocumentsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -1879,6 +1927,7 @@ export type UserUncheckedUpdateWithoutDocumentsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -1910,6 +1959,7 @@ export type UserCreateWithoutAi_usage_logsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -1941,6 +1991,7 @@ export type UserUncheckedCreateWithoutAi_usage_logsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -1988,6 +2039,7 @@ export type UserUpdateWithoutAi_usage_logsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -2019,6 +2071,7 @@ export type UserUncheckedUpdateWithoutAi_usage_logsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -2050,6 +2103,7 @@ export type UserCreateWithoutUser_sessionsInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -2081,6 +2135,7 @@ export type UserUncheckedCreateWithoutUser_sessionsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -2128,6 +2183,7 @@ export type UserUpdateWithoutUser_sessionsInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -2159,6 +2215,7 @@ export type UserUncheckedUpdateWithoutUser_sessionsInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -2190,6 +2247,7 @@ export type UserCreateWithoutAgent_action_logsInput = {
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -2221,6 +2279,7 @@ export type UserUncheckedCreateWithoutAgent_action_logsInput = {
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -2268,6 +2327,7 @@ export type UserUpdateWithoutAgent_action_logsInput = {
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -2299,6 +2359,7 @@ export type UserUncheckedUpdateWithoutAgent_action_logsInput = {
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -2330,6 +2391,7 @@ export type UserCreateWithoutAgent_jobsInput = {
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -2361,6 +2423,7 @@ export type UserUncheckedCreateWithoutAgent_jobsInput = {
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -2408,6 +2471,7 @@ export type UserUpdateWithoutAgent_jobsInput = {
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -2439,6 +2503,7 @@ export type UserUncheckedUpdateWithoutAgent_jobsInput = {
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -2470,6 +2535,7 @@ export type UserCreateWithoutAgent_tracesInput = {
   ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
 }
 
@@ -2501,6 +2567,7 @@ export type UserUncheckedCreateWithoutAgent_tracesInput = {
   ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
 }
 
@@ -2548,6 +2615,7 @@ export type UserUpdateWithoutAgent_tracesInput = {
   ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
 }
 
@@ -2579,6 +2647,7 @@ export type UserUncheckedUpdateWithoutAgent_tracesInput = {
   ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
   workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
@@ -2611,6 +2680,7 @@ export type UserCreateWithoutWorkspace_stateInput = {
   agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutWorkspace_stateInput = {
@@ -2642,6 +2712,7 @@ export type UserUncheckedCreateWithoutWorkspace_stateInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
   agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutWorkspace_stateInput = {
@@ -2689,6 +2760,7 @@ export type UserUpdateWithoutWorkspace_stateInput = {
   agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutWorkspace_stateInput = {
@@ -2720,6 +2792,151 @@ export type UserUncheckedUpdateWithoutWorkspace_stateInput = {
   agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
   agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
   agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  chat_media_assets?: Prisma.ChatMediaAssetUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutChat_media_assetsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateCreateNestedOneWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutChat_media_assetsInput = {
+  id?: string
+  email: string
+  password_hash?: string | null
+  name: string
+  avatar_url?: string | null
+  role?: string
+  is_active?: boolean
+  is_verified?: boolean
+  daily_goal_minutes?: number
+  created_at?: Date | string
+  updated_at?: Date | string
+  provider?: string | null
+  provider_id?: string | null
+  refresh_token?: string | null
+  token_version?: number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedCreateNestedManyWithoutUserInput
+  subjects?: Prisma.SubjectUncheckedCreateNestedManyWithoutUserInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutUserInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedCreateNestedManyWithoutUserInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedCreateNestedManyWithoutUserInput
+  quizzes?: Prisma.QuizUncheckedCreateNestedManyWithoutUserInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedCreateNestedManyWithoutUserInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedCreateNestedManyWithoutUserInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedCreateNestedManyWithoutUserInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedCreateNestedManyWithoutUserInput
+  agent_traces?: Prisma.AgentTraceUncheckedCreateNestedManyWithoutUserInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedCreateNestedOneWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutChat_media_assetsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutChat_media_assetsInput, Prisma.UserUncheckedCreateWithoutChat_media_assetsInput>
+}
+
+export type UserUpsertWithoutChat_media_assetsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutChat_media_assetsInput, Prisma.UserUncheckedUpdateWithoutChat_media_assetsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutChat_media_assetsInput, Prisma.UserUncheckedCreateWithoutChat_media_assetsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutChat_media_assetsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutChat_media_assetsInput, Prisma.UserUncheckedUpdateWithoutChat_media_assetsInput>
+}
+
+export type UserUpdateWithoutChat_media_assetsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUpdateOneWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutChat_media_assetsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatar_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  is_active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_verified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  daily_goal_minutes?: Prisma.IntFieldUpdateOperationsInput | number
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  provider?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  provider_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refresh_token?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  token_version?: Prisma.IntFieldUpdateOperationsInput | number
+  preferences?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  user_sessions?: Prisma.UserSessionUncheckedUpdateManyWithoutUserNestedInput
+  subjects?: Prisma.SubjectUncheckedUpdateManyWithoutUserNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_decks?: Prisma.FlashcardDeckUncheckedUpdateManyWithoutUserNestedInput
+  flashcard_reviews?: Prisma.FlashcardReviewUncheckedUpdateManyWithoutUserNestedInput
+  quizzes?: Prisma.QuizUncheckedUpdateManyWithoutUserNestedInput
+  quiz_attempts?: Prisma.QuizAttemptUncheckedUpdateManyWithoutUserNestedInput
+  ai_usage_logs?: Prisma.AiUsageLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_action_logs?: Prisma.AgentActionLogUncheckedUpdateManyWithoutUserNestedInput
+  agent_jobs?: Prisma.AgentBackgroundJobUncheckedUpdateManyWithoutUserNestedInput
+  agent_traces?: Prisma.AgentTraceUncheckedUpdateManyWithoutUserNestedInput
+  workspace_state?: Prisma.UserWorkspaceStateUncheckedUpdateOneWithoutUserNestedInput
 }
 
 
@@ -2740,6 +2957,7 @@ export type UserCountOutputType = {
   agent_action_logs: number
   agent_jobs: number
   agent_traces: number
+  chat_media_assets: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2755,6 +2973,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   agent_action_logs?: boolean | UserCountOutputTypeCountAgent_action_logsArgs
   agent_jobs?: boolean | UserCountOutputTypeCountAgent_jobsArgs
   agent_traces?: boolean | UserCountOutputTypeCountAgent_tracesArgs
+  chat_media_assets?: boolean | UserCountOutputTypeCountChat_media_assetsArgs
 }
 
 /**
@@ -2851,6 +3070,13 @@ export type UserCountOutputTypeCountAgent_tracesArgs<ExtArgs extends runtime.Typ
   where?: Prisma.AgentTraceWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountChat_media_assetsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ChatMediaAssetWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -2881,6 +3107,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   agent_action_logs?: boolean | Prisma.User$agent_action_logsArgs<ExtArgs>
   agent_jobs?: boolean | Prisma.User$agent_jobsArgs<ExtArgs>
   agent_traces?: boolean | Prisma.User$agent_tracesArgs<ExtArgs>
+  chat_media_assets?: boolean | Prisma.User$chat_media_assetsArgs<ExtArgs>
   workspace_state?: boolean | Prisma.User$workspace_stateArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
@@ -2956,6 +3183,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   agent_action_logs?: boolean | Prisma.User$agent_action_logsArgs<ExtArgs>
   agent_jobs?: boolean | Prisma.User$agent_jobsArgs<ExtArgs>
   agent_traces?: boolean | Prisma.User$agent_tracesArgs<ExtArgs>
+  chat_media_assets?: boolean | Prisma.User$chat_media_assetsArgs<ExtArgs>
   workspace_state?: boolean | Prisma.User$workspace_stateArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -2977,6 +3205,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     agent_action_logs: Prisma.$AgentActionLogPayload<ExtArgs>[]
     agent_jobs: Prisma.$AgentBackgroundJobPayload<ExtArgs>[]
     agent_traces: Prisma.$AgentTracePayload<ExtArgs>[]
+    chat_media_assets: Prisma.$ChatMediaAssetPayload<ExtArgs>[]
     workspace_state: Prisma.$UserWorkspaceStatePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -3402,6 +3631,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   agent_action_logs<T extends Prisma.User$agent_action_logsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$agent_action_logsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentActionLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   agent_jobs<T extends Prisma.User$agent_jobsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$agent_jobsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentBackgroundJobPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   agent_traces<T extends Prisma.User$agent_tracesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$agent_tracesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentTracePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  chat_media_assets<T extends Prisma.User$chat_media_assetsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$chat_media_assetsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ChatMediaAssetPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   workspace_state<T extends Prisma.User$workspace_stateArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$workspace_stateArgs<ExtArgs>>): Prisma.Prisma__UserWorkspaceStateClient<runtime.Types.Result.GetResult<Prisma.$UserWorkspaceStatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -4126,6 +4356,30 @@ export type User$agent_tracesArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.AgentTraceScalarFieldEnum | Prisma.AgentTraceScalarFieldEnum[]
+}
+
+/**
+ * User.chat_media_assets
+ */
+export type User$chat_media_assetsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ChatMediaAsset
+   */
+  select?: Prisma.ChatMediaAssetSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ChatMediaAsset
+   */
+  omit?: Prisma.ChatMediaAssetOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ChatMediaAssetInclude<ExtArgs> | null
+  where?: Prisma.ChatMediaAssetWhereInput
+  orderBy?: Prisma.ChatMediaAssetOrderByWithRelationInput | Prisma.ChatMediaAssetOrderByWithRelationInput[]
+  cursor?: Prisma.ChatMediaAssetWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ChatMediaAssetScalarFieldEnum | Prisma.ChatMediaAssetScalarFieldEnum[]
 }
 
 /**

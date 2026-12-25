@@ -92,6 +92,7 @@ import {
   type ExtractWebPageToolInput,
   type ExtractWebPageToolOutput,
   type ExtractWebPageCallback,
+  type GenerateIllustrationImageCallback,
   type SuperDocInspectCallback,
   type SuperDocPerformActionCallback,
   type SuperDocStreamTextCallback,
@@ -159,6 +160,7 @@ export {
   type ExtractWebPageToolInput,
   type ExtractWebPageToolOutput,
   type ExtractWebPageCallback,
+  type GenerateIllustrationImageCallback,
   type CitationItem,
   type DocumentCitationItem,
   type WebCitationItem,
@@ -226,6 +228,13 @@ export class ChatAgentAiService {
     @Optional()
     private readonly agentTelemetryService?: AgentTelemetryService,
   ) {}
+
+  isImageGenerationEnabled(): boolean {
+    return (
+      typeof this.aiService.isImageGenerationEnabled === 'function' &&
+      this.aiService.isImageGenerationEnabled()
+    );
+  }
 
   /**
    * Tạo danh mục công cụ phục vụ xác thực mảng tin nhắn UIMessage[]
@@ -362,6 +371,7 @@ export class ChatAgentAiService {
       onSearchWorkspaceResources?: SearchWorkspaceResourcesCallback;
       onSearchInternet?: SearchInternetCallback;
       onExtractWebPage?: ExtractWebPageCallback;
+      onGenerateIllustrationImage?: GenerateIllustrationImageCallback;
       activeWordDocument?: ActiveWordDocumentPromptContext;
       onSuperDocInspect?: SuperDocInspectCallback;
       onSuperDocPerformAction?: SuperDocPerformActionCallback;

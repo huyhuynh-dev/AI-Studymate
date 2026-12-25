@@ -4,7 +4,8 @@ import type { FeatureKey } from '../prompts/types.js';
 export type AiFeatureKey =
   | FeatureKey
   | 'DOCUMENT_RERANK'
-  | 'VOICE_TRANSCRIPTION';
+  | 'VOICE_TRANSCRIPTION'
+  | 'IMAGE_GENERATION';
 
 export interface FeatureRuntimeConfig {
   profile: ModelProfile;
@@ -103,5 +104,9 @@ export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
         responseFormat: 'verbose_json',
       },
     },
+  },
+  IMAGE_GENERATION: {
+    profile: 'IMAGE_GENERATION',
+    maxRetries: 1,
   },
 };

@@ -623,6 +623,24 @@ export const AiMessage = React.memo(function AiMessage({
           </div>
         )}
 
+        {!isStreaming &&
+          !showStreamingStatusPill &&
+          fullText.toLowerCase().includes("studymate-asset:") &&
+          (!formattedParts ||
+            formattedParts.every((p: any) =>
+              p.type === "text" || typeof p.text === "string"
+                ? !String(p._formattedText || "").trim()
+                : !String(p.type || "").startsWith("tool-") ||
+                  p.type === "tool-searchDocumentChunks" ||
+                  p.type === "tool-getDocumentSectionOrPages",
+            )) &&
+          !(message.bullets && message.bullets.length > 0) && (
+            <p className="rounded-xl border border-amber-200/70 dark:border-amber-500/20 bg-amber-50/70 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+              Chưa thể hiển thị hình ảnh minh họa do ảnh chưa được tạo hoặc truy
+              xuất thành công. Bạn hãy thử diễn đạt yêu cầu cụ thể hơn nhé.
+            </p>
+          )}
+
         {message.citation && (
           <div className="flex w-full items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.03] px-3 py-2 text-xs font-medium text-[#464555] dark:text-[#CBD5E1]">
             <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />

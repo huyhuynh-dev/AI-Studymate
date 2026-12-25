@@ -4,6 +4,7 @@ import {
   buildAssetsByProxyUrlMap,
   extractAssetsMap,
   formatAssetCaptionWithPage,
+  normalizeLatexDelimiters,
   rewriteInlineAssetMarkdown,
 } from "../chat-asset.helper.ts";
 
@@ -118,4 +119,68 @@ test("formatAssetCaptionWithPage định dạng caption kèm số trang và tên
   });
 
   assert.equal(formatted, "Biểu đồ cột (Trang 5 · BaoCao.pdf)");
+});
+
+test("extractAssetsMap hỗ trợ webimgX từ searchInternet và genX từ generateIllustrationImage", () => {
+  const message = {
+    parts: [
+      {
+        type: "tool-searchInternet",
+        output: {
+          images: [
+            {
+              imageRef: "webimg1",
+              url: "https://example.org/heart.png",
+              domain: "example.org",
+              description: "Cấu tạo tim người",
+            },
+          ],
+        },
+      },
+      {
+        type: "tool-generateIllustrationImage",
+        output: {
+          found: true,
+          imageRef: "gen1",
+          assetId: "media-99",
+          alt: "Mạng nơ-ron",
+          previewUrl: "/api/proxy/chat-agent/media/media-99",
+        },
+      },
+    ],
+  };
+
+  const map = extractAssetsMap(message);
+  assert.equal(map.get("webimg1")?.sourceKind, "web");
+  assert.equal(map.get("webimg1")?.previewUrl, "https://example.org/heart.png");
+  assert.equal(map.get("gen1")?.sourceKind, "generated");
+  assert.equal(map.get("gen1")?.previewUrl, "/api/proxy/chat-agent/media/media-99");
+
+  const resolved = rewriteInlineAssetMarkdown(
+    "![Tim](studymate-asset:webimg1)\n![NN](studymate-asset:gen1)",
+    map,
+    false,
+  );
+  assert.equal(
+    resolved,
+    "![Tim](https://example.org/heart.png)\n![NN](/api/proxy/chat-agent/media/media-99)",
+  );
+  assert.equal(
+    formatAssetCaptionWithPage("Tim", map.get("webimg1")),
+    "Tim",
+  );
+  assert.equal(
+    formatAssetCaptionWithPage("Mạng nơ-ron", map.get("gen1")),
+    "Mạng nơ-ron (Ảnh tạo bởi AI)",
+  );
+});
+
+test("normalizeLatexDelimiters chuyển \\(...\\) và \\[...\\] mà không đụng code", () => {
+  const input =
+    "Độ phức tạp là \\(O(\\log n)\\) với \\(n=100\\).\n\\[T(n) = T(n/2) + O(1)\\]\nCode: `\\(x+1\\)`\n```\n\\(keep_me\\)\n```";
+  const output = normalizeLatexDelimiters(input);
+  assert.equal(
+    output,
+    "Độ phức tạp là $O(\\log n)$ với $n=100$.\n$$T(n) = T(n/2) + O(1)$$\nCode: `\\(x+1\\)`\n```\n\\(keep_me\\)\n```",
+  );
 });

@@ -5,12 +5,20 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
 import { createIdGenerator, type UIMessage } from 'ai';
 import { ChatAgentRepoService } from '../repo/chat-agent-repo/chat-agent-repo.service.js';
 import { DocumentsRepoService } from '../repo/documents-repo/documents-repo.service.js';
 import { DocumentAssetsRepoService } from '../repo/document-assets-repo/document-assets-repo.service.js';
+import { ChatMediaAssetsRepoService } from '../repo/chat-media-assets-repo/chat-media-assets-repo.service.js';
+import { StorageService } from '../storage/storage.service.js';
+import { AiService } from '../ai/ai.service.js';
 import { ChatAgentAiService } from '../ai/chat-agent-ai.service.js';
 import { VisionService } from '../ai/vision.service.js';
+import {
+  detectImageMimeTypeFromBytes,
+  extensionForImageMimeType,
+} from '../ai/models/cloudflare-workers-ai-image.model.js';
 import { DocumentsService } from '../documents/documents.service.js';
 import { RetrievalService } from '../documents/services/retrieval.service.js';
 import {
@@ -37,6 +45,8 @@ import {
 import { SuperDocCollaborationService } from '../documents/collaboration/superdoc-collaboration.service.js';
 import type {
   DocumentImageAssetItem,
+  GenerateIllustrationImageToolInput,
+  GenerateIllustrationImageToolOutput,
   InspectDocumentImageToolInput,
   InspectDocumentImageToolOutput,
   SuperDocStreamTextLiveHandlers,
@@ -161,7 +171,147 @@ export class ChatAgentService {
     @Optional() private readonly documentAssetsRepo?: DocumentAssetsRepoService,
     @Optional() private readonly documentsService?: DocumentsService,
     @Optional() private readonly visionService?: VisionService,
+    @Optional() private readonly chatMediaAssetsRepo?: ChatMediaAssetsRepoService,
+    @Optional() private readonly storageService?: StorageService,
+    @Optional() private readonly aiService?: AiService,
   ) {}
+
+  async getChatMediaBinary(
+    userId: string,
+    mediaId: string,
+  ): Promise<{ buffer: Buffer; contentType: string; etag: string }> {
+    if (!this.chatMediaAssetsRepo || !this.storageService) {
+      throw new ServiceUnavailableException(
+        'Dịch vụ lưu trữ hình ảnh AI chưa sẵn sàng.',
+      );
+    }
+
+    const media = await this.chatMediaAssetsRepo.findOwnedChatMediaById(
+      mediaId,
+      userId,
+    );
+    if (!media || !media.storage_key) {
+      throw new NotFoundException(
+        'Không tìm thấy hình ảnh AI hoặc bạn không có quyền truy cập.',
+      );
+    }
+
+    const buffer = await this.storageService.getObjectBuffer(media.storage_key);
+    const contentType = media.mime_type || detectImageMimeTypeFromBytes(buffer);
+    const etag = `"${createHash('sha256').update(buffer).digest('hex').slice(0, 32)}"`;
+
+    return { buffer, contentType, etag };
+  }
+
+  private async handleGenerateIllustrationImage(
+    userId: string,
+    conversationId: string,
+    input: GenerateIllustrationImageToolInput,
+    abortSignal?: AbortSignal,
+  ): Promise<GenerateIllustrationImageToolOutput> {
+    if (
+      !this.aiService ||
+      !this.aiService.isImageGenerationEnabled() ||
+      !this.storageService ||
+      !this.chatMediaAssetsRepo
+    ) {
+      return {
+        found: false,
+        imageRef: '',
+        prompt: input.prompt,
+        alt: input.alt,
+        message:
+          'Tính năng tạo ảnh AI chưa được cấu hình token (CLOUDFLARE_AI_API_TOKEN). Bạn có thể minh họa bằng sơ đồ Mermaid hoặc SVG.',
+      };
+    }
+
+    const timeoutController = new AbortController();
+    const timeoutId = setTimeout(() => timeoutController.abort(), 45_000);
+    const effectiveSignal = abortSignal
+      ? AbortSignal.any([abortSignal, timeoutController.signal])
+      : timeoutController.signal;
+
+    try {
+      const generated = await this.aiService.generateImageForFeature({
+        prompt: input.prompt,
+        steps: input.steps,
+        seed: input.seed,
+        abortSignal: effectiveSignal,
+      });
+
+      if (effectiveSignal.aborted) {
+        return {
+          found: false,
+          imageRef: '',
+          prompt: input.prompt,
+          alt: input.alt,
+          message: 'Yêu cầu tạo hình ảnh AI đã bị hủy hoặc quá thời gian chờ.',
+        };
+      }
+
+      const buffer = Buffer.from(generated.image.uint8Array);
+      if (buffer.byteLength === 0) {
+        return {
+          found: false,
+          imageRef: '',
+          prompt: input.prompt,
+          alt: input.alt,
+          message: 'Model tạo ảnh trả về dữ liệu trống.',
+        };
+      }
+
+      const mimeType = detectImageMimeTypeFromBytes(buffer);
+      const ext = extensionForImageMimeType(mimeType);
+      const mediaId = randomUUID();
+      const storageKey = `users/${userId}/conversations/${conversationId}/generated/${mediaId}.${ext}`;
+
+      await this.storageService.uploadObjectBuffer(
+        storageKey,
+        buffer,
+        mimeType,
+      );
+
+      await this.chatMediaAssetsRepo.createChatMediaAsset({
+        id: mediaId,
+        userId,
+        conversationId,
+        storageKey,
+        mimeType,
+        prompt: input.prompt.slice(0, 2000),
+        modelName: generated.modelName,
+      });
+
+      return {
+        found: true,
+        imageRef: 'gen1',
+        assetId: mediaId,
+        prompt: input.prompt,
+        alt: input.alt,
+        modelName: generated.modelName,
+        mimeType,
+        previewUrl: `/api/proxy/chat-agent/media/${mediaId}`,
+      };
+    } catch (error: unknown) {
+      const message =
+        timeoutController.signal.aborted && !abortSignal?.aborted
+          ? 'Quá thời gian tạo hình ảnh AI (45s).'
+          : error instanceof Error
+            ? error.message
+            : String(error);
+      console.warn(
+        `[ChatAgentService] handleGenerateIllustrationImage failed: ${message}`,
+      );
+      return {
+        found: false,
+        imageRef: '',
+        prompt: input.prompt,
+        alt: input.alt,
+        message: `Không thể tạo hình ảnh AI lúc này: ${message}`,
+      };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
 
   private async handleInspectDocumentImage(
     userId: string,
@@ -1433,6 +1583,19 @@ export class ChatAgentService {
                       ragContext.conversationId,
                       input,
                       resolvedAsset,
+                      signal,
+                    ),
+                }
+              : {}),
+            ...(this.aiService?.isImageGenerationEnabled?.() &&
+            this.chatMediaAssetsRepo &&
+            this.storageService
+              ? {
+                  onGenerateIllustrationImage: (input, signal) =>
+                    this.handleGenerateIllustrationImage(
+                      ragContext.userId,
+                      ragContext.conversationId,
+                      input,
                       signal,
                     ),
                 }

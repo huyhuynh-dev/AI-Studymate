@@ -20,6 +20,7 @@ const COLLAPSIBLE_ACTIVITY_TOOLS = new Set([
   "searchWorkspaceResources",
   "searchInternet",
   "extractWebPage",
+  "generateIllustrationImage",
   "getDocumentsFullContent",
   "getConversationDocumentsMetadata",
 ]);
@@ -286,6 +287,20 @@ export function getSingleActivityHeadline(part: ActivityPartLike): {
           total > 0
             ? `Đã đọc chi tiết ${total} trang web`
             : "Không thể bóc tách trang web",
+      };
+    }
+    case "generateIllustrationImage": {
+      if (status === "running") {
+        return { status, title: "Đang tạo hình ảnh minh họa bằng AI…" };
+      }
+      if (status === "error") {
+        return { status, title: "Lỗi khi tạo hình ảnh AI" };
+      }
+      return {
+        status,
+        title: part.output?.found
+          ? `Đã tạo hình ảnh minh họa (${part.output?.imageRef || "gen"})`
+          : "Không thể tạo hình ảnh minh họa",
       };
     }
     case "getDocumentsFullContent": {

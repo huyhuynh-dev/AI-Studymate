@@ -47,18 +47,48 @@ export interface WebCitationItem {
 
 export type CitationItem = DocumentCitationItem | WebCitationItem;
 
+export type ImageAssetSourceKind = 'document' | 'web' | 'generated';
+
 export interface DocumentImageAssetItem {
-  imageRef: string; // "img1", "img2", ...
+  imageRef: string; // "img1", "webimg1", "gen1", ...
   assetId: string;
   documentId: string;
   fileName: string;
   assetType: string;
+  sourceKind?: ImageAssetSourceKind;
+  sourceUrl?: string;
+  sourceDomain?: string;
   pageNo?: number | null;
   caption?: string | null;
   hasVlmDescription: boolean;
   citationId?: string;
-  previewUrl: string; // "/api/proxy/documents/assets/<assetId>"
+  previewUrl: string; // "/api/proxy/documents/assets/<id>" | "/api/proxy/chat-agent/media/<id>" | "https://..."
 }
+
+export interface GenerateIllustrationImageToolInput {
+  prompt: string;
+  alt?: string;
+  steps?: number;
+  seed?: number;
+}
+
+export interface GenerateIllustrationImageToolOutput {
+  found: boolean;
+  imageRef: string;
+  assetId?: string;
+  prompt: string;
+  alt?: string;
+  modelName?: string;
+  mimeType?: string;
+  previewUrl?: string;
+  message?: string;
+  limitReached?: boolean;
+}
+
+export type GenerateIllustrationImageCallback = (
+  input: GenerateIllustrationImageToolInput,
+  abortSignal?: AbortSignal,
+) => Promise<GenerateIllustrationImageToolOutput>;
 
 export interface InspectDocumentImageToolInput {
   imageRef: string;
@@ -306,6 +336,14 @@ export interface SearchInternetToolInput {
   includeDomains?: string[];
   excludeDomains?: string[];
   exactMatch?: boolean;
+  includeImages?: boolean;
+}
+
+export interface SearchInternetImageItem {
+  imageRef: string;
+  url: string;
+  domain: string;
+  description?: string;
 }
 
 export interface SearchInternetResultItem {
@@ -323,6 +361,7 @@ export interface SearchInternetToolOutput {
   query: string;
   totalResults: number;
   results: SearchInternetResultItem[];
+  images?: SearchInternetImageItem[];
   message?: string;
   error?: boolean;
 }
@@ -340,6 +379,11 @@ export type SearchInternetCallback = (
     publishedDate?: string;
     contentSnippet: string;
     previewSnippet: string;
+  }>;
+  images?: Array<{
+    url: string;
+    domain: string;
+    description?: string;
   }>;
   message?: string;
   error?: boolean;
@@ -999,6 +1043,7 @@ export type ChatAgentToolName =
   | 'searchWorkspaceResources'
   | 'searchInternet'
   | 'extractWebPage'
+  | 'generateIllustrationImage'
   | 'superdoc_inspect'
   | 'superdoc_perform_action'
   | 'superdoc_stream_text'
@@ -1031,6 +1076,19 @@ export interface ToolCallTracker {
   getAllImageAssets?(): DocumentImageAssetItem[];
   recordImageInspection?(imageRefOrAssetId: string): number;
   getImageInspectionCount?(): number;
+  allocateWebImage?(image: {
+    url: string;
+    domain: string;
+    description?: string;
+  }): DocumentImageAssetItem;
+  allocateGeneratedImage?(image: {
+    assetId: string;
+    alt?: string;
+    previewUrl: string;
+    caption?: string | null;
+  }): DocumentImageAssetItem;
+  recordImageGeneration?(): number;
+  getImageGenerationCount?(): number;
   recordOutput(
     toolCallId: string,
     toolName: ChatAgentToolName,
@@ -1061,6 +1119,7 @@ export interface ChatSessionToolCallbacks {
   onSearchWorkspaceResources?: SearchWorkspaceResourcesCallback;
   onSearchInternet?: SearchInternetCallback;
   onExtractWebPage?: ExtractWebPageCallback;
+  onGenerateIllustrationImage?: GenerateIllustrationImageCallback;
   onSuperDocInspect?: SuperDocInspectCallback;
   onSuperDocPerformAction?: SuperDocPerformActionCallback;
   onSuperDocStreamText?: SuperDocStreamTextCallback;

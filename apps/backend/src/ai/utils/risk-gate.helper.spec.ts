@@ -182,6 +182,49 @@ describe('risk-gate.helper', () => {
         }),
       ).toBe('artifact_mutation');
 
+      // BUG-E2E-01: nhận diện tự nhiên tiếng Việt / tiếng Anh cho tìm ảnh web & tạo ảnh AI
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Hãy tìm thông tin trên Internet (nhớ bật tìm kiếm hình ảnh) về Hash Table',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tìm ảnh minh họa cây nhị phân trên mạng',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Tạo giúp mình 1 hình ảnh minh họa mới bằng AI theo phong cách tối giản về Binary Search',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Vẽ giúp mình một bức ảnh minh họa về thuật toán đệ quy',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Hình 1 trong tài liệu nói về điều gì?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('simple_qa');
+
       // Giữ Fast-path simple_qa cho câu hỏi đơn giản từ lượt 2+ và khi đang xem tab summaries
       expect(
         classifyChatTurnIntent({

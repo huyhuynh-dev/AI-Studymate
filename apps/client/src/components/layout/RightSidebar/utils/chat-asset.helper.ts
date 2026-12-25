@@ -1,9 +1,14 @@
+export type ImageAssetSourceKind = "document" | "web" | "generated";
+
 export interface DocumentImageAssetMeta {
   imageRef: string;
   assetId: string;
   documentId: string;
   fileName: string;
   assetType: string;
+  sourceKind?: ImageAssetSourceKind;
+  sourceUrl?: string;
+  sourceDomain?: string;
   pageNo?: number | null;
   caption?: string | null;
   hasVlmDescription?: boolean;
@@ -37,18 +42,54 @@ export function buildDocumentAssetProxyUrl(assetId: string): string {
   return `/api/proxy/documents/assets/${encodeURIComponent(assetId.trim())}`;
 }
 
+function isSafeHttpsUrl(raw?: string): boolean {
+  return typeof raw === "string" && /^https:\/\//i.test(raw.trim());
+}
+
 function normalizeAssetMeta(raw: DocumentImageAssetMeta): DocumentImageAssetMeta {
   const assetId = raw.assetId.trim();
-  const safePreviewUrl =
-    typeof raw.previewUrl === "string" &&
-    raw.previewUrl.startsWith("/api/proxy/documents/assets/")
-      ? raw.previewUrl
-      : buildDocumentAssetProxyUrl(assetId);
+  const inferredKind: ImageAssetSourceKind =
+    raw.sourceKind ||
+    (raw.imageRef.toLowerCase().startsWith("webimg")
+      ? "web"
+      : raw.imageRef.toLowerCase().startsWith("gen")
+        ? "generated"
+        : "document");
+
+  let safePreviewUrl: string;
+  if (inferredKind === "web") {
+    const candidate =
+      typeof raw.sourceUrl === "string" && raw.sourceUrl.trim()
+        ? raw.sourceUrl.trim()
+        : raw.previewUrl;
+    safePreviewUrl = isSafeHttpsUrl(candidate) ? candidate : "";
+  } else if (inferredKind === "generated") {
+    safePreviewUrl =
+      typeof raw.previewUrl === "string" &&
+      raw.previewUrl.startsWith("/api/proxy/chat-agent/media/")
+        ? raw.previewUrl
+        : `/api/proxy/chat-agent/media/${encodeURIComponent(assetId)}`;
+  } else {
+    safePreviewUrl =
+      typeof raw.previewUrl === "string" &&
+      raw.previewUrl.startsWith("/api/proxy/documents/assets/")
+        ? raw.previewUrl
+        : buildDocumentAssetProxyUrl(assetId);
+  }
 
   return {
     ...raw,
     imageRef: raw.imageRef.trim(),
     assetId,
+    sourceKind: inferredKind,
+    sourceUrl:
+      inferredKind === "web" && isSafeHttpsUrl(raw.sourceUrl ?? raw.previewUrl)
+        ? (raw.sourceUrl ?? raw.previewUrl).trim()
+        : undefined,
+    sourceDomain:
+      typeof raw.sourceDomain === "string" && raw.sourceDomain.trim()
+        ? raw.sourceDomain.trim()
+        : undefined,
     documentId: typeof raw.documentId === "string" ? raw.documentId : "",
     fileName: typeof raw.fileName === "string" ? raw.fileName : "Tài liệu",
     assetType: typeof raw.assetType === "string" ? raw.assetType : "image",
@@ -73,6 +114,7 @@ export function extractAssetsMap(
     for (const raw of metaAssets) {
       if (!isValidAssetMeta(raw)) continue;
       const normalized = normalizeAssetMeta(raw);
+      if (!normalized.previewUrl) continue;
       map.set(normalized.imageRef.toLowerCase(), normalized);
     }
   }
@@ -99,27 +141,75 @@ export function extractAssetsMap(
         }
       }
 
+      if (Array.isArray(out.images)) {
+        for (const rawImg of out.images) {
+          if (!rawImg || typeof rawImg !== "object") continue;
+          const img = rawImg as Record<string, unknown>;
+          if (
+            typeof img.imageRef !== "string" ||
+            typeof img.url !== "string" ||
+            !isSafeHttpsUrl(img.url)
+          ) {
+            continue;
+          }
+          const normalized = normalizeAssetMeta({
+            imageRef: img.imageRef,
+            assetId: img.imageRef,
+            documentId: "",
+            fileName: typeof img.domain === "string" ? img.domain : "Internet",
+            assetType: "web_image",
+            sourceKind: "web",
+            sourceUrl: img.url,
+            sourceDomain: typeof img.domain === "string" ? img.domain : undefined,
+            pageNo: null,
+            caption: typeof img.description === "string" ? img.description : null,
+            previewUrl: img.url,
+          });
+          const key = normalized.imageRef.toLowerCase();
+          if (normalized.previewUrl && !map.has(key)) {
+            map.set(key, normalized);
+          }
+        }
+      }
+
       if (
         typeof out.imageRef === "string" &&
         typeof out.assetId === "string" &&
         out.imageRef.trim() &&
         out.assetId.trim()
       ) {
+        const isGenerated = out.imageRef.trim().toLowerCase().startsWith("gen");
         const normalized = normalizeAssetMeta({
           imageRef: out.imageRef,
           assetId: out.assetId,
+          sourceKind: isGenerated ? "generated" : "document",
           documentId: typeof out.documentId === "string" ? out.documentId : "",
-          fileName: typeof out.fileName === "string" ? out.fileName : "Tài liệu",
-          assetType: typeof out.assetType === "string" ? out.assetType : "image",
+          fileName: isGenerated
+            ? "AI Generated"
+            : typeof out.fileName === "string"
+              ? out.fileName
+              : "Tài liệu",
+          assetType: isGenerated
+            ? "ai_generated"
+            : typeof out.assetType === "string"
+              ? out.assetType
+              : "image",
           pageNo: typeof out.pageNo === "number" ? out.pageNo : null,
-          caption: typeof out.caption === "string" ? out.caption : null,
+          caption:
+            typeof out.caption === "string"
+              ? out.caption
+              : typeof out.alt === "string"
+                ? out.alt
+                : null,
           previewUrl:
             typeof out.previewUrl === "string"
               ? out.previewUrl
-              : buildDocumentAssetProxyUrl(out.assetId),
+              : isGenerated
+                ? `/api/proxy/chat-agent/media/${encodeURIComponent(out.assetId)}`
+                : buildDocumentAssetProxyUrl(out.assetId),
         });
         const key = normalized.imageRef.toLowerCase();
-        if (!map.has(key)) {
+        if (normalized.previewUrl && !map.has(key)) {
           map.set(key, normalized);
         }
       }
@@ -182,6 +272,15 @@ export function formatAssetCaptionWithPage(
   const primary = (baseCaption || asset?.caption || "").trim();
   if (!asset) return primary;
 
+  if (asset.sourceKind === "web") {
+    return primary;
+  }
+
+  if (asset.sourceKind === "generated") {
+    if (primary) return `${primary} (Ảnh tạo bởi AI)`;
+    return "Ảnh minh họa tạo bởi AI";
+  }
+
   const metaParts: string[] = [];
   if (typeof asset.pageNo === "number" && Number.isFinite(asset.pageNo)) {
     metaParts.push(`Trang ${asset.pageNo}`);
@@ -193,4 +292,24 @@ export function formatAssetCaptionWithPage(
   const metaText = metaParts.join(" · ");
   if (primary && metaText) return `${primary} (${metaText})`;
   return primary || metaText;
+}
+
+/**
+ * Chuẩn hóa delimiter LaTeX `\(...\)` -> `$...$` và `\[...\]` -> `$$...$$`
+ * để tương thích với `remark-math`, bỏ qua nội dung trong code fence và inline code.
+ */
+export function normalizeLatexDelimiters(rawText: string): string {
+  if (!rawText || (!rawText.includes("\\(") && !rawText.includes("\\["))) {
+    return rawText;
+  }
+
+  const segments = rawText.split(/(```[\s\S]*?```|`[^`\n]*`)/g);
+  return segments
+    .map((segment, index) => {
+      if (index % 2 === 1) return segment;
+      return segment
+        .replace(/\\\[([\s\S]*?)\\\]/g, (_m, expr: string) => `$$${expr.trim()}$$`)
+        .replace(/\\\(([^\n]*?)\\\)/g, (_m, expr: string) => `$${expr.trim()}$`);
+    })
+    .join("");
 }

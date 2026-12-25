@@ -438,9 +438,13 @@ export function SourcesDrawer({
                         />
                       </div>
                       <span className="truncate px-2 py-1.5 text-[10.5px] font-medium text-[#464555] dark:text-[#CBD5E1]">
-                        {typeof asset.pageNo === "number"
-                          ? `Trang ${asset.pageNo}`
-                          : asset.imageRef}
+                        {asset.sourceKind === "web"
+                          ? asset.sourceDomain || "Web"
+                          : asset.sourceKind === "generated"
+                            ? "Ảnh AI"
+                            : typeof asset.pageNo === "number"
+                              ? `Trang ${asset.pageNo}`
+                              : asset.imageRef}
                         {asset.caption ? ` · ${asset.caption}` : ""}
                       </span>
                     </button>

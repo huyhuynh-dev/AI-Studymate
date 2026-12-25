@@ -92,21 +92,41 @@ export function MermaidDiagramBlock({
     }
 
     let cancelled = false;
+    const cleanupMermaidNodes = (id: string) => {
+      if (typeof document === "undefined") return;
+      document.getElementById(id)?.remove();
+      document.getElementById(`d${id}`)?.remove();
+    };
     const renderDiagram = async () => {
+      let svgId: string | null = null;
       try {
         const mermaidMod = await import("mermaid");
         const mermaid = mermaidMod.default;
         mermaid.initialize({
           startOnLoad: false,
+          suppressErrorRendering: true,
           securityLevel: "strict",
           theme: isDark ? "dark" : "default",
-          fontFamily: "var(--font-sans), Inter, sans-serif",
+          fontFamily: "Inter, system-ui, -apple-system, sans-serif",
+          htmlLabels: false,
+          flowchart: {
+            htmlLabels: false,
+            curve: "basis",
+          },
+          themeVariables: {
+            textColor: isDark ? "#EFF0F6" : "#0B1C30",
+            primaryTextColor: isDark ? "#EFF0F6" : "#0B1C30",
+            secondaryTextColor: isDark ? "#E2E8F0" : "#1E293B",
+            tertiaryTextColor: isDark ? "#E2E8F0" : "#1E293B",
+            lineColor: isDark ? "#94A3B8" : "#475569",
+          },
         });
 
-        const svgId = buildMermaidSvgId(`${instanceId}-${Date.now()}`);
+        svgId = buildMermaidSvgId(`${instanceId}-${Date.now()}`);
         const { svg } = await mermaid.render(svgId, code);
         const sanitizedSvg = DOMPurify.sanitize(svg, {
           ADD_TAGS: ["foreignObject", "style"],
+          HTML_INTEGRATION_POINTS: { foreignobject: true },
           FORBID_TAGS: ["script", "iframe", "object", "embed"],
           FORBID_ATTR: [
             "onerror",
@@ -125,6 +145,7 @@ export function MermaidDiagramBlock({
           });
         }
       } catch (err) {
+        if (svgId) cleanupMermaidNodes(svgId);
         if (!cancelled) {
           setRenderResult({
             sourceKey: targetKey,
@@ -135,6 +156,8 @@ export function MermaidDiagramBlock({
                 : "Cú pháp sơ đồ Mermaid chưa hợp lệ.",
           });
         }
+      } finally {
+        if (svgId) cleanupMermaidNodes(svgId);
       }
     };
 
@@ -266,7 +289,11 @@ export function MermaidDiagramBlock({
             transform: `scale(${zoom})`,
             transformOrigin: "top center",
           }}
-          className="inline-block min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:max-w-full [&_svg]:h-auto"
+          className={
+            inModal
+              ? "inline-block min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:h-auto [&_svg]:max-w-none"
+              : "inline-block min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:max-w-full [&_svg]:h-auto"
+          }
           dangerouslySetInnerHTML={{
             __html: hasCurrentSvg ? (renderResult.svg ?? "") : effectiveSvg,
           }}
