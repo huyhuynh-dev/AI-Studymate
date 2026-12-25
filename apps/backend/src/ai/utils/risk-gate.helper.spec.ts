@@ -204,6 +204,39 @@ describe('risk-gate.helper', () => {
         classifyChatTurnIntent({
           hasActiveWordDocument: false,
           lastUserMessageText:
+            'Bạn tìm thêm trên INternet một vài sơ đồ như vậy đi',
+          userMessagesCount: 2,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Hãy bật include image = true á',
+          userMessagesCount: 3,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Kiếm giúp mình vài lưu đồ thuật toán trên mạng',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tìm thêm một vài sơ đồ binary search trên Google',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
             'Tạo giúp mình 1 hình ảnh minh họa mới bằng AI theo phong cách tối giản về Binary Search',
           userMessagesCount: 1,
         }),
@@ -284,7 +317,9 @@ describe('risk-gate.helper', () => {
         'getQuizContent',
         'getDeckCards',
         'searchWorkspaceResources',
+        'searchInternet',
       ]);
+      expect(qaTools).toContain('searchInternet');
       expect(qaTools).not.toContain('askUserQuestion');
 
       const complexTools = resolveActiveToolsForTurn({
