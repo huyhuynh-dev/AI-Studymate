@@ -2,12 +2,14 @@ import { Injectable, Optional } from '@nestjs/common';
 import {
   embedMany,
   experimental_transcribe as transcribe,
+  generateImage,
   generateText,
   streamText,
   rerank,
   Output,
+  type GenerateImageResult,
 } from 'ai';
-import { AiModelFactory } from './ai-model.factory.js';
+import { AiModelFactory, type LanguageModelProfile } from './ai-model.factory.js';
 import type { AiTask } from './ai-model.factory.js';
 import { PromptRegistryService } from './prompts/prompt-registry.service.js';
 import { FEATURE_MAP } from './configs/feature-mapping.config.js';
@@ -45,6 +47,13 @@ export interface TranscribeAudioParams {
   abortSignal?: AbortSignal;
 }
 
+export interface GenerateImageForFeatureParams {
+  prompt: string;
+  steps?: number;
+  seed?: number;
+  abortSignal?: AbortSignal;
+}
+
 @Injectable()
 export class AiService {
   constructor(
@@ -57,6 +66,75 @@ export class AiService {
     return this.aiTelemetry;
   }
 
+  isImageGenerationEnabled(): boolean {
+    return (
+      typeof this.aiModelFactory.isImageGenerationEnabled === 'function' &&
+      this.aiModelFactory.isImageGenerationEnabled()
+    );
+  }
+
+  getImageModelName(): string {
+    return typeof this.aiModelFactory.getImageModelName === 'function'
+      ? this.aiModelFactory.getImageModelName()
+      : '@cf/black-forest-labs/flux-1-schnell';
+  }
+
+  /**
+   * Tạo hình ảnh minh họa qua AI SDK v6 `generateImage` (Cloudflare Workers AI FLUX.1 schnell)
+   */
+  async generateImageForFeature(
+    params: GenerateImageForFeatureParams,
+  ): Promise<{ image: GenerateImageResult['image']; modelName: string }> {
+    const config = FEATURE_MAP.IMAGE_GENERATION;
+    const model = this.aiModelFactory.getImageModel();
+    const modelName = this.getImageModelName();
+    const startedAt = Date.now();
+    const promptTokens = estimateTokensFromChars(params.prompt.length);
+
+    try {
+      const result = await generateImage({
+        model,
+        prompt: params.prompt,
+        n: 1,
+        ...(typeof params.seed === 'number' ? { seed: params.seed } : {}),
+        maxRetries: config.maxRetries ?? 1,
+        abortSignal: params.abortSignal,
+        ...(typeof params.steps === 'number'
+          ? { providerOptions: { cloudflare: { steps: params.steps } } }
+          : {}),
+      });
+
+      this.aiTelemetry?.recordUsage({
+        featureKey: 'IMAGE_GENERATION',
+        profile: 'IMAGE_GENERATION',
+        modelName,
+        promptTokens,
+        completionTokens: 0,
+        totalTokens: promptTokens,
+        latencyMs: Date.now() - startedAt,
+        status: 'success',
+      });
+
+      return {
+        image: result.image,
+        modelName,
+      };
+    } catch (error: unknown) {
+      this.aiTelemetry?.recordUsage({
+        featureKey: 'IMAGE_GENERATION',
+        profile: 'IMAGE_GENERATION',
+        modelName,
+        promptTokens,
+        completionTokens: 0,
+        totalTokens: promptTokens,
+        latencyMs: Date.now() - startedAt,
+        status: 'error',
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
   /**
    * Chuẩn bị đầy đủ Model, Config và Prompt đã render cho 1 tính năng
    */
@@ -64,11 +142,13 @@ export class AiService {
     feature: T,
     payload: PromptPayloadMap[T],
     modelNameOverride?: string,
+    profileOverride?: LanguageModelProfile,
   ) {
     const config = FEATURE_MAP[feature];
+    const effectiveProfile = profileOverride ?? config.profile;
     const model = modelNameOverride
       ? this.aiModelFactory.getCustomModel(modelNameOverride)
-      : this.aiModelFactory.getModel(config.profile);
+      : this.aiModelFactory.getModel(effectiveProfile);
 
     const { system, prompt } = this.promptRegistry.render(feature, payload);
 
@@ -90,8 +170,14 @@ export class AiService {
     feature: K,
     payload: PromptPayloadMap[K],
     modelNameOverride?: string,
+    profileOverride?: LanguageModelProfile,
   ) {
-    const base = this.prepare(feature, payload, modelNameOverride);
+    const base = this.prepare(
+      feature,
+      payload,
+      modelNameOverride,
+      profileOverride,
+    );
     const schemaConfig = resolveFeatureSchema(feature, payload);
 
     return {
@@ -116,6 +202,7 @@ export class AiService {
       schemaName?: string;
       schemaDescription?: string;
       modelName?: string;
+      profile?: LanguageModelProfile;
       temperature?: number;
       maxRetries?: number;
       maxOutputTokens?: number;
@@ -130,6 +217,7 @@ export class AiService {
       feature,
       payload,
       options?.modelName,
+      options?.profile,
     );
 
     const targetSchema = (options?.schema ?? preparedObj.schema) as any;
@@ -138,7 +226,7 @@ export class AiService {
       options?.schemaDescription ?? preparedObj.schemaDescription;
 
     const startedAt = Date.now();
-    const profile = FEATURE_MAP[feature].profile;
+    const profile = options?.profile ?? FEATURE_MAP[feature].profile;
     const modelName = options?.modelName ?? resolveModelName(preparedObj.model, profile);
 
     const effectiveMaxOutputTokens =

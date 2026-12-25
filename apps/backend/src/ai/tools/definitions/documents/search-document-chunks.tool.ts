@@ -4,12 +4,17 @@ import {
   formatBackendChunkLocationLabel,
   isPagedDocumentFileName,
 } from '../../../../documents/helpers/text-anchor.helper.js';
+import type { RetrievalTelemetryMetrics } from '../../../../documents/services/retrieval.service.js';
 import type {
   SearchDocumentChunksCallback,
   SearchDocumentChunksSourceSummary,
   SearchDocumentChunksToolOutput,
   ToolCallTracker,
 } from '../../types.js';
+import {
+  allocateChunkImages,
+  formatChunkImagesForModel,
+} from './format-chunk-images.helper.js';
 
 export const searchDocumentChunksInputSchema = z.object({
   semanticQuery: z
@@ -76,6 +81,7 @@ export function createSearchDocumentChunksTool(
   callback: SearchDocumentChunksCallback,
   tracker?: ToolCallTracker,
   maxChunks: number = 8,
+  runtimeOptions?: { skipDecompose?: boolean },
 ) {
   return tool({
     description: `Search relevant passages (chunks) inside uploaded study documents (PDF/DOCX/TXT/Images) using Hybrid Search (pgvector + PGRoonga RRF). Use for specific questions about concepts, definitions, formulas, code, or details in uploaded documents. NEVER use this tool to read Notes/Summaries (use getNoteContent), Quiz questions/results (use getQuizContent), Flashcards (use getDeckCards), or to list workspace resources (use searchWorkspaceResources). Do NOT call for casual greetings or follow-up questions already answered by prior context. Supports scoping by documentIds, page filtering (pageNumbers/pageRange), and adjacent context expansion (includeNeighbors). Returns up to ${maxChunks} chunks with citation IDs [cX].`,
@@ -107,7 +113,8 @@ export function createSearchDocumentChunksTool(
         : undefined;
 
       const limit = Math.min(topK || maxChunks, 12);
-      const retrievedChunks = await callback({
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      const searchInput = {
         semanticQuery: semanticQuery || '',
         keywords: safeKeywords,
         ...(safeDocumentIds && safeDocumentIds.length > 0
@@ -117,7 +124,18 @@ export function createSearchDocumentChunksTool(
         pageRange,
         includeNeighbors,
         topK: limit,
-      });
+      };
+      const retrievedChunks = runtimeOptions
+        ? await callback(searchInput, {
+            ...(runtimeOptions.skipDecompose ? { skipDecompose: true } : {}),
+            onTelemetry: (metrics) => {
+              capturedTelemetry = metrics;
+            },
+          })
+        : await callback(searchInput);
+      if (toolCallId && capturedTelemetry && tracker?.recordRagTelemetry) {
+        tracker.recordRagTelemetry(toolCallId, capturedTelemetry);
+      }
 
       const sourceMap = new Map<
         string,
@@ -213,6 +231,14 @@ export function createSearchDocumentChunksTool(
           });
         }
 
+        const imageAssets = allocateChunkImages({
+          assets: c.assets,
+          documentId: c.documentId,
+          fileName: c.fileName,
+          citationId,
+          tracker,
+        });
+
         return {
           citationId,
           rank: idx + 1,
@@ -226,6 +252,7 @@ export function createSearchDocumentChunksTool(
           content: c.content,
           previewSnippet: c.content ? c.content.slice(0, 200) : '',
           ...(c.textAnchor ? { textAnchor: c.textAnchor } : {}),
+          ...(imageAssets.length > 0 ? { imageAssets } : {}),
           neighbors: c.neighbors,
           rrfScore: roundedRrfScore,
           rerankScore,
@@ -334,13 +361,25 @@ export function createSearchDocumentChunksTool(
             textBlock += `\n<<< [Ngữ cảnh sau liền kề #${nextNeighbor.chunkIndex}${nextScope}]:\n${nextNeighbor.content}\n>>>`;
           }
 
+          textBlock += formatChunkImagesForModel(chunk.imageAssets);
+
           return textBlock;
         })
         .join('\n\n---\n\n');
 
+      const scoredValues = output.chunks
+        .map((c) => c.rerankScore)
+        .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+      const maxRerankScore =
+        scoredValues.length > 0 ? Math.max(...scoredValues) : null;
+      const weakEvidenceNotice =
+        maxRerankScore !== null && maxRerankScore < -0.35
+          ? `\n[Cảnh báo bằng chứng: Điểm liên quan cao nhất maxRerankScore=${maxRerankScore} (thấp). Nếu không có đoạn nào chứa trực tiếp dữ kiện/số liệu được hỏi, hãy từ chối rõ ràng hoặc tách bạch kiến thức nền thay vì suy diễn hay gọi lặp công cụ nhiều lần.]`
+          : '';
+
       return {
         type: 'text',
-        value: `Tìm thấy ${output.totalChunks} đoạn trích liên quan từ tài liệu:\n\n${formattedChunks}`,
+        value: `Tìm thấy ${output.totalChunks} đoạn trích liên quan từ tài liệu:${weakEvidenceNotice}\n\n${formattedChunks}`,
       };
     },
   });

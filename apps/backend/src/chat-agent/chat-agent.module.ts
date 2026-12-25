@@ -17,6 +17,7 @@ import { SearchModule } from '../search/search.module.js';
 import { DeckFlashcardModule } from '../deck-flashcard/deck-flashcard.module.js';
 import { QuizModule } from '../quiz/quiz.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { UsersModule } from '../users/users.module.js';
     DeckFlashcardModule,
     QuizModule,
     UsersModule,
+    StorageModule,
   ],
   providers: [
     ChatAgentService,

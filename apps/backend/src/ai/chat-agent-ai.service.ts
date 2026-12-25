@@ -40,6 +40,7 @@ import {
   clearOldToolResultsInModelMessages,
 } from './utils/chat-context-manager.helper.js';
 import {
+  classifyChatTurnIntent,
   evaluateToolRiskTier,
   resolveActiveToolsForTurn,
 } from './utils/risk-gate.helper.js';
@@ -59,6 +60,7 @@ import {
   type DocumentMetadataItem,
   type GetConversationDocumentsMetadataToolOutput,
   type GetConversationDocumentsMetadataCallback,
+  type InspectDocumentImageCallback,
   type AskUserQuestionItem,
   type AskUserQuestionToolInput,
   type CreateDocumentSummaryToolInput,
@@ -90,6 +92,7 @@ import {
   type ExtractWebPageToolInput,
   type ExtractWebPageToolOutput,
   type ExtractWebPageCallback,
+  type GenerateIllustrationImageCallback,
   type SuperDocInspectCallback,
   type SuperDocPerformActionCallback,
   type SuperDocStreamTextCallback,
@@ -125,6 +128,7 @@ export {
   type DocumentMetadataItem,
   type GetConversationDocumentsMetadataToolOutput,
   type GetConversationDocumentsMetadataCallback,
+  type InspectDocumentImageCallback,
   type AskUserQuestionItem,
   type AskUserQuestionToolInput,
   type CreateDocumentSummaryToolInput,
@@ -156,6 +160,7 @@ export {
   type ExtractWebPageToolInput,
   type ExtractWebPageToolOutput,
   type ExtractWebPageCallback,
+  type GenerateIllustrationImageCallback,
   type CitationItem,
   type DocumentCitationItem,
   type WebCitationItem,
@@ -223,6 +228,13 @@ export class ChatAgentAiService {
     @Optional()
     private readonly agentTelemetryService?: AgentTelemetryService,
   ) {}
+
+  isImageGenerationEnabled(): boolean {
+    return (
+      typeof this.aiService.isImageGenerationEnabled === 'function' &&
+      this.aiService.isImageGenerationEnabled()
+    );
+  }
 
   /**
    * Tạo danh mục công cụ phục vụ xác thực mảng tin nhắn UIMessage[]
@@ -349,6 +361,7 @@ export class ChatAgentAiService {
       onGetDocumentSectionOrPages?: GetDocumentSectionOrPagesCallback;
       onGetDocumentsFullContent?: GetDocumentsFullContentCallback;
       onGetDocumentsMetadata?: GetConversationDocumentsMetadataCallback;
+      onInspectDocumentImage?: InspectDocumentImageCallback;
       onCreateDocumentSummary?: CreateDocumentSummaryCallback;
       onCreateFlashcards?: CreateFlashcardsCallback;
       onCreateQuiz?: CreateQuizCallback;
@@ -358,6 +371,7 @@ export class ChatAgentAiService {
       onSearchWorkspaceResources?: SearchWorkspaceResourcesCallback;
       onSearchInternet?: SearchInternetCallback;
       onExtractWebPage?: ExtractWebPageCallback;
+      onGenerateIllustrationImage?: GenerateIllustrationImageCallback;
       activeWordDocument?: ActiveWordDocumentPromptContext;
       onSuperDocInspect?: SuperDocInspectCallback;
       onSuperDocPerformAction?: SuperDocPerformActionCallback;
@@ -402,12 +416,6 @@ export class ChatAgentAiService {
       options?.activeWordDocument,
     );
 
-    const { tools, tracker } = this.toolRegistry.createChatSessionToolset(
-      options,
-      chatConfig.topK,
-    );
-
-    const activeTools = Object.keys(tools).length > 0 ? tools : undefined;
     const lastUserText = (() => {
       for (let i = messages.length - 1; i >= 0; i -= 1) {
         const msg = messages[i];
@@ -420,11 +428,48 @@ export class ChatAgentAiService {
       }
       return '';
     })();
+    const hasActiveWordDocument = Boolean(
+      options?.activeWordDocument?.documentId,
+    );
+    const userMessagesCount = messages.filter(
+      (msg) => msg?.role === 'user',
+    ).length;
+    const turnIntent = classifyChatTurnIntent({
+      hasActiveWordDocument,
+      lastUserMessageText: lastUserText,
+      userMessagesCount,
+      activeTab: options?.workspaceContext?.location?.activeTab,
+    });
+
+    const effectiveModelName =
+      turnIntent === 'simple_qa' &&
+      chatConfig.modelName === 'cx/gpt-6-luna-medium'
+        ? 'cx/gpt-6-luna'
+        : chatConfig.modelName;
+    const effectiveProfile =
+      effectiveModelName === 'cx/gpt-6-luna' ||
+      effectiveModelName.endsWith('-low')
+        ? 'STANDARD'
+        : 'REASONING';
+    const effectiveTemperature =
+      turnIntent === 'artifact_mutation'
+        ? chatConfig.temperature
+        : Math.min(chatConfig.temperature, 0.2);
+
+    const { tools, tracker } = this.toolRegistry.createChatSessionToolset(
+      options,
+      chatConfig.topK,
+      { skipDecompose: turnIntent === 'simple_qa' },
+    );
+
+    const activeTools = Object.keys(tools).length > 0 ? tools : undefined;
+
     const scopedActiveToolNames = activeTools
       ? resolveActiveToolsForTurn({
           registeredToolNames: Object.keys(activeTools),
-          hasActiveWordDocument: Boolean(options?.activeWordDocument?.documentId),
+          hasActiveWordDocument,
           lastUserMessageText: lastUserText,
+          turnIntent,
         })
       : undefined;
     const toolApprovalSecret =
@@ -434,7 +479,11 @@ export class ChatAgentAiService {
     const maxSteps =
       options?.onSuperDocPerformAction || options?.onSuperDocStreamText
         ? 12
-        : 8;
+        : turnIntent === 'simple_qa'
+          ? 4
+          : turnIntent === 'complex_agentic'
+            ? 6
+            : 8;
 
     const sanitizedMessages = this.sanitizePendingToolCalls(messages);
     const clarificationCompleted =
@@ -488,7 +537,7 @@ export class ChatAgentAiService {
         )
       : compactionResult.messages;
     this.logger.log(
-      `[ChatAgentAiService] contextPipeline: input=${messages.length}, modelMsgs=${modelMessages.length}, clearedTools=${clearingResult.clearedToolCount}, prunedReasoning=${clearingResult.prunedReasoningCount}, savedChars=${clearingResult.savedChars}, compacted=${compactionResult.compacted} (cache=${compactionResult.fromCache}, fallback=${compactionResult.usedFallback}, tokens=${compactionResult.estimatedTokensBefore}->${compactionResult.estimatedTokensAfter}), activeTools=${scopedActiveToolNames ? scopedActiveToolNames.join(',') : 'none'} (${scopedActiveToolNames?.length ?? 0}), model=${chatConfig.modelName}`,
+      `[ChatAgentAiService] contextPipeline: intent=${turnIntent}, input=${messages.length}, modelMsgs=${modelMessages.length}, clearedTools=${clearingResult.clearedToolCount}, prunedReasoning=${clearingResult.prunedReasoningCount}, savedChars=${clearingResult.savedChars}, compacted=${compactionResult.compacted} (cache=${compactionResult.fromCache}, fallback=${compactionResult.usedFallback}, tokens=${compactionResult.estimatedTokensBefore}->${compactionResult.estimatedTokensAfter}), activeTools=${scopedActiveToolNames ? scopedActiveToolNames.join(',') : 'none'} (${scopedActiveToolNames?.length ?? 0}), model=${effectiveModelName}, temp=${effectiveTemperature}, maxSteps=${maxSteps}`,
     );
 
     const startedAt = Date.now();
@@ -504,7 +553,9 @@ export class ChatAgentAiService {
         userId: capturedUserId,
         conversationId: options?.conversationId,
         chatSessionId: options?.chatSessionId,
-        modelName: chatConfig.modelName,
+        modelName: effectiveModelName,
+        profile: effectiveProfile,
+        turnIntent,
         promptVersion: CHAT_AGENT_PROMPT_VERSION,
         uiPageType: options?.workspaceContext?.location?.pageType ?? null,
         activeToolsCount: scopedActiveToolNames?.length ?? 0,
@@ -519,7 +570,7 @@ export class ChatAgentAiService {
       });
     }
 
-    const streamResult = this.aiService.streamChatAgent(chatConfig.modelName, {
+    const streamResult = this.aiService.streamChatAgent(effectiveModelName, {
       system: finalSystemPrompt,
       messages: modelMessages,
       tools: activeTools,
@@ -535,7 +586,7 @@ export class ChatAgentAiService {
           promptVersion: CHAT_AGENT_PROMPT_VERSION,
         },
       },
-      temperature: chatConfig.temperature,
+      temperature: effectiveTemperature,
       maxOutputTokens: chatConfig.maxOutputTokens,
       stopWhen: stepCountIs(maxSteps),
       abortSignal,
@@ -567,11 +618,49 @@ export class ChatAgentAiService {
                 (p: any) =>
                   p?.type === 'tool-approval-request' && p?.toolCallId === tcId,
               );
+            const ragMetrics =
+              tcName === 'searchDocumentChunks' &&
+              typeof tracker?.getRagTelemetry === 'function'
+                ? tracker.getRagTelemetry(tcId)
+                : undefined;
+            const ragAttributes:
+              | Record<string, string | number | boolean>
+              | undefined = ragMetrics
+              ? {
+                  'studymate.rag.decompose_triggered':
+                    ragMetrics.decomposeTriggered,
+                  'studymate.rag.decompose_skipped_by_flag':
+                    ragMetrics.decomposeSkippedByFlag,
+                  'studymate.rag.sub_queries_count':
+                    ragMetrics.subQueriesCount,
+                  'studymate.rag.decompose_ms': ragMetrics.decomposeLatencyMs,
+                  'studymate.rag.rerank_applied': ragMetrics.rerankApplied,
+                  'studymate.rag.rerank_ms': ragMetrics.rerankLatencyMs,
+                  ...(ragMetrics.rerankBypassReason
+                    ? {
+                        'studymate.rag.rerank_bypass_reason':
+                          ragMetrics.rerankBypassReason,
+                      }
+                    : {}),
+                  'studymate.rag.scoped_fallback_used':
+                    ragMetrics.scopedFallbackUsed,
+                  'studymate.rag.total_retrieval_ms':
+                    ragMetrics.totalRetrievalMs,
+                  'studymate.rag.result_count': ragMetrics.resultCount,
+                  ...(ragMetrics.maxRerankScore !== null
+                    ? {
+                        'studymate.rag.max_rerank_score':
+                          ragMetrics.maxRerankScore,
+                      }
+                    : {}),
+                }
+              : undefined;
             traceSession?.recordToolSpan({
               toolName: tcName,
               toolCallId: tcId,
               riskTier: evaluateToolRiskTier(tcName, tc?.input),
               outcome: hasApprovalReq ? 'approval_requested' : 'ok',
+              ...(ragAttributes ? { attributes: ragAttributes } : {}),
             });
           }
         }
@@ -624,8 +713,8 @@ export class ChatAgentAiService {
         telemetryService?.recordUsage({
           userId: capturedUserId,
           featureKey: 'CHAT_AGENT',
-          profile: 'REASONING',
-          modelName: chatConfig.modelName,
+          profile: effectiveProfile,
+          modelName: effectiveModelName,
           promptTokens: inputTok,
           completionTokens: outputTok,
           totalTokens: usageObj?.totalTokens,
@@ -672,10 +761,6 @@ export class ChatAgentAiService {
         });
       },
     });
-
-    if (typeof (streamResult as any)?.consumeStream === 'function') {
-      (streamResult as any).consumeStream();
-    }
 
     (streamResult as any).tracker = tracker;
     (streamResult as any).agentContextMeta = {

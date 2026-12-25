@@ -18,6 +18,11 @@ import {
   localizeAgentActivityText,
   resolvePartToolName,
 } from "../utils/agent-activity.helper";
+import {
+  buildAssetsByProxyUrlMap,
+  extractAssetsMap,
+  rewriteInlineAssetMarkdown,
+} from "../utils/chat-asset.helper";
 import { parseBackgroundJobCompletionMessage } from "../utils/job-completion-card.helper";
 import { AgentActivityGroup } from "./AgentActivityGroup";
 import { ArtifactActionCard } from "./ArtifactActionCard";
@@ -128,6 +133,15 @@ export const AiMessage = React.memo(function AiMessage({
   }, [normalizedParts]);
 
   const citationMap = useMemo(() => extractCitationsMap(message), [message]);
+  const assetsMap = useMemo(() => extractAssetsMap(message), [message]);
+  const assetsByUrl = useMemo(
+    () => buildAssetsByProxyUrlMap(assetsMap),
+    [assetsMap],
+  );
+  const assetsList = useMemo(
+    () => Array.from(assetsMap.values()),
+    [assetsMap],
+  );
 
   // Đánh số tuần tự [1], [2]... cho tất cả text parts của message
   const { formattedParts, formattedContentFallback, allCitedList } = useMemo(() => {
@@ -136,7 +150,12 @@ export const AiMessage = React.memo(function AiMessage({
     let nextDisplayIndex = 1;
 
     const formatText = (raw: string) => {
-      const sanitized = sanitizeStreamingCitations(raw || "", false);
+      const withResolvedAssets = rewriteInlineAssetMarkdown(
+        raw || "",
+        assetsMap,
+        isStreaming,
+      );
+      const sanitized = sanitizeStreamingCitations(withResolvedAssets, false);
       const normalized = sanitized.replace(/\]\s*\[(?=[cw]\d)/gi, "] [");
       return normalized.replace(
         /\[\s*([cw]\d+(?:\s*,\s*[cw]\d+)*)\s*\]/gi,
@@ -196,7 +215,7 @@ export const AiMessage = React.memo(function AiMessage({
       formattedContentFallback: null,
       allCitedList: citedList,
     };
-  }, [message, normalizedParts, hasDisplayableParts, citationMap]);
+  }, [message, normalizedParts, hasDisplayableParts, citationMap, assetsMap, isStreaming]);
 
   const segments = useMemo(
     () =>
@@ -237,6 +256,7 @@ export const AiMessage = React.memo(function AiMessage({
           key={key}
           content={rawContent}
           citationMap={citationMap}
+          assetsByUrl={assetsByUrl}
           isStreaming={isStreaming}
         />
       );
@@ -248,6 +268,7 @@ export const AiMessage = React.memo(function AiMessage({
           <MarkdownRenderer
             content={jobInfo.cleanMessage}
             citationMap={citationMap}
+            assetsByUrl={assetsByUrl}
             isStreaming={isStreaming}
           />
         )}
@@ -602,6 +623,24 @@ export const AiMessage = React.memo(function AiMessage({
           </div>
         )}
 
+        {!isStreaming &&
+          !showStreamingStatusPill &&
+          fullText.toLowerCase().includes("studymate-asset:") &&
+          (!formattedParts ||
+            formattedParts.every((p: any) =>
+              p.type === "text" || typeof p.text === "string"
+                ? !String(p._formattedText || "").trim()
+                : !String(p.type || "").startsWith("tool-") ||
+                  p.type === "tool-searchDocumentChunks" ||
+                  p.type === "tool-getDocumentSectionOrPages",
+            )) &&
+          !(message.bullets && message.bullets.length > 0) && (
+            <p className="rounded-xl border border-amber-200/70 dark:border-amber-500/20 bg-amber-50/70 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+              Chưa thể hiển thị hình ảnh minh họa do ảnh chưa được tạo hoặc truy
+              xuất thành công. Bạn hãy thử diễn đạt yêu cầu cụ thể hơn nhé.
+            </p>
+          )}
+
         {message.citation && (
           <div className="flex w-full items-center gap-1.5 rounded-xl border border-[#E5EEFF] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.03] px-3 py-2 text-xs font-medium text-[#464555] dark:text-[#CBD5E1]">
             <BookOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#4F46E5]" />
@@ -613,7 +652,7 @@ export const AiMessage = React.memo(function AiMessage({
       <MessageActions
         content={fullText}
         alwaysVisible={isLastAssistantMessage}
-        sourcesCount={allCitedList.length}
+        sourcesCount={allCitedList.length || assetsList.length}
         isSourcesOpen={isSourcesDrawerOpen}
         onToggleSources={() => {
           if (isSourcesDrawerOpen) {
@@ -624,9 +663,13 @@ export const AiMessage = React.memo(function AiMessage({
         }}
       />
 
-      {allCitedList.length > 0 && (
-        <SourcesDrawer drawerKey={sourcesDrawerKey} citedList={allCitedList} />
-      )}
+      {allCitedList.length > 0 || assetsList.length > 0 ? (
+        <SourcesDrawer
+          drawerKey={sourcesDrawerKey}
+          citedList={allCitedList}
+          relatedAssets={assetsList}
+        />
+      ) : null}
     </div>
   );
 });

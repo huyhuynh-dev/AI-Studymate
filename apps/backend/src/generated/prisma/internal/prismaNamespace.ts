@@ -419,7 +419,8 @@ export const ModelName = {
   AgentBackgroundJob: 'AgentBackgroundJob',
   AgentTrace: 'AgentTrace',
   UserWorkspaceState: 'UserWorkspaceState',
-  WebSourceCache: 'WebSourceCache'
+  WebSourceCache: 'WebSourceCache',
+  ChatMediaAsset: 'ChatMediaAsset'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -435,7 +436,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState" | "webSourceCache"
+    modelProps: "user" | "subject" | "conversation" | "flashcardDeck" | "flashcard" | "flashcardReview" | "quiz" | "quizQuestion" | "quizAttempt" | "quizAttemptAnswer" | "document" | "documentChunk" | "documentAsset" | "chatSession" | "message" | "summary" | "aiUsageLog" | "userSession" | "agentActionLog" | "agentBackgroundJob" | "agentTrace" | "userWorkspaceState" | "webSourceCache" | "chatMediaAsset"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2141,6 +2142,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ChatMediaAsset: {
+      payload: Prisma.$ChatMediaAssetPayload<ExtArgs>
+      fields: Prisma.ChatMediaAssetFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ChatMediaAssetFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ChatMediaAssetFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>
+        }
+        findFirst: {
+          args: Prisma.ChatMediaAssetFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ChatMediaAssetFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>
+        }
+        findMany: {
+          args: Prisma.ChatMediaAssetFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>[]
+        }
+        create: {
+          args: Prisma.ChatMediaAssetCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>
+        }
+        createMany: {
+          args: Prisma.ChatMediaAssetCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ChatMediaAssetCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>[]
+        }
+        delete: {
+          args: Prisma.ChatMediaAssetDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>
+        }
+        update: {
+          args: Prisma.ChatMediaAssetUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>
+        }
+        deleteMany: {
+          args: Prisma.ChatMediaAssetDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ChatMediaAssetUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ChatMediaAssetUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>[]
+        }
+        upsert: {
+          args: Prisma.ChatMediaAssetUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ChatMediaAssetPayload>
+        }
+        aggregate: {
+          args: Prisma.ChatMediaAssetAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateChatMediaAsset>
+        }
+        groupBy: {
+          args: Prisma.ChatMediaAssetGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ChatMediaAssetGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ChatMediaAssetCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ChatMediaAssetCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2614,6 +2689,20 @@ export const WebSourceCacheScalarFieldEnum = {
 export type WebSourceCacheScalarFieldEnum = (typeof WebSourceCacheScalarFieldEnum)[keyof typeof WebSourceCacheScalarFieldEnum]
 
 
+export const ChatMediaAssetScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  conversation_id: 'conversation_id',
+  storage_key: 'storage_key',
+  mime_type: 'mime_type',
+  prompt: 'prompt',
+  model_name: 'model_name',
+  created_at: 'created_at'
+} as const
+
+export type ChatMediaAssetScalarFieldEnum = (typeof ChatMediaAssetScalarFieldEnum)[keyof typeof ChatMediaAssetScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3072,6 +3161,7 @@ export type GlobalOmitConfig = {
   agentTrace?: Prisma.AgentTraceOmit
   userWorkspaceState?: Prisma.UserWorkspaceStateOmit
   webSourceCache?: Prisma.WebSourceCacheOmit
+  chatMediaAsset?: Prisma.ChatMediaAssetOmit
 }
 
 /* Types for Logging */

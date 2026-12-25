@@ -21,10 +21,12 @@ describe('AgentTelemetryService & HITL Approval Reconciliation', () => {
       userId: '11111111-1111-4111-8111-111111111111',
       conversationId: '22222222-2222-4222-8222-222222222222',
       chatSessionId: '33333333-3333-4333-8333-333333333333',
-      modelName: 'cx/gpt-6-luna-medium',
-      promptVersion: 'v4.0',
+      modelName: 'cx/gpt-6-luna',
+      profile: 'STANDARD',
+      turnIntent: 'simple_qa',
+      promptVersion: 'v4.1',
       uiPageType: 'conversation',
-      activeToolsCount: 17,
+      activeToolsCount: 6,
     });
 
     session.recordCompactionSpan({
@@ -41,15 +43,20 @@ describe('AgentTelemetryService & HITL Approval Reconciliation', () => {
       finishReason: 'tool-calls',
     });
     session.recordToolSpan({
-      toolName: 'manageNotes',
+      toolName: 'searchDocumentChunks',
       toolCallId: 'tc-1',
-      riskTier: 'tier_1',
+      riskTier: 'tier_0',
       outcome: 'ok',
+      attributes: {
+        'studymate.rag.decompose_triggered': false,
+        'studymate.rag.rerank_applied': true,
+        'studymate.rag.total_retrieval_ms': 950,
+      },
     });
     session.finish({
       status: 'success',
-      inputTokens: 1200,
-      outputTokens: 300,
+      inputTokens: 1_000_000,
+      outputTokens: 0,
       cacheReadTokens: 800,
     });
 
@@ -57,16 +64,26 @@ describe('AgentTelemetryService & HITL Approval Reconciliation', () => {
 
     expect(createTrace).toHaveBeenCalledTimes(1);
     const saved = createTrace.mock.calls[0][0].data;
-    expect(saved.prompt_version).toBe('v4.0');
+    expect(saved.prompt_version).toBe('v4.1');
     expect(saved.compacted).toBe(true);
     expect(saved.step_count).toBe(1);
     expect(saved.tool_calls_count).toBe(1);
     expect(saved.cache_read_tokens).toBe(800);
+    // Kiểm tra cost tính đúng theo profile STANDARD ($0.5 / 1M input tokens) thay vì hard-code REASONING ($1.25)
+    expect(saved.estimated_cost_usd).toBe(0.5);
     expect(Array.isArray(saved.spans_json)).toBe(true);
     expect(saved.spans_json[0].name).toBe('invoke_agent');
     expect(saved.spans_json[0].attributes['gen_ai.agent.name']).toBe(
       'studymate-tutor',
     );
+    expect(saved.spans_json[0].attributes['studymate.turn_intent']).toBe(
+      'simple_qa',
+    );
+    const toolSpan = saved.spans_json.find(
+      (s: any) => s.name === 'execute_tool',
+    );
+    expect(toolSpan.attributes['studymate.rag.rerank_applied']).toBe(true);
+    expect(toolSpan.attributes['studymate.rag.total_retrieval_ms']).toBe(950);
   });
 
   it('xuất payload OTLP JSON chuẩn khi OTEL_EXPORTER_OTLP_ENDPOINT được cấu hình và fail-open nếu lỗi', async () => {

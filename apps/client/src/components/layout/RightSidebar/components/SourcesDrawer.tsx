@@ -1,13 +1,19 @@
 "use client";
 
-import React, { useEffect, useId, useMemo } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import Lightbox from "yet-another-react-lightbox";
+import Zoom from "yet-another-react-lightbox/plugins/zoom";
+import Captions from "yet-another-react-lightbox/plugins/captions";
+import "yet-another-react-lightbox/styles.css";
+import "yet-another-react-lightbox/plugins/captions.css";
 import {
   ArrowUpRight,
   BookOpen,
   ChevronDown,
   FileText,
   Globe,
+  Image as ImageIcon,
   Layers,
   X,
 } from "lucide-react";
@@ -22,12 +28,17 @@ import {
 } from "@/lib/citation-parser";
 import { resolveCitationWebHtmlMeta } from "@/lib/web-citation-meta.helper";
 import { useSidebarPopoverCoordinator } from "../hooks/useSidebarPopoverCoordinator";
+import {
+  formatAssetCaptionWithPage,
+  type DocumentImageAssetMeta,
+} from "../utils/chat-asset.helper";
 import { sanitizeCitationSnippet } from "../utils/citation-snippet.helper";
 import { SaveWebSourceButton } from "./SaveWebSourceButton";
 
 interface SourcesDrawerProps {
   drawerKey: string;
   citedList: CitationBadgeMeta[];
+  relatedAssets?: DocumentImageAssetMeta[];
 }
 
 /**
@@ -35,12 +46,17 @@ interface SourcesDrawerProps {
  * - Trên Fullscreen rộng: trượt thành Drawer cạnh phải không làm gián đoạn mạch đọc.
  * - Trên RightSidebar hẹp hoặc Mobile: mở gọn thành Sheet nội khung RightSidebar để không che tài liệu chính.
  */
-export function SourcesDrawer({ drawerKey, citedList }: SourcesDrawerProps) {
+export function SourcesDrawer({
+  drawerKey,
+  citedList,
+  relatedAssets = [],
+}: SourcesDrawerProps) {
   const { activePopover, activeCitationKey, closePopover, getContainerRect } =
     useSidebarPopoverCoordinator();
   const { navigateToCitation, navigateToWebCitation } = useCitationNavigation();
   const webSources = useOptionalWebSourcesContext();
   const titleId = useId();
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const isOpen =
     activePopover === "sources-drawer" && activeCitationKey === drawerKey;
@@ -52,22 +68,32 @@ export function SourcesDrawer({ drawerKey, citedList }: SourcesDrawerProps) {
       if (c.sourceType === "document") docCount++;
       else webCount++;
     }
-    return { total: citedList.length, docCount, webCount };
-  }, [citedList]);
+    return {
+      total: citedList.length,
+      docCount,
+      webCount,
+      imageCount: relatedAssets.length,
+    };
+  }, [citedList, relatedAssets.length]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (lightboxIndex !== null) return;
         event.stopPropagation();
         closePopover("sources-drawer");
       }
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [isOpen, closePopover]);
+  }, [isOpen, lightboxIndex, closePopover]);
 
-  if (!isOpen || typeof document === "undefined" || citedList.length === 0) {
+  if (
+    !isOpen ||
+    typeof document === "undefined" ||
+    (citedList.length === 0 && relatedAssets.length === 0)
+  ) {
     return null;
   }
 
@@ -176,9 +202,13 @@ export function SourcesDrawer({ drawerKey, citedList }: SourcesDrawerProps) {
                 Nguồn tham khảo ({stats.total})
               </h3>
               <p className="text-[11px] tabular-nums text-[#777587] dark:text-[#9DA3AF]">
-                {stats.docCount > 0 && `${stats.docCount} đoạn tài liệu`}
-                {stats.docCount > 0 && stats.webCount > 0 && " · "}
-                {stats.webCount > 0 && `${stats.webCount} trang web`}
+                {stats.docCount > 0 ? `${stats.docCount} đoạn tài liệu` : null}
+                {stats.docCount > 0 && stats.webCount > 0 ? " · " : null}
+                {stats.webCount > 0 ? `${stats.webCount} trang web` : null}
+                {(stats.docCount > 0 || stats.webCount > 0) && stats.imageCount > 0
+                  ? " · "
+                  : null}
+                {stats.imageCount > 0 ? `${stats.imageCount} hình ảnh` : null}
               </p>
             </div>
           </div>
@@ -376,8 +406,76 @@ export function SourcesDrawer({ drawerKey, citedList }: SourcesDrawerProps) {
               </div>
             );
           })}
+
+          {relatedAssets.length > 0 ? (
+            <section className="py-3">
+              <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#777587] dark:text-[#9DA3AF]">
+                <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#4F46E5]" />
+                <span>Hình ảnh từ tài liệu ({relatedAssets.length})</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {relatedAssets.map((asset, idx) => {
+                  const label = formatAssetCaptionWithPage(
+                    asset.caption ?? undefined,
+                    asset,
+                  );
+                  return (
+                    <button
+                      key={asset.assetId}
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      aria-label={`Xem phóng to ${label || asset.imageRef}`}
+                      className="group/thumb flex flex-col overflow-hidden rounded-xl border border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-[#0D1017] text-left cursor-pointer hover:border-[#4F46E5]/50 focus-visible:outline-2 focus-visible:outline-[#4F46E5] transition-colors"
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-white/[0.04]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={asset.previewUrl}
+                          alt={label || asset.imageRef}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-200 motion-reduce:transition-none group-hover/thumb:scale-[1.03]"
+                        />
+                      </div>
+                      <span className="truncate px-2 py-1.5 text-[10.5px] font-medium text-[#464555] dark:text-[#CBD5E1]">
+                        {asset.sourceKind === "web"
+                          ? asset.sourceDomain || "Web"
+                          : asset.sourceKind === "generated"
+                            ? "Ảnh AI"
+                            : typeof asset.pageNo === "number"
+                              ? `Trang ${asset.pageNo}`
+                              : asset.imageRef}
+                        {asset.caption ? ` · ${asset.caption}` : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
+
+      {relatedAssets.length > 0 ? (
+        <Lightbox
+          open={lightboxIndex !== null}
+          index={lightboxIndex ?? 0}
+          close={() => setLightboxIndex(null)}
+          plugins={[Zoom, Captions]}
+          slides={relatedAssets.map((asset) => {
+            const label = formatAssetCaptionWithPage(
+              asset.caption ?? undefined,
+              asset,
+            );
+            return {
+              src: asset.previewUrl,
+              alt: label || asset.imageRef,
+              title: label || undefined,
+            };
+          })}
+          zoom={{ scrollToZoom: true, maxZoomPixelRatio: 5 }}
+        />
+      ) : null}
     </div>,
     document.body,
   );

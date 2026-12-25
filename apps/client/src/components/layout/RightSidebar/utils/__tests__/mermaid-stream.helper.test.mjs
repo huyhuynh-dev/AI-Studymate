@@ -36,6 +36,12 @@ test("analyzeMermaidBlockState giữ trạng thái đang vẽ khi stream dở c�
     analyzeMermaidBlockState(partial3, true).phase,
     "streaming-incomplete",
   );
+
+  const partial4 = "flowchart TD\n  A[Check] -->|Chưa đóng";
+  assert.equal(
+    analyzeMermaidBlockState(partial4, true).phase,
+    "streaming-incomplete",
+  );
 });
 
 test("analyzeMermaidBlockState chuyển ready khi khối hoàn chỉnh hoặc hết stream", () => {

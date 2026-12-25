@@ -2,11 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { tool } from 'ai';
 import { toolDefinitionsToToolSet } from '@blocknote/xl-ai/server';
 import { canonicalizeUrl } from '../../web-sources/helpers/canonical-url.helper.js';
+import type { RetrievalTelemetryMetrics } from '../../documents/services/retrieval.service.js';
 import type {
   ChatAgentToolName,
   ChatSessionToolCallbacks,
   CitationItem,
   DocumentCitationItem,
+  DocumentImageAssetItem,
   ToolCallTracker,
   WebCitationItem,
 } from './types.js';
@@ -23,6 +25,8 @@ import {
   createGetDocumentsFullContentTool,
   getDocumentsFullContentInputSchema,
   getConversationDocumentsMetadataInputSchema,
+  createInspectDocumentImageTool,
+  inspectDocumentImageInputSchema,
 } from './definitions/documents/index.js';
 import {
   createCreateDocumentSummaryTool,
@@ -48,6 +52,10 @@ import {
   createExtractWebPageTool,
   extractWebPageInputSchema,
 } from './definitions/web/index.js';
+import {
+  createGenerateIllustrationImageTool,
+  generateIllustrationImageInputSchema,
+} from './definitions/media/index.js';
 import {
   createSuperDocInspectTool,
   superdocInspectInputSchema,
@@ -83,6 +91,10 @@ export class ChatSessionToolTracker implements ToolCallTracker {
     string,
     Record<string, unknown>
   >();
+  private readonly ragTelemetryByToolCallId = new Map<
+    string,
+    RetrievalTelemetryMetrics
+  >();
 
   // Turn-scoped citation counter & registry cho Document (c1, c2...)
   private citationCounter = 0;
@@ -92,6 +104,16 @@ export class ChatSessionToolTracker implements ToolCallTracker {
   // Turn-scoped citation counter & registry cho Web (w1, w2...)
   private webCitationCounter = 0;
   private readonly webCitationsByUrl = new Map<string, WebCitationItem>();
+
+  // Turn-scoped image asset counter & registry (img1, webimg1, gen1...)
+  private imageAssetCounter = 0;
+  private webImageCounter = 0;
+  private generatedImageCounter = 0;
+  private readonly imageAssetsByAssetId = new Map<string, DocumentImageAssetItem>();
+  private readonly imageAssetsByUrl = new Map<string, DocumentImageAssetItem>();
+  private readonly imageAssetsByRef = new Map<string, DocumentImageAssetItem>();
+  private imageInspectionCount = 0;
+  private imageGenerationCount = 0;
 
   recordChunkId(chunkId: string): void {
     if (chunkId) {
@@ -208,8 +230,149 @@ export class ChatSessionToolTracker implements ToolCallTracker {
     return this.lightweightOutputs.get(toolCallId);
   }
 
+  recordRagTelemetry(
+    toolCallId: string,
+    metrics: RetrievalTelemetryMetrics,
+  ): void {
+    if (toolCallId) {
+      this.ragTelemetryByToolCallId.set(toolCallId, metrics);
+    }
+  }
+
+  getRagTelemetry(toolCallId: string): RetrievalTelemetryMetrics | undefined {
+    return this.ragTelemetryByToolCallId.get(toolCallId);
+  }
+
   getCollectedChunkIds(): Set<string> {
     return this.collectedChunkIds;
+  }
+
+  allocateImageAsset(
+    asset: Omit<DocumentImageAssetItem, 'imageRef' | 'previewUrl'> & {
+      previewUrl?: string;
+    },
+  ): DocumentImageAssetItem {
+    const existing = this.imageAssetsByAssetId.get(asset.assetId);
+    if (existing) {
+      if (!existing.caption && asset.caption) {
+        existing.caption = asset.caption;
+      }
+      if (!existing.citationId && asset.citationId) {
+        existing.citationId = asset.citationId;
+      }
+      if (!existing.hasVlmDescription && asset.hasVlmDescription) {
+        existing.hasVlmDescription = true;
+      }
+      return existing;
+    }
+
+    this.imageAssetCounter += 1;
+    const imageRef = `img${this.imageAssetCounter}`;
+    const item: DocumentImageAssetItem = {
+      ...asset,
+      imageRef,
+      previewUrl:
+        asset.previewUrl || `/api/proxy/documents/assets/${asset.assetId}`,
+    };
+
+    this.imageAssetsByAssetId.set(asset.assetId, item);
+    this.imageAssetsByRef.set(imageRef.toLowerCase(), item);
+    return item;
+  }
+
+  getImageAsset(imageRefOrAssetId: string): DocumentImageAssetItem | undefined {
+    const trimmed = imageRefOrAssetId.trim();
+    if (!trimmed) return undefined;
+    return (
+      this.imageAssetsByRef.get(trimmed.toLowerCase()) ??
+      this.imageAssetsByAssetId.get(trimmed)
+    );
+  }
+
+  getAllImageAssets(): DocumentImageAssetItem[] {
+    return Array.from(this.imageAssetsByRef.values());
+  }
+
+  recordImageInspection(): number {
+    this.imageInspectionCount += 1;
+    return this.imageInspectionCount;
+  }
+
+  getImageInspectionCount(): number {
+    return this.imageInspectionCount;
+  }
+
+  allocateWebImage(image: {
+    url: string;
+    domain: string;
+    description?: string;
+  }): DocumentImageAssetItem {
+    const cleanUrl = image.url.trim();
+    const existing = this.imageAssetsByUrl.get(cleanUrl);
+    if (existing) {
+      return existing;
+    }
+
+    this.webImageCounter += 1;
+    const imageRef = `webimg${this.webImageCounter}`;
+    const item: DocumentImageAssetItem = {
+      imageRef,
+      assetId: imageRef,
+      documentId: '',
+      fileName: image.domain,
+      assetType: 'web_image',
+      sourceKind: 'web',
+      sourceUrl: cleanUrl,
+      sourceDomain: image.domain,
+      pageNo: null,
+      caption: image.description?.trim() || null,
+      hasVlmDescription: Boolean(image.description?.trim()),
+      previewUrl: cleanUrl,
+    };
+
+    this.imageAssetsByUrl.set(cleanUrl, item);
+    this.imageAssetsByRef.set(imageRef.toLowerCase(), item);
+    return item;
+  }
+
+  allocateGeneratedImage(image: {
+    assetId: string;
+    alt?: string;
+    previewUrl: string;
+    caption?: string | null;
+  }): DocumentImageAssetItem {
+    const existing = this.imageAssetsByAssetId.get(image.assetId);
+    if (existing) {
+      return existing;
+    }
+
+    this.generatedImageCounter += 1;
+    const imageRef = `gen${this.generatedImageCounter}`;
+    const item: DocumentImageAssetItem = {
+      imageRef,
+      assetId: image.assetId,
+      documentId: '',
+      fileName: 'AI Generated',
+      assetType: 'ai_generated',
+      sourceKind: 'generated',
+      pageNo: null,
+      caption: image.caption ?? image.alt ?? null,
+      hasVlmDescription: false,
+      previewUrl: image.previewUrl,
+    };
+
+    this.imageAssetsByAssetId.set(image.assetId, item);
+    this.imageAssetsByRef.set(imageRef.toLowerCase(), item);
+    return item;
+  }
+
+  recordImageGeneration(): number {
+    this.imageGenerationCount += 1;
+    return this.imageGenerationCount;
+  }
+
+  getImageGenerationCount(): number {
+    return this.imageGenerationCount;
   }
 }
 
@@ -244,6 +407,11 @@ export class ToolRegistryService {
       getConversationDocumentsMetadata: tool({
         description: 'Lấy thông tin metadata tài liệu trong cuộc trò chuyện',
         inputSchema: getConversationDocumentsMetadataInputSchema,
+      }),
+      inspectDocumentImage: tool({
+        description:
+          'Đọc trực tiếp hình ảnh trong tài liệu bằng Vision AI khi mô tả văn bản chưa đủ chi tiết',
+        inputSchema: inspectDocumentImageInputSchema,
       }),
       createDocumentSummary: tool({
         description: 'Khởi tạo bản tóm tắt tài liệu',
@@ -281,6 +449,11 @@ export class ToolRegistryService {
         description:
           'Đọc sâu và bóc tách nội dung từ 1-3 URLs qua Tavily Extract API',
         inputSchema: extractWebPageInputSchema,
+      }),
+      generateIllustrationImage: tool({
+        description:
+          'Tạo hình ảnh minh họa mới bằng AI (Cloudflare Workers AI FLUX.1 schnell) và lưu lên R2',
+        inputSchema: generateIllustrationImageInputSchema,
       }),
       superdoc_inspect: tool({
         description:
@@ -339,6 +512,7 @@ export class ToolRegistryService {
   createChatSessionToolset(
     callbacks?: ChatSessionToolCallbacks,
     maxChunks: number = 15,
+    runtimeOptions?: { skipDecompose?: boolean },
   ): {
     tools: Record<string, any>;
     tracker: ToolCallTracker;
@@ -353,6 +527,7 @@ export class ToolRegistryService {
         callbacks.onSearchDocumentChunks,
         tracker,
         maxChunks,
+        runtimeOptions,
       );
     }
 
@@ -364,6 +539,13 @@ export class ToolRegistryService {
     } else if (callbacks?.onGetDocumentsFullContent) {
       tools.getDocumentsFullContent = createGetDocumentsFullContentTool(
         callbacks.onGetDocumentsFullContent,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onInspectDocumentImage) {
+      tools.inspectDocumentImage = createInspectDocumentImageTool(
+        callbacks.onInspectDocumentImage,
         tracker,
       );
     }
@@ -430,6 +612,13 @@ export class ToolRegistryService {
     if (callbacks?.onExtractWebPage) {
       tools.extractWebPage = createExtractWebPageTool(
         callbacks.onExtractWebPage,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onGenerateIllustrationImage) {
+      tools.generateIllustrationImage = createGenerateIllustrationImageTool(
+        callbacks.onGenerateIllustrationImage,
         tracker,
       );
     }

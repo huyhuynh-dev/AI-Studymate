@@ -10,10 +10,17 @@ import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { Check, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
 import type { CitationItem } from "@/lib/citation-parser";
+import {
+  formatAssetCaptionWithPage,
+  normalizeLatexDelimiters,
+  type DocumentImageAssetMeta,
+} from "../utils/chat-asset.helper";
 import { ChatImageViewer } from "./ChatImageViewer";
 import { CitationBadge } from "./CitationBadge";
 import { ExpandableTableBlock } from "./ExpandableTableBlock";
 import { MermaidDiagramBlock } from "./MermaidDiagramBlock";
+import { SandboxedHtmlBlock } from "./SandboxedHtmlBlock";
+import { SvgDiagramBlock } from "./SvgDiagramBlock";
 
 interface CodeBlockProps {
   language?: string;
@@ -83,12 +90,19 @@ function CodeBlock({ language, value }: CodeBlockProps) {
 export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   content,
   citationMap,
+  assetsByUrl,
   isStreaming = false,
 }: {
   content: string;
   citationMap?: Map<string, CitationItem>;
+  assetsByUrl?: Map<string, DocumentImageAssetMeta>;
   isStreaming?: boolean;
 }) {
+  const normalizedContent = React.useMemo(
+    () => normalizeLatexDelimiters(content),
+    [content],
+  );
+
   return (
     <div className="prose prose-sm max-w-none text-inherit leading-[1.68]">
       <ReactMarkdown
@@ -111,13 +125,24 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
               {children}
             </td>
           ),
-          img: ({ src, alt, title }) => (
-            <ChatImageViewer
-              src={typeof src === "string" ? src : ""}
-              alt={alt}
-              title={title}
-            />
-          ),
+          img: ({ src, alt, title }) => {
+            const safeSrc = typeof src === "string" ? src : "";
+            const matchedAsset = safeSrc ? assetsByUrl?.get(safeSrc) : undefined;
+            const resolvedCaption = matchedAsset
+              ? formatAssetCaptionWithPage(title || alt, matchedAsset)
+              : title || alt;
+            return (
+              <ChatImageViewer
+                src={safeSrc}
+                alt={alt || matchedAsset?.caption || undefined}
+                title={title}
+                caption={resolvedCaption || undefined}
+                sourceKind={matchedAsset?.sourceKind}
+                sourceUrl={matchedAsset?.sourceUrl}
+                sourceDomain={matchedAsset?.sourceDomain}
+              />
+            );
+          },
           code: ({ className, children, ...props }) => {
             const match = /language-([^\s]+)/.exec(className || "");
             const lang = match?.[1]?.toLowerCase();
@@ -140,6 +165,36 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 <MermaidDiagramBlock
                   code={codeString}
                   isStreaming={isStreaming}
+                />
+              );
+            }
+
+            if (lang === "svg") {
+              return (
+                <SvgDiagramBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                />
+              );
+            }
+
+            if (lang === "html-preview") {
+              return (
+                <SandboxedHtmlBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                  defaultViewMode="preview"
+                />
+              );
+            }
+
+            if (lang === "html") {
+              return (
+                <SandboxedHtmlBlock
+                  code={codeString}
+                  isStreaming={isStreaming}
+                  defaultViewMode="code"
+                  title="Mã HTML (nhấn Xem trước để chạy)"
                 />
               );
             }
@@ -211,7 +266,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </div>
   );
@@ -224,6 +279,11 @@ export const InlineMathMarkdown = React.memo(function InlineMathMarkdown({
 }: {
   content: string;
 }) {
+  const normalizedContent = React.useMemo(
+    () => normalizeLatexDelimiters(content),
+    [content],
+  );
+
   return (
     <span className="inline [&_.katex]:text-[1em]">
       <ReactMarkdown
@@ -241,7 +301,7 @@ export const InlineMathMarkdown = React.memo(function InlineMathMarkdown({
           ),
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </span>
   );

@@ -70,6 +70,14 @@ export interface PromptPayloadMap {
   VISION_OCR: {
     fileName?: string;
   };
+  VISION_INSPECT: {
+    question: string;
+    caption?: string | null;
+    existingDescription?: string | null;
+    fileName?: string;
+    pageNo?: number | null;
+    assetType?: string;
+  };
   QUERY_DECOMPOSE: {
     semanticQuery: string;
     keywords: string[];

@@ -35,6 +35,8 @@ interface MessageListProps {
   onOpenSummary?: (summaryId: string) => void;
   onOpenFlashcardDeck?: (deckId: string) => void;
   onOpenQuiz?: (quizId: string) => void;
+  /** Chế độ phóng to dùng cụm Floating Pill nên cần đệm đỉnh lớn hơn */
+  isFullscreen?: boolean;
 }
 
 const NEAR_BOTTOM_THRESHOLD_PX = 96;
@@ -56,6 +58,7 @@ export function MessageList({
   onOpenSummary,
   onOpenFlashcardDeck,
   onOpenQuiz,
+  isFullscreen = false,
 }: MessageListProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -111,7 +114,9 @@ export function MessageList({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 select-text space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className={`min-h-0 flex-1 select-text space-y-5 overflow-y-auto overscroll-contain px-4 pb-6 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+          isFullscreen ? "pt-14" : "pt-4"
+        }`}
       >
         {messages.map((msg, index) => {
           const isLastAssistantMessage =

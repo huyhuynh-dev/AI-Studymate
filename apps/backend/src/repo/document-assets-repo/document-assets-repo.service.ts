@@ -13,6 +13,16 @@ export interface CreateDocumentAssetInput {
   vlmDescription?: string | null;
 }
 
+export interface DocumentAssetWithDocument extends DocumentAsset {
+  document: {
+    id: string;
+    user_id: string;
+    conversation_id: string;
+    file_name: string;
+    mime_type: string;
+  };
+}
+
 @Injectable()
 export class DocumentAssetsRepoService {
   constructor(private readonly prisma: PrismaService) {}
@@ -22,6 +32,47 @@ export class DocumentAssetsRepoService {
       where: { document_id: documentId },
       orderBy: { created_at: 'asc' },
     });
+  }
+
+  async findAssetWithDocumentById(
+    assetId: string,
+    userId: string,
+  ): Promise<DocumentAssetWithDocument | null> {
+    return await this.prisma.documentAsset.findFirst({
+      where: {
+        id: assetId,
+        document: {
+          user_id: userId,
+        },
+      },
+      include: {
+        document: {
+          select: {
+            id: true,
+            user_id: true,
+            conversation_id: true,
+            file_name: true,
+            mime_type: true,
+          },
+        },
+      },
+    });
+  }
+
+  async hasAssetsInConversation(
+    conversationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const first = await this.prisma.documentAsset.findFirst({
+      where: {
+        document: {
+          conversation_id: conversationId,
+          user_id: userId,
+        },
+      },
+      select: { id: true },
+    });
+    return first !== null;
   }
 
   /**

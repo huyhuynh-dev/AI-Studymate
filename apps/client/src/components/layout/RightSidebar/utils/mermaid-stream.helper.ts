@@ -23,6 +23,7 @@ const DIAGRAM_HEADERS: Array<{ pattern: RegExp; label: string }> = [
 ];
 
 const TRAILING_INCOMPLETE_TOKENS_RE = /(-->|-.->|==>|--o|--x|---|-\.-|===|::|\|)\s*$/;
+const UNCLOSED_EDGE_LABEL_RE = /(?:-->|-.->|==>|--)\s*\|[^|]*$/;
 
 function stripDirectiveAndCommentLines(code: string): string[] {
   return code
@@ -109,6 +110,7 @@ export function analyzeMermaidBlockState(
   const lastLine = lines[lines.length - 1];
   if (
     TRAILING_INCOMPLETE_TOKENS_RE.test(lastLine) ||
+    UNCLOSED_EDGE_LABEL_RE.test(lastLine) ||
     hasUnbalancedQuotes(lastLine) ||
     hasUnbalancedBrackets(lines.join("\n"))
   ) {

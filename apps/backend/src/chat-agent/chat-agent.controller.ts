@@ -122,6 +122,33 @@ export class ChatAgentController {
     );
   }
 
+  @Get('media/:mediaId')
+  async getChatMediaAsset(
+    @Req() req: Request,
+    @Param('mediaId', new ParseUUIDPipe()) mediaId: string,
+    @Res() res: ExpressResponse,
+  ): Promise<void> {
+    const { buffer, contentType, etag } =
+      await this.chatAgentService.getChatMediaBinary(
+        this.getUserId(req),
+        mediaId,
+      );
+
+    res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
+    res.setHeader('ETag', etag);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    const ifNoneMatch = req.headers['if-none-match'];
+    if (typeof ifNoneMatch === 'string' && ifNoneMatch.trim() === etag) {
+      res.status(304).end();
+      return;
+    }
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Length', String(buffer.length));
+    res.status(200).send(buffer);
+  }
+
   @Post('actions/:actionLogId/undo')
   async undoAgentAction(
     @Req() req: Request,
@@ -202,6 +229,10 @@ export class ChatAgentController {
       await pipeUIMessageStreamToResponse({
         response,
         stream,
+        headers: {
+          'X-Accel-Buffering': 'no',
+          'Cache-Control': 'no-cache, no-transform',
+        },
       });
     } catch (error) {
       console.error(

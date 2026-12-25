@@ -99,31 +99,50 @@ export function ChatHeader({
     openPopover("overflow");
   };
 
+  const showFullscreenHistoryToggle = Boolean(
+    isFullscreen && !isFullscreenHistoryOpen && onToggleFullscreenHistory,
+  );
+  const showLeftGroup = !isFullscreen || showFullscreenHistoryToggle;
+
+  const headerClassName = isFullscreen
+    ? `pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-3 pt-2.5 select-none ${
+        showLeftGroup ? "justify-between" : "justify-end"
+      }`
+    : "relative z-20 flex min-h-10 shrink-0 items-center justify-between gap-1.5 border-b border-[#E5EEFF] dark:border-white/[0.08] bg-white/85 dark:bg-[#12151C]/85 backdrop-blur-md px-2.5 py-1 select-none";
+
+  const leftGroupClassName = isFullscreen
+    ? "pointer-events-auto flex min-h-[38px] min-w-0 max-w-[min(420px,55%)] items-center gap-1 rounded-full border border-[#E5EEFF]/90 dark:border-white/[0.12] bg-white/85 dark:bg-[#161922]/85 backdrop-blur-md pl-1.5 pr-3 py-1 shadow-[0_2px_12px_-2px_rgba(11,28,48,0.08)]"
+    : "min-w-0 flex-1 flex items-center gap-1";
+
+  const rightGroupClassName = isFullscreen
+    ? "pointer-events-auto flex min-h-[38px] shrink-0 items-center gap-0.5 rounded-full border border-[#E5EEFF]/90 dark:border-white/[0.12] bg-white/85 dark:bg-[#161922]/85 backdrop-blur-md px-1.5 py-1 shadow-[0_2px_12px_-2px_rgba(11,28,48,0.08)]"
+    : "flex shrink-0 items-center gap-0.5";
+
   return (
-    <header
-      ref={headerRef}
-      className="relative z-20 flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-[#E5EEFF] dark:border-white/[0.08] bg-white/85 dark:bg-[#12151C]/85 backdrop-blur-md px-3.5 py-1.5 select-none"
-    >
-      <div className="min-w-0 flex-1 flex items-center gap-1.5">
-        {isFullscreen &&
-          !isFullscreenHistoryOpen &&
-          onToggleFullscreenHistory && (
+    <header ref={headerRef} className={headerClassName}>
+      {showLeftGroup && (
+        <div className={leftGroupClassName}>
+          {showFullscreenHistoryToggle && onToggleFullscreenHistory && (
             <IconButton
               label="Mở danh sách lịch sử"
+              size="sm"
               onClick={onToggleFullscreenHistory}
             >
-              <PanelLeftOpen aria-hidden="true" className="h-4 w-4" />
+              <PanelLeftOpen aria-hidden="true" className="h-3.5 w-3.5" />
             </IconButton>
           )}
-        <h2
-          className="truncate text-[14px] font-bold font-heading text-[#0B1C30] dark:text-[#EFF0F6] tracking-tight leading-tight"
-          title={title}
-        >
-          {title}
-        </h2>
-      </div>
+          <h2
+            className={`truncate text-[13px] font-heading text-[#0B1C30] dark:text-[#EFF0F6] tracking-tight leading-tight ${
+              isFullscreen ? "font-semibold" : "font-bold"
+            }`}
+            title={title}
+          >
+            {title}
+          </h2>
+        </div>
+      )}
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className={rightGroupClassName}>
         {headerRightSlot}
 
         <HistoryMenu
@@ -135,10 +154,11 @@ export function ChatHeader({
           onDelete={onDeleteChat}
           hideTriggerOnNarrow
           hideTrigger={Boolean(isFullscreen && onToggleFullscreenHistory)}
+          compact
         />
 
-        <IconButton label="Tạo đoạn chat mới" onClick={onNewChat}>
-          <Plus aria-hidden="true" className="h-4 w-4" />
+        <IconButton label="Tạo đoạn chat mới" size="sm" onClick={onNewChat}>
+          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
         </IconButton>
 
         {onToggleFullscreen && (
@@ -149,12 +169,13 @@ export function ChatHeader({
                   ? "Thu nhỏ về mặc định (ESC)"
                   : "Phóng to toàn màn hình"
               }
+              size="sm"
               onClick={onToggleFullscreen}
             >
               {isFullscreen ? (
-                <Minimize2 aria-hidden="true" className="h-4 w-4" />
+                <Minimize2 aria-hidden="true" className="h-3.5 w-3.5" />
               ) : (
-                <Maximize2 aria-hidden="true" className="h-4 w-4" />
+                <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
               )}
             </IconButton>
           </span>
@@ -164,19 +185,20 @@ export function ChatHeader({
         <span className="inline-flex @[440px]/sidebar:hidden">
           <IconButton
             label="Tùy chọn khác"
+            size="sm"
             data-menu-trigger="true"
             aria-haspopup="menu"
             aria-expanded={overflowOpen}
             isActive={overflowOpen}
             onClick={handleToggleOverflow}
           >
-            <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+            <MoreHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
           </IconButton>
         </span>
 
         {onClose && (
-          <IconButton label="Thu gọn trợ lý AI" onClick={onClose}>
-            <X aria-hidden="true" className="h-4 w-4" />
+          <IconButton label="Thu gọn trợ lý AI" size="sm" onClick={onClose}>
+            <X aria-hidden="true" className="h-3.5 w-3.5" />
           </IconButton>
         )}
       </div>

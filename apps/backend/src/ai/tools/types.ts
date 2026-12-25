@@ -2,6 +2,7 @@ import type { TextCitationAnchor } from '../../common/types/source-ref.types.js'
 import type {
   DocumentFullContent,
   DocumentSectionOrPagesOutput,
+  RetrievalTelemetryMetrics,
   RetrievedChunk,
 } from '../../documents/services/retrieval.service.js';
 
@@ -45,6 +46,76 @@ export interface WebCitationItem {
 }
 
 export type CitationItem = DocumentCitationItem | WebCitationItem;
+
+export type ImageAssetSourceKind = 'document' | 'web' | 'generated';
+
+export interface DocumentImageAssetItem {
+  imageRef: string; // "img1", "webimg1", "gen1", ...
+  assetId: string;
+  documentId: string;
+  fileName: string;
+  assetType: string;
+  sourceKind?: ImageAssetSourceKind;
+  sourceUrl?: string;
+  sourceDomain?: string;
+  pageNo?: number | null;
+  caption?: string | null;
+  hasVlmDescription: boolean;
+  citationId?: string;
+  previewUrl: string; // "/api/proxy/documents/assets/<id>" | "/api/proxy/chat-agent/media/<id>" | "https://..."
+}
+
+export interface GenerateIllustrationImageToolInput {
+  prompt: string;
+  alt?: string;
+  steps?: number;
+  seed?: number;
+}
+
+export interface GenerateIllustrationImageToolOutput {
+  found: boolean;
+  imageRef: string;
+  assetId?: string;
+  prompt: string;
+  alt?: string;
+  modelName?: string;
+  mimeType?: string;
+  previewUrl?: string;
+  message?: string;
+  limitReached?: boolean;
+}
+
+export type GenerateIllustrationImageCallback = (
+  input: GenerateIllustrationImageToolInput,
+  abortSignal?: AbortSignal,
+) => Promise<GenerateIllustrationImageToolOutput>;
+
+export interface InspectDocumentImageToolInput {
+  imageRef: string;
+  question: string;
+}
+
+export interface InspectDocumentImageToolOutput {
+  found: boolean;
+  imageRef: string;
+  assetId?: string;
+  documentId?: string;
+  fileName?: string;
+  pageNo?: number | null;
+  assetType?: string;
+  caption?: string | null;
+  question: string;
+  answer?: string;
+  previewUrl?: string;
+  message?: string;
+  limitReached?: boolean;
+}
+
+export type InspectDocumentImageCallback = (
+  input: InspectDocumentImageToolInput,
+  resolvedAsset: DocumentImageAssetItem | undefined,
+  abortSignal?: AbortSignal,
+) => Promise<InspectDocumentImageToolOutput>;
 
 // ── Tool 1: searchDocumentChunks ──
 export interface SearchDocumentChunksToolInput {
@@ -91,6 +162,7 @@ export interface SearchDocumentChunksToolOutput {
     bboxes?: unknown;
     textAnchor?: TextCitationAnchor;
     assets?: unknown[];
+    imageAssets?: DocumentImageAssetItem[];
     neighbors?: {
       prev?: { chunkIndex: number; content: string; pageNumbers: number[] } | null;
       next?: { chunkIndex: number; content: string; pageNumbers: number[] } | null;
@@ -103,8 +175,14 @@ export interface SearchDocumentChunksToolOutput {
   }>;
 }
 
+export interface SearchDocumentChunksRuntimeContext {
+  skipDecompose?: boolean;
+  onTelemetry?: (metrics: RetrievalTelemetryMetrics) => void;
+}
+
 export type SearchDocumentChunksCallback = (
   input: SearchDocumentChunksToolInput,
+  runtimeContext?: SearchDocumentChunksRuntimeContext,
 ) => Promise<RetrievedChunk[]>;
 
 // ── Tool 2: getDocumentSectionOrPages (Nâng cấp thay thế getDocumentsFullContent) ──
@@ -139,6 +217,7 @@ export interface GetDocumentSectionOrPagesToolOutput {
     bboxes?: unknown;
     textAnchor?: TextCitationAnchor;
     assets?: unknown[];
+    imageAssets?: DocumentImageAssetItem[];
   }>;
 }
 
@@ -257,6 +336,14 @@ export interface SearchInternetToolInput {
   includeDomains?: string[];
   excludeDomains?: string[];
   exactMatch?: boolean;
+  includeImages?: boolean;
+}
+
+export interface SearchInternetImageItem {
+  imageRef: string;
+  url: string;
+  domain: string;
+  description?: string;
 }
 
 export interface SearchInternetResultItem {
@@ -274,6 +361,7 @@ export interface SearchInternetToolOutput {
   query: string;
   totalResults: number;
   results: SearchInternetResultItem[];
+  images?: SearchInternetImageItem[];
   message?: string;
   error?: boolean;
 }
@@ -291,6 +379,11 @@ export type SearchInternetCallback = (
     publishedDate?: string;
     contentSnippet: string;
     previewSnippet: string;
+  }>;
+  images?: Array<{
+    url: string;
+    domain: string;
+    description?: string;
   }>;
   message?: string;
   error?: boolean;
@@ -939,6 +1032,7 @@ export type ChatAgentToolName =
   | 'getDocumentSectionOrPages'
   | 'getDocumentsFullContent'
   | 'getConversationDocumentsMetadata'
+  | 'inspectDocumentImage'
   | 'askUserQuestion'
   | 'createDocumentSummary'
   | 'createFlashcards'
@@ -949,6 +1043,7 @@ export type ChatAgentToolName =
   | 'searchWorkspaceResources'
   | 'searchInternet'
   | 'extractWebPage'
+  | 'generateIllustrationImage'
   | 'superdoc_inspect'
   | 'superdoc_perform_action'
   | 'superdoc_stream_text'
@@ -972,6 +1067,28 @@ export interface ToolCallTracker {
   ): string;
   getAllCitations(): CitationItem[];
   getCitation(citationId: string): CitationItem | undefined;
+  allocateImageAsset?(
+    asset: Omit<DocumentImageAssetItem, 'imageRef' | 'previewUrl'> & {
+      previewUrl?: string;
+    },
+  ): DocumentImageAssetItem;
+  getImageAsset?(imageRefOrAssetId: string): DocumentImageAssetItem | undefined;
+  getAllImageAssets?(): DocumentImageAssetItem[];
+  recordImageInspection?(imageRefOrAssetId: string): number;
+  getImageInspectionCount?(): number;
+  allocateWebImage?(image: {
+    url: string;
+    domain: string;
+    description?: string;
+  }): DocumentImageAssetItem;
+  allocateGeneratedImage?(image: {
+    assetId: string;
+    alt?: string;
+    previewUrl: string;
+    caption?: string | null;
+  }): DocumentImageAssetItem;
+  recordImageGeneration?(): number;
+  getImageGenerationCount?(): number;
   recordOutput(
     toolCallId: string,
     toolName: ChatAgentToolName,
@@ -979,6 +1096,11 @@ export interface ToolCallTracker {
     lightweightOutput?: Record<string, unknown>,
   ): void;
   getLightweightOutput(toolCallId: string): Record<string, unknown> | undefined;
+  recordRagTelemetry?(
+    toolCallId: string,
+    metrics: RetrievalTelemetryMetrics,
+  ): void;
+  getRagTelemetry?(toolCallId: string): RetrievalTelemetryMetrics | undefined;
   getCollectedChunkIds(): Set<string>;
 }
 
@@ -987,6 +1109,7 @@ export interface ChatSessionToolCallbacks {
   onGetDocumentSectionOrPages?: GetDocumentSectionOrPagesCallback;
   onGetDocumentsFullContent?: GetDocumentsFullContentCallback;
   onGetDocumentsMetadata?: GetConversationDocumentsMetadataCallback;
+  onInspectDocumentImage?: InspectDocumentImageCallback;
   onCreateDocumentSummary?: CreateDocumentSummaryCallback;
   onCreateFlashcards?: CreateFlashcardsCallback;
   onCreateQuiz?: CreateQuizCallback;
@@ -996,6 +1119,7 @@ export interface ChatSessionToolCallbacks {
   onSearchWorkspaceResources?: SearchWorkspaceResourcesCallback;
   onSearchInternet?: SearchInternetCallback;
   onExtractWebPage?: ExtractWebPageCallback;
+  onGenerateIllustrationImage?: GenerateIllustrationImageCallback;
   onSuperDocInspect?: SuperDocInspectCallback;
   onSuperDocPerformAction?: SuperDocPerformActionCallback;
   onSuperDocStreamText?: SuperDocStreamTextCallback;

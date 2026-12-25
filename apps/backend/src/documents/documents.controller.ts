@@ -10,10 +10,11 @@ import {
     Put,
     Query,
     Req,
+    Res,
     UnauthorizedException,
     UseGuards,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { DocumentsService } from './documents.service.js';
 import { InitUploadDto } from './dto/init-upload.dto.js';
@@ -75,6 +76,33 @@ export class DocumentsController {
         @Param('conversationId', new ParseUUIDPipe()) conversationId: string
     ) {
         return this.documentsService.getDocumentsByConversation(this.getUserId(req), conversationId);
+    }
+
+    @Get('assets/:assetId')
+    async getDocumentAsset(
+        @Req() req: Request,
+        @Param('assetId', new ParseUUIDPipe()) assetId: string,
+        @Res() res: Response,
+    ): Promise<void> {
+        const { buffer, contentType, etag } =
+            await this.documentsService.getDocumentAssetBinary(
+                this.getUserId(req),
+                assetId,
+            );
+
+        res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
+        res.setHeader('ETag', etag);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+
+        const ifNoneMatch = req.headers['if-none-match'];
+        if (typeof ifNoneMatch === 'string' && ifNoneMatch.trim() === etag) {
+            res.status(304).end();
+            return;
+        }
+
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Content-Length', String(buffer.length));
+        res.status(200).send(buffer);
     }
 
     @Get(':id')

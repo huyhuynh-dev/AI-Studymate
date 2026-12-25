@@ -27,6 +27,8 @@ export interface StartAgentTraceInput {
   conversationId?: string | null;
   chatSessionId?: string | null;
   modelName: string;
+  profile?: string;
+  turnIntent?: string;
   promptVersion: string;
   uiPageType?: string | null;
   activeToolsCount: number;
@@ -209,6 +211,7 @@ export class AgentTaskTraceSession {
     riskTier: string;
     outcome: 'ok' | 'error' | 'approval_requested' | 'denied';
     durationMs?: number;
+    attributes?: Record<string, string | number | boolean>;
   }): void {
     this.toolCallsCount += 1;
     if (params.outcome === 'error') {
@@ -239,6 +242,7 @@ export class AgentTaskTraceSession {
         'gen_ai.tool.call.id': params.toolCallId,
         'studymate.risk_tier': params.riskTier,
         'studymate.outcome': params.outcome,
+        ...params.attributes,
       },
     });
   }
@@ -267,6 +271,12 @@ export class AgentTaskTraceSession {
           ? { 'gen_ai.conversation.id': this.meta.conversationId }
           : {}),
         'studymate.prompt_version': this.meta.promptVersion,
+        ...(this.meta.profile
+          ? { 'studymate.model_profile': this.meta.profile }
+          : {}),
+        ...(this.meta.turnIntent
+          ? { 'studymate.turn_intent': this.meta.turnIntent }
+          : {}),
         ...(this.meta.uiPageType
           ? { 'studymate.ui_page': this.meta.uiPageType }
           : {}),
@@ -354,7 +364,7 @@ export class AgentTelemetryService {
         : null;
 
     const estimatedCostUsd = estimateAiCostUsd({
-      profile: 'REASONING',
+      profile: payload.meta.profile || 'REASONING',
       promptTokens: payload.inputTokens,
       completionTokens: payload.outputTokens,
     });

@@ -19,7 +19,7 @@ import { IconButton } from "./IconButton";
 import { ModelSelector } from "./ModelSelector";
 import { VoiceRecorderBar } from "./VoiceRecorderBar";
 
-const MIN_HEIGHT = 44;
+const MIN_HEIGHT = 38;
 const MAX_HEIGHT = 160;
 
 interface ChatComposerProps {
@@ -313,17 +313,17 @@ export function ChatComposer({
   const hasChips = Boolean(contextLabel) || attachedFiles.length > 0;
 
   return (
-    <div className="relative shrink-0 px-3.5 pb-3 pt-1 select-none">
+    <div className="relative shrink-0 px-2.5 pb-1.5 pt-0.5 select-none">
       {/* Lớp làm mờ chuyển tiếp cạnh trên giúp tin nhắn cuộn xuống tan dần thay vì bị cắt ngang */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-7 h-7 bg-gradient-to-t from-white via-white/85 to-transparent dark:from-[#12151C] dark:via-[#12151C]/85"
+        className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-t from-white via-white/85 to-transparent dark:from-[#12151C] dark:via-[#12151C]/85"
       />
 
-      <div className="relative w-full rounded-[20px] border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[0_4px_20px_-4px_rgba(11,28,48,0.06)] focus-within:border-[#4F46E5] focus-within:ring-4 focus-within:ring-[#4F46E5]/10">
+      <div className="relative w-full rounded-[18px] border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#161922] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none shadow-[0_4px_20px_-4px_rgba(11,28,48,0.06)] focus-within:border-[#4F46E5] focus-within:ring-4 focus-within:ring-[#4F46E5]/10">
         {topContextSlot}
 
-        <div className={topContextSlot ? "px-3.5 pb-2.5 pt-2" : "p-3.5"}>
+        <div className={topContextSlot ? "px-3 pb-2 pt-1.5" : "p-3"}>
         {/* Autocomplete Popup khi gõ '@' */}
         {mentionState?.isOpen && (
           <div
@@ -452,7 +452,7 @@ export function ChatComposer({
           rows={1}
           placeholder={placeholder}
           aria-label="Nhập câu hỏi"
-          className="block max-h-40 min-h-11 w-full resize-none overflow-y-auto wrap-break-word bg-transparent text-[13.5px] leading-relaxed text-[#0B1C30] dark:text-[#EFF0F6] placeholder-[#777587] dark:placeholder-neutral-500 outline-none select-text"
+          className="block max-h-40 min-h-[38px] w-full resize-none overflow-y-auto wrap-break-word bg-transparent text-[13.5px] leading-relaxed text-[#0B1C30] dark:text-[#EFF0F6] placeholder-[#777587] dark:placeholder-neutral-500 outline-none select-text"
         />
 
         {voiceStatus !== "idle" ? (
@@ -526,10 +526,6 @@ export function ChatComposer({
         )}
         </div>
       </div>
-
-      <p className="mt-2 text-center text-[10.5px] text-[#777587] dark:text-neutral-500">
-        AI có thể mắc lỗi. Hãy kiểm tra lại thông tin quan trọng.
-      </p>
     </div>
   );
 }

@@ -22,6 +22,8 @@ export interface BackgroundJobsTrayProps {
   activeCount: number;
   onRetryJob: (jobId: string) => Promise<void>;
   onCancelJob: (jobId: string) => Promise<void>;
+  /** Dùng kích thước nhỏ gọn hơn khi đặt trong Header thu gọn */
+  compact?: boolean;
 }
 
 const STATUS_LABEL: Record<AgentBackgroundJobDto["status"], string> = {
@@ -39,6 +41,7 @@ export function BackgroundJobsTray({
   activeCount,
   onRetryJob,
   onCancelJob,
+  compact = false,
 }: BackgroundJobsTrayProps) {
   const {
     activePopover,
@@ -188,7 +191,11 @@ export function BackgroundJobsTray({
           }
         }}
         title="Theo dõi các tác vụ AI chạy nền"
-        className={`relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5 [@media(pointer:fine)]:after:hidden ${
+        className={`relative inline-flex cursor-pointer items-center rounded-full border font-semibold tabular-nums transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5 [@media(pointer:fine)]:after:hidden ${
+          compact
+            ? "h-7 gap-1 px-2 text-[10.5px]"
+            : "h-8 gap-1.5 px-2.5 text-[11px]"
+        } ${
           activeCount > 0
             ? "border-[#C7D2FE] dark:border-[#4F46E5]/40 bg-[#EEF2FF] dark:bg-[#4F46E5]/15 text-[#3730A3] dark:text-[#A5B4FC] hover:border-[#4F46E5]"
             : hasFailedJobs
@@ -199,17 +206,17 @@ export function BackgroundJobsTray({
         {activeCount > 0 ? (
           <Loader2
             aria-hidden="true"
-            className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none text-[#4F46E5] dark:text-[#818CF8]"
+            className={`${compact ? "h-3 w-3" : "h-3.5 w-3.5"} animate-spin motion-reduce:animate-none text-[#4F46E5] dark:text-[#818CF8]`}
           />
         ) : hasFailedJobs ? (
           <AlertCircle
             aria-hidden="true"
-            className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400"
+            className={`${compact ? "h-3 w-3" : "h-3.5 w-3.5"} text-rose-600 dark:text-rose-400`}
           />
         ) : (
           <Clock
             aria-hidden="true"
-            className="h-3.5 w-3.5 text-[#777587] dark:text-[#9DA3AF]"
+            className={`${compact ? "h-3 w-3" : "h-3.5 w-3.5"} text-[#777587] dark:text-[#9DA3AF]`}
           />
         )}
         <span className="hidden @[360px]/sidebar:inline">
