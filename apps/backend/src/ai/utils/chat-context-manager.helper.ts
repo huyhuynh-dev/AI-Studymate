@@ -2,6 +2,8 @@ import type { ModelMessage, UIMessage } from 'ai';
 import { toSearchChunksLightweightOutput } from '../tools/definitions/documents/search-document-chunks.tool.js';
 import { toSectionOrPagesLightweightOutput } from '../tools/definitions/documents/get-document-section-or-pages.tool.js';
 import { toFullContentLightweightOutput } from '../tools/definitions/documents/get-documents-full-content.tool.js';
+import { toInspectDocumentImageLightweightOutput } from '../tools/definitions/documents/inspect-document-image.tool.js';
+import { toGenerateIllustrationImageLightweightOutput } from '../tools/definitions/media/generate-illustration-image.tool.js';
 import { toNoteContentLightweightOutput } from '../tools/definitions/summaries/get-note-content.tool.js';
 import { toQuizContentLightweightOutput } from '../tools/definitions/quiz/get-quiz-content.tool.js';
 import { toDeckCardsLightweightOutput } from '../tools/definitions/flashcards/get-deck-cards.tool.js';
@@ -26,12 +28,14 @@ export const CLEARABLE_HEAVY_TOOLS = new Set<string>([
   'searchDocumentChunks',
   'getDocumentSectionOrPages',
   'getDocumentsFullContent',
+  'inspectDocumentImage',
   'getNoteContent',
   'getQuizContent',
   'getDeckCards',
   'searchWorkspaceResources',
   'searchInternet',
   'extractWebPage',
+  'generateIllustrationImage',
   'superdoc_inspect',
   'superdoc_api_search',
   'superdoc_api_call',
@@ -109,6 +113,13 @@ export function formatClearedToolSummary(
       return `[Cleared older tool result] getDocumentsFullContent: read ${total} documents. Call document tools again if exact passages are needed.`;
     }
 
+    case 'inspectDocumentImage': {
+      const lw = toInspectDocumentImageLightweightOutput(rawOutput as any);
+      const imageRef = getStringField(lw, 'imageRef') ?? getStringField(safeInput, 'imageRef') ?? 'image';
+      const summary = getStringField(lw, 'summary') ?? '';
+      return `[Cleared older tool result] inspectDocumentImage(${imageRef}): ${summary.slice(0, 140)}. Call inspectDocumentImage again if pixel-level details are needed.`;
+    }
+
     case 'getNoteContent': {
       const lw = toNoteContentLightweightOutput(rawOutput as any);
       if (lw?.found === false) {
@@ -169,6 +180,13 @@ export function formatClearedToolSummary(
       const domains = Array.isArray(lw?.domains) ? (lw.domains as string[]).slice(0, 4).join(', ') : '';
       const cits = compactCitRange(lw?.citationIds);
       return `[Cleared older tool result] extractWebPage: extracted ${totalSuccess} pages${domains ? ` (${domains})` : ''}${cits}. Call extractWebPage again if full text is needed.`;
+    }
+
+    case 'generateIllustrationImage': {
+      const lw = toGenerateIllustrationImageLightweightOutput(rawOutput as any);
+      const imageRef = getStringField(lw, 'imageRef') ?? 'gen';
+      const alt = getStringField(lw, 'alt') ?? 'AI illustration';
+      return `[Cleared older tool result] generateIllustrationImage(${imageRef}): "${alt.slice(0, 80)}".`;
     }
 
     case 'superdoc_inspect': {

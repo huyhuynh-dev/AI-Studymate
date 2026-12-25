@@ -593,7 +593,7 @@ export default function RightSidebar({
       const msg = err?.message || "";
       const isExpectedNetworkInterrupt =
         err?.name === "AbortError" ||
-        /failed to fetch|networkerror|load failed|aborted/i.test(msg);
+        /failed to fetch|network\s*error|load failed|aborted/i.test(msg);
       if (isExpectedNetworkInterrupt) {
         console.warn("[RightSidebar] useChat network interrupted:", msg);
       } else {
@@ -1415,7 +1415,7 @@ export default function RightSidebar({
 
       {/* Cột nội dung chính (chứa trình xem nguồn hoặc khung chat, là container query ở chế độ Fullscreen) */}
       <div
-        className={`flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden ${
+        className={`relative flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden ${
           isFullscreen ? "@container/sidebar" : ""
         }`.trim()}
       >
@@ -1598,7 +1598,7 @@ export default function RightSidebar({
         className={
           isSidePanelOpen
             ? "hidden"
-            : "flex flex-1 flex-col min-h-0 overflow-hidden"
+            : "relative flex flex-1 flex-col min-h-0 overflow-hidden"
         }
       >
         <ChatHeader
@@ -1626,6 +1626,7 @@ export default function RightSidebar({
               activeCount={activeJobsCount}
               onRetryJob={retryJob}
               onCancelJob={cancelJob}
+              compact
             />
           }
           onClose={() => {
@@ -1640,7 +1641,7 @@ export default function RightSidebar({
           <div
             role="status"
             aria-live="polite"
-            className={`mx-4 mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+            className={`mx-4 ${isFullscreen ? "mt-14" : "mt-2"} flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
               latestNotification.status === "completed"
                 ? "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200"
                 : "border-rose-200 dark:border-rose-900/50 bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
@@ -1670,6 +1671,7 @@ export default function RightSidebar({
             <MessageList
               messages={messages as unknown as ChatMessage[]}
               isLoading={isSending}
+              isFullscreen={isFullscreen}
               liveAgentStatus={liveAgentStatus}
               chatError={visibleChatError}
               onRetryError={() => {

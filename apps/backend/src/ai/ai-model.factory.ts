@@ -9,14 +9,24 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 
 import type {
     EmbeddingModel,
+    ImageModel,
     LanguageModel,
     RerankingModel,
     TranscriptionModel,
 } from 'ai';
 import { OpenAICompatibleTranscriptionModel } from './models/openai-compatible-transcription.model.js';
+import {
+    CloudflareWorkersAiImageModel,
+    DEFAULT_CLOUDFLARE_IMAGE_MODEL,
+    extractCloudflareAccountIdFromEndpoint,
+} from './models/cloudflare-workers-ai-image.model.js';
 
 export type LanguageModelProfile = 'FAST' | 'STANDARD' | 'REASONING' | 'VISION';
-export type ModelProfile = LanguageModelProfile | 'RERANK' | 'TRANSCRIPTION';
+export type ModelProfile =
+    | LanguageModelProfile
+    | 'RERANK'
+    | 'TRANSCRIPTION'
+    | 'IMAGE_GENERATION';
 
 export type AiTask =
     | 'EMBEDDING'
@@ -79,6 +89,9 @@ export class AiModelFactory {
     private readonly embeddingModel: EmbeddingModel;
     private readonly rerankingModel: RerankingModel;
     private readonly transcriptionModel: TranscriptionModel;
+    private readonly imageModel: ImageModel | null;
+    private readonly imageModelName: string;
+    private readonly imageGenerationEnabled: boolean;
 
     constructor(
         private readonly configService: ConfigService,
@@ -167,6 +180,39 @@ export class AiModelFactory {
                 apiKey: sttApiKey,
             },
         );
+
+        // Cloudflare Workers AI Image Generation (optional token — không crash khi chưa điền key)
+        const imageFlagRaw = this.configService
+            .get<string>('ENABLE_AI_IMAGE_GENERATION')
+            ?.trim()
+            .toLowerCase();
+        const imageFlagEnabled = imageFlagRaw !== 'false' && imageFlagRaw !== '0';
+
+        const cfAccountId =
+            this.configService.get<string>('CLOUDFLARE_ACCOUNT_ID')?.trim()
+            || extractCloudflareAccountIdFromEndpoint(
+                this.configService.get<string>('CLOUDFLARE_R2_ENDPOINT'),
+            );
+        const cfAiToken = this.configService
+            .get<string>('CLOUDFLARE_AI_API_TOKEN')
+            ?.trim();
+        this.imageModelName =
+            this.configService.get<string>('IMAGE_GEN_MODEL')?.trim()
+            || DEFAULT_CLOUDFLARE_IMAGE_MODEL;
+
+        if (imageFlagEnabled && cfAccountId && cfAiToken) {
+            this.imageModel = new CloudflareWorkersAiImageModel(
+                this.imageModelName,
+                {
+                    accountId: cfAccountId,
+                    apiToken: cfAiToken,
+                },
+            );
+            this.imageGenerationEnabled = true;
+        } else {
+            this.imageModel = null;
+            this.imageGenerationEnabled = false;
+        }
     }
 
     /**
@@ -181,6 +227,11 @@ export class AiModelFactory {
         if (profile === 'TRANSCRIPTION') {
             throw new Error(
                 'TRANSCRIPTION profile uses a TranscriptionModel; call getTranscriptionModel() instead.',
+            );
+        }
+        if (profile === 'IMAGE_GENERATION') {
+            throw new Error(
+                'IMAGE_GENERATION profile uses an ImageModel; call getImageModel() instead.',
             );
         }
         const model = this.models[profile];
@@ -209,6 +260,29 @@ export class AiModelFactory {
      */
     getTranscriptionModel(): TranscriptionModel {
         return this.transcriptionModel;
+    }
+
+    /**
+     * Kiểm tra tính năng tạo ảnh AI (Cloudflare Workers AI) đã bật và có đủ token/account ID hay chưa
+     */
+    isImageGenerationEnabled(): boolean {
+        return this.imageGenerationEnabled && this.imageModel !== null;
+    }
+
+    getImageModelName(): string {
+        return this.imageModelName;
+    }
+
+    /**
+     * Lấy Image Generation Model (Cloudflare Workers AI @cf/black-forest-labs/flux-1-schnell)
+     */
+    getImageModel(): ImageModel {
+        if (!this.imageModel) {
+            throw new Error(
+                'Chưa cấu hình CLOUDFLARE_AI_API_TOKEN (hoặc CLOUDFLARE_ACCOUNT_ID) hoặc đang tắt ENABLE_AI_IMAGE_GENERATION.',
+            );
+        }
+        return this.imageModel;
     }
 
     /**

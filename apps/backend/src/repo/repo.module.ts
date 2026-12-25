@@ -12,6 +12,7 @@ import { DeckFlashcardRepoService } from './deck-flashcard-repo/deck-flashcard-r
 import { QuizRepoService } from './quiz-repo/quiz-repo.service.js';
 import { AnalyticsRepoService } from './analytics-repo/analytics-repo.service.js';
 import { WebSourceCachesRepoService } from './web-source-caches-repo/web-source-caches-repo.service.js';
+import { ChatMediaAssetsRepoService } from './chat-media-assets-repo/chat-media-assets-repo.service.js';
 
 @Module({
   imports: [PrismaModule],
@@ -28,6 +29,7 @@ import { WebSourceCachesRepoService } from './web-source-caches-repo/web-source-
     QuizRepoService,
     AnalyticsRepoService,
     WebSourceCachesRepoService,
+    ChatMediaAssetsRepoService,
   ],
   exports: [
     UsersRepoService,
@@ -42,6 +44,7 @@ import { WebSourceCachesRepoService } from './web-source-caches-repo/web-source-
     QuizRepoService,
     AnalyticsRepoService,
     WebSourceCachesRepoService,
+    ChatMediaAssetsRepoService,
   ],
 })
 export class RepoModule { }

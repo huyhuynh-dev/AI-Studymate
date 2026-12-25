@@ -1,6 +1,6 @@
 export type ToolRiskTier = 'tier_0' | 'tier_1' | 'tier_2';
 
-export const MAX_ACTIVE_TOOLS_BUDGET = 19;
+export const MAX_ACTIVE_TOOLS_BUDGET = 20;
 
 const TIER_2_NOTE_ACTIONS = new Set([
   'replace_content',
@@ -245,12 +245,96 @@ export function buildUnifiedTextDiffPreview(
   };
 }
 
+export type ChatTurnIntent =
+  | 'simple_qa'
+  | 'complex_agentic'
+  | 'artifact_mutation';
+
+const SIMPLE_QA_ALLOWED_TOOLS = new Set([
+  'searchDocumentChunks',
+  'getDocumentSectionOrPages',
+  'inspectDocumentImage',
+  'getNoteContent',
+  'getQuizContent',
+  'getDeckCards',
+  'searchWorkspaceResources',
+  'searchInternet',
+]);
+
+const WEB_SEARCH_MEDIA_INTENT_REGEX =
+  /(?:https?:\/\/|(?:tìm|kiếm|tra|xem)(?:\s+[^.?!]{0,40})?\s+(?:trên|từ|ở|ngoài)\s+(?:mạng|internet|web|google|online)|(?:tìm|kiếm|tra)\s+(?:kiếm\s+)?(?:thêm\s+)?(?:(?:một|vài|các|\d+)\s+)?(?:hình(?:\s+ảnh)?|ảnh|sơ\s+đồ|biểu\s+đồ|lưu\s+đồ|diagram|flowchart)(?:\s+(?:minh\s+họa|trên|từ|ở|online|web|internet|mạng))?|include[\s_]?images?|search\s+(?:the\s+)?(?:web|internet|google)|web\s+(?:images?|diagrams?))/iu;
+
+const AI_IMAGE_GENERATION_INTENT_REGEX =
+  /(?:(?:tạo|sinh|vẽ)(?:\s+(?:giúp|cho)(?:\s+(?:mình|tôi|em|bạn))?)?(?:\s+(?:\d+|một|vài))?(?:\s+(?:bức|tấm))?\s+(?:hình(?:\s+ảnh)?|ảnh)(?:\s+(?:minh\s+họa|mới|bằng\s+ai))?|generate\s+(?:an?\s+)?(?:new\s+)?(?:ai\s+)?(?:illustration|image|picture)|create\s+(?:an?\s+)?(?:illustration|image))/iu;
+
+const ARTIFACT_MUTATION_INTENT_REGEX = new RegExp(
+  [
+    '(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra|create.*summary|tạo\\s+(?:bản\\s+)?tóm tắt|lập\\s+(?:bản\\s+)?tóm tắt|tóm tắt\\s+(?:toàn bộ\\s+|cả\\s+)?(?:tài liệu|file|chương|trang|pdf|docx)|mở tab|chuyển(?:\\s+sang)?\\s+tab|hoàn tác|undo|background\\s+job|công việc nền|dark\\s*mode|light\\s*mode|(?:tạo|lập|sinh|lưu|xuất|cập nhật|chỉnh|sửa|xóa|đổi tên|gộp|sắp xếp)\\s+(?:ghi chú|note|bản tóm tắt|tài liệu|file))',
+    WEB_SEARCH_MEDIA_INTENT_REGEX.source,
+    AI_IMAGE_GENERATION_INTENT_REGEX.source,
+  ].join('|'),
+  'iu',
+);
+
+const COMPLEX_AGENTIC_INTENT_REGEX =
+  /(?:^|[\s,.;:!?()[\]"'“”])(so sánh|khác nhau|giống nhau|phân biệt|ưu\s*nhược\s*điểm|đối chiếu|đồng thời|kết hợp|tổng hợp|liên hệ|thỏa mãn cả|đáp ứng cả|compare|versus|vs|difference|synthesis|neither|satisfies both|meets both|and which|and how|and what|tài liệu nào|bao nhiêu tài liệu)(?=$|[\s,.;:!?()[\]"'“”])/iu;
+
+const MULTI_CONSTRAINT_PAIR_REGEX =
+  /(?:vừa\s+[^?.!]{2,60}\s+vừa|both\s+[^?.!]{2,50}\s+and)/iu;
+
+const CONVERSATION_SYNTHESIS_FOLLOWUP_REGEX =
+  /(so với\s+(?:câu|phần|ý)\s+(?:trước|trên)|tổng hợp\s+lại|kết hợp\s+cả|liên kết\s+với|tiếp tục\s+phân tích|tiến độ\s+học|thống kê\s+học tập)/iu;
+
 const FLASHCARD_OR_QUIZ_INTENT_REGEX =
   /(flashcard|deck|bộ thẻ|thẻ ghi nhớ|quiz|đề thi|câu hỏi kiểm tra|bài kiểm tra)/i;
 
 /**
+ * Phân loại ý định lượt chat để định tuyến Fast-Path Q&A (`simple_qa`),
+ * suy luận đa bước (`complex_agentic`), hoặc thao tác tạo/sửa workspace (`artifact_mutation`).
+ */
+export function classifyChatTurnIntent(params: {
+  hasActiveWordDocument: boolean;
+  lastUserMessageText?: string;
+  userMessagesCount?: number;
+  activeTab?: string | null;
+}): ChatTurnIntent {
+  if (params.hasActiveWordDocument) {
+    return 'artifact_mutation';
+  }
+
+  const text = (params.lastUserMessageText ?? '').trim();
+  if (!text) {
+    return 'simple_qa';
+  }
+
+  if (ARTIFACT_MUTATION_INTENT_REGEX.test(text)) {
+    return 'artifact_mutation';
+  }
+
+  const questionMarks = (text.match(/\?/g) ?? []).length;
+  const isAnalyticsTabQuery =
+    params.activeTab === 'analytics' &&
+    /(tiến độ|thống kê|điểm|analytics|học tập|mục tiêu)/iu.test(text);
+
+  if (
+    COMPLEX_AGENTIC_INTENT_REGEX.test(text) ||
+    MULTI_CONSTRAINT_PAIR_REGEX.test(text) ||
+    CONVERSATION_SYNTHESIS_FOLLOWUP_REGEX.test(text) ||
+    isAnalyticsTabQuery ||
+    text.length >= 200 ||
+    questionMarks >= 2
+  ) {
+    return 'complex_agentic';
+  }
+
+  return 'simple_qa';
+}
+
+/**
  * Contextual Tool Scoping (Poka-yoke Tool Budget < 20):
- * - Chế độ thường (không mở Word): tối đa 17 tools (< 20).
+ * - Chế độ thường + `simple_qa`: giữ 7 read tools Q&A + `searchInternet` (ẩn `askUserQuestion` & mutation tools).
+ * - Chế độ thường + `complex_agentic`: giữ tối đa 16 tools (ẩn `askUserQuestion` để không ngắt luồng Q&A).
+ * - Chế độ thường mặc định / `artifact_mutation`: giữ tối đa 17 tools (< 20).
  * - Chế độ Word (mở .docx): nếu tin nhắn nhắc Flashcard/Quiz -> giữ nhóm Flashcard/Quiz và ẩn superdoc_api_search/call (<= 19);
  *   ngược lại ưu tiên đủ 5 SuperDoc Word tools + Note/Workspace/RAG/Summary/Web (<= 17).
  */
@@ -258,13 +342,28 @@ export function resolveActiveToolsForTurn(params: {
   registeredToolNames: string[];
   hasActiveWordDocument: boolean;
   lastUserMessageText?: string;
+  turnIntent?: ChatTurnIntent;
 }): string[] {
-  const { registeredToolNames, hasActiveWordDocument, lastUserMessageText } =
-    params;
+  const {
+    registeredToolNames,
+    hasActiveWordDocument,
+    lastUserMessageText,
+    turnIntent,
+  } = params;
 
   let filtered: string[];
   if (!hasActiveWordDocument) {
-    filtered = [...registeredToolNames];
+    if (turnIntent === 'simple_qa') {
+      filtered = registeredToolNames.filter((name) =>
+        SIMPLE_QA_ALLOWED_TOOLS.has(name),
+      );
+    } else if (turnIntent === 'complex_agentic') {
+      filtered = registeredToolNames.filter(
+        (name) => name !== 'askUserQuestion',
+      );
+    } else {
+      filtered = [...registeredToolNames];
+    }
   } else {
     const mentionsStudyCardsOrQuiz = Boolean(
       lastUserMessageText &&
@@ -276,6 +375,7 @@ export function resolveActiveToolsForTurn(params: {
           'manageEditableDocument',
           'superdoc_api_search',
           'superdoc_api_call',
+          'generateIllustrationImage',
         ])
       : new Set([
           'manageEditableDocument',
@@ -283,6 +383,7 @@ export function resolveActiveToolsForTurn(params: {
           'getDeckCards',
           'manageFlashcards',
           'manageQuiz',
+          'generateIllustrationImage',
         ]);
 
     filtered = registeredToolNames.filter((name) => !hiddenSet.has(name));

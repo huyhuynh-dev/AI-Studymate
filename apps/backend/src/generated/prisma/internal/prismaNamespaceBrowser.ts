@@ -73,7 +73,8 @@ export const ModelName = {
   AgentBackgroundJob: 'AgentBackgroundJob',
   AgentTrace: 'AgentTrace',
   UserWorkspaceState: 'UserWorkspaceState',
-  WebSourceCache: 'WebSourceCache'
+  WebSourceCache: 'WebSourceCache',
+  ChatMediaAsset: 'ChatMediaAsset'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -524,6 +525,20 @@ export const WebSourceCacheScalarFieldEnum = {
 } as const
 
 export type WebSourceCacheScalarFieldEnum = (typeof WebSourceCacheScalarFieldEnum)[keyof typeof WebSourceCacheScalarFieldEnum]
+
+
+export const ChatMediaAssetScalarFieldEnum = {
+  id: 'id',
+  user_id: 'user_id',
+  conversation_id: 'conversation_id',
+  storage_key: 'storage_key',
+  mime_type: 'mime_type',
+  prompt: 'prompt',
+  model_name: 'model_name',
+  created_at: 'created_at'
+} as const
+
+export type ChatMediaAssetScalarFieldEnum = (typeof ChatMediaAssetScalarFieldEnum)[keyof typeof ChatMediaAssetScalarFieldEnum]
 
 
 export const SortOrder = {

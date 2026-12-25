@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_ACTIVE_TOOLS_BUDGET,
   buildUnifiedTextDiffPreview,
+  classifyChatTurnIntent,
   evaluateToolRiskTier,
   requiresUserApproval,
   resolveActiveToolsForTurn,
@@ -143,6 +144,191 @@ describe('risk-gate.helper', () => {
       expect(wordWithQuiz).toContain('manageQuiz');
       expect(wordWithQuiz).not.toContain('superdoc_api_search');
       expect(wordWithQuiz.length).toBeLessThanOrEqual(MAX_ACTIVE_TOOLS_BUDGET);
+    });
+
+    it('phân loại intent simple_qa / complex_agentic / artifact_mutation và lọc tool phù hợp', () => {
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Độ phức tạp của Binary Search là gì?',
+          userMessagesCount: 1,
+          activeTab: 'documents',
+        }),
+      ).toBe('simple_qa');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Tóm tắt quy trình giải quyết bài toán từ lúc xác định yêu cầu đến khi kiểm thử.',
+          userMessagesCount: 1,
+        }),
+      ).toBe('simple_qa');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'So sánh ưu nhược điểm giữa Array và Linked List trong tài liệu?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('complex_agentic');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tạo bộ thẻ flashcard ôn tập chương 2 giúp mình',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      // BUG-E2E-01: nhận diện tự nhiên tiếng Việt / tiếng Anh cho tìm ảnh web & tạo ảnh AI
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Hãy tìm thông tin trên Internet (nhớ bật tìm kiếm hình ảnh) về Hash Table',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tìm ảnh minh họa cây nhị phân trên mạng',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Bạn tìm thêm trên INternet một vài sơ đồ như vậy đi',
+          userMessagesCount: 2,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Hãy bật include image = true á',
+          userMessagesCount: 3,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Kiếm giúp mình vài lưu đồ thuật toán trên mạng',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tìm thêm một vài sơ đồ binary search trên Google',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Tạo giúp mình 1 hình ảnh minh họa mới bằng AI theo phong cách tối giản về Binary Search',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Vẽ giúp mình một bức ảnh minh họa về thuật toán đệ quy',
+          userMessagesCount: 1,
+        }),
+      ).toBe('artifact_mutation');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Hình 1 trong tài liệu nói về điều gì?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('simple_qa');
+
+      // Giữ Fast-path simple_qa cho câu hỏi đơn giản từ lượt 2+ và khi đang xem tab summaries
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Còn thuật toán Merge Sort thì độ phức tạp là bao nhiêu?',
+          userMessagesCount: 4,
+          activeTab: 'summaries',
+        }),
+      ).toBe('simple_qa');
+
+      // Đẩy sang complex_agentic khi có tham chiếu tổng hợp nhiều lượt hoặc câu hỏi thống kê ở tab analytics
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tổng hợp lại các ý chính so với câu trước giúp mình',
+          userMessagesCount: 3,
+        }),
+      ).toBe('complex_agentic');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText: 'Tiến độ học tập tuần này của mình thế nào?',
+          userMessagesCount: 2,
+          activeTab: 'analytics',
+        }),
+      ).toBe('complex_agentic');
+
+      // Đồng bộ nhận diện câu hỏi đa ràng buộc (multi-constraint) sang complex_agentic (SC2-04)
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Thuật toán sắp xếp nào trong tài liệu vừa có độ phức tạp trung bình O(n log n) vừa dùng cơ chế phân hoạch quanh Pivot?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('complex_agentic');
+
+      expect(
+        classifyChatTurnIntent({
+          hasActiveWordDocument: false,
+          lastUserMessageText:
+            'Which algorithm satisfies both O(n log n) average complexity and Pivot partitioning?',
+          userMessagesCount: 1,
+        }),
+      ).toBe('complex_agentic');
+
+      const qaTools = resolveActiveToolsForTurn({
+        registeredToolNames: [...base12, ...phase4Five],
+        hasActiveWordDocument: false,
+        turnIntent: 'simple_qa',
+      });
+      expect(qaTools).toEqual([
+        'searchDocumentChunks',
+        'getDocumentSectionOrPages',
+        'getNoteContent',
+        'getQuizContent',
+        'getDeckCards',
+        'searchWorkspaceResources',
+        'searchInternet',
+      ]);
+      expect(qaTools).toContain('searchInternet');
+      expect(qaTools).not.toContain('askUserQuestion');
+
+      const complexTools = resolveActiveToolsForTurn({
+        registeredToolNames: [...base12, ...phase4Five],
+        hasActiveWordDocument: false,
+        turnIntent: 'complex_agentic',
+      });
+      expect(complexTools).not.toContain('askUserQuestion');
+      expect(complexTools).toContain('searchDocumentChunks');
     });
   });
 });

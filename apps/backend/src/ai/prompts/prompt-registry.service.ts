@@ -21,6 +21,7 @@ import {
 } from './templates/chat-agent.prompt.js';
 import { blocknoteEditPrompt } from './templates/blocknote.prompt.js';
 import { visionOcrPrompt } from './templates/vision-ocr.prompt.js';
+import { visionInspectPrompt } from './templates/vision-inspect.prompt.js';
 import { queryDecomposePrompt } from './templates/query-decompose.prompt.js';
 import { chatCompactionPrompt } from './templates/chat-compaction.prompt.js';
 import { webSourceDiscoveryPrompt } from './templates/web-source-discovery.prompt.js';
@@ -40,6 +41,7 @@ export class PromptRegistryService {
     FOLLOW_UP_SUGGESTIONS: followUpSuggestionsPrompt,
     BLOCKNOTE_EDIT: blocknoteEditPrompt,
     VISION_OCR: visionOcrPrompt,
+    VISION_INSPECT: visionInspectPrompt,
     QUERY_DECOMPOSE: queryDecomposePrompt,
     CHAT_COMPACTION: chatCompactionPrompt,
     WEB_SOURCE_DISCOVERY_PLAN: webSourceDiscoveryPrompt,

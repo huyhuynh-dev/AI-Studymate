@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { RetrievalService } from './retrieval.service.js';
+import {
+  RetrievalService,
+  shouldDecomposeQuery,
+  containsVietnameseDiacritics,
+  evaluateConditionalRerankBypass,
+  type RetrievalTelemetryMetrics,
+} from './retrieval.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EmbeddingService } from '../../ai/embedding.service.js';
 import type { AiService } from '../../ai/ai.service.js';
@@ -74,6 +80,18 @@ describe('RetrievalService', () => {
 
     it('nên trả về chuỗi rỗng nếu mảng từ khóa rỗng', () => {
       expect(service.buildPgroongaOrQuery([])).toBe('');
+    });
+
+    it('nên giữ nguyên cụm ngắn <= 3 từ và bổ sung bigram nội dung cho cụm tiếng Việt dài >= 4 từ', () => {
+      const query = service.buildPgroongaOrQuery([
+        'hướng dẫn thực hành khám chữa bệnh',
+        '05 người',
+      ]);
+      expect(query).toContain('"hướng dẫn thực hành khám chữa bệnh"');
+      expect(query).toContain('"hướng dẫn"');
+      expect(query).toContain('"thực hành"');
+      expect(query).toContain('"chữa bệnh"');
+      expect(query).toContain('"05 người"');
     });
   });
 
@@ -708,9 +726,9 @@ describe('RetrievalService', () => {
     });
 
     it('nên fallback an toàn khi Query Decomposition và Rerank Server gặp lỗi', async () => {
-      aiServiceMock.generateObjectForFeature.mockRejectedValueOnce(
-        new Error('FAST model timeout'),
-      );
+      aiServiceMock.generateObjectForFeature
+        .mockRejectedValueOnce(new Error('FAST model timeout'))
+        .mockRejectedValueOnce(new Error('STANDARD fallback error'));
       prismaMock.$queryRaw.mockResolvedValueOnce([
         {
           id: 'chunk-fallback-1',
@@ -734,19 +752,26 @@ describe('RetrievalService', () => {
         new Error('ECONNREFUSED 127.0.0.1:8081'),
       );
 
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
       const results = await enhancedService.searchRelevantChunks({
         userId: validUserId,
         conversationId: validConversationId,
         semanticQuery: 'So sánh ưu nhược điểm của CSDL quan hệ RDBMS và NoSQL trong tài liệu này',
         keywords: ['CSDL quan hệ', 'RDBMS'],
         topK: 5,
+        onTelemetry: (m) => {
+          capturedTelemetry = m;
+        },
       });
 
+      expect(aiServiceMock.generateObjectForFeature).toHaveBeenCalledTimes(2);
       expect(enhancedEmbeddingMock.embedSingle).toHaveBeenCalledTimes(1);
       expect(results).toHaveLength(1);
       expect(results[0].id).toBe('chunk-fallback-1');
       expect(results[0].rerankScore).toBeNull();
       expect(results[0].rrfRank).toBe(1);
+      expect(capturedTelemetry?.decomposeTriggered).toBe(false);
+      expect(capturedTelemetry?.subQueriesCount).toBe(1);
     });
 
     it('bỏ qua QUERY_DECOMPOSE khi enableQueryDecompose=false và không gọi rerankDocuments khi enableRerank=false', async () => {
@@ -1049,6 +1074,603 @@ describe('RetrievalService', () => {
       });
       expect(results[1].isWebHtml).toBeUndefined();
       expect(results[1].sourceUrl).toBeUndefined();
+    });
+
+    it('nên bỏ qua Query Decomposition cho câu hỏi 1-hop chứa từ "và" ngắn hơn 85 ký tự và mở rộng toàn phiên khi scoped rerankScore thấp', async () => {
+      const aiMock = {
+        generateObjectForFeature: vi.fn(),
+        rerankDocuments: vi
+          .fn()
+          .mockResolvedValueOnce({
+            ranking: [{ originalIndex: 0, score: -2.4, document: 'wrong' }],
+          })
+          .mockResolvedValueOnce({
+            ranking: [
+              { originalIndex: 1, score: 3.1, document: 'right' },
+              { originalIndex: 0, score: -2.4, document: 'wrong' },
+            ],
+          }),
+      };
+      const scopedService = new RetrievalService(
+        prismaMock as unknown as PrismaService,
+        embeddingMock as unknown as EmbeddingService,
+        aiMock as unknown as AiService,
+      );
+
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([
+          {
+            id: 'wrong-chunk',
+            documentId: validDocId,
+            fileName: 'Wrong_Doc.md',
+            chunkIndex: 0,
+            pageNumbers: [1],
+            content: 'Tài liệu đoán nhầm chủ đề tương tự.',
+            headings: [],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.02,
+            vectorRank: 1,
+            keywordRank: null,
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'right-chunk',
+            documentId: validDocId2,
+            fileName: 'Right_Doc.md',
+            chunkIndex: 0,
+            pageNumbers: [1],
+            content: 'Chợ nổi tiếng về thịt hun khói và rượu táo.',
+            headings: [],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.032,
+            vectorRank: 1,
+            keywordRank: 1,
+          },
+        ]);
+
+      const results = await scopedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'Chợ nào nổi tiếng về thịt hun khói và rượu táo?',
+        keywords: ['thịt hun khói', 'rượu táo'],
+        preferredDocumentIds: [validDocId],
+        allowGlobalFallbackOnLowRerank: true,
+        topK: 2,
+      });
+
+      expect(aiMock.generateObjectForFeature).not.toHaveBeenCalled();
+      expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(aiMock.rerankDocuments).toHaveBeenCalledTimes(2);
+      expect(results[0].id).toBe('right-chunk');
+      expect(results[0].rerankScore).toBe(3.1);
+    });
+
+    it('bỏ qua QUERY_DECOMPOSE với câu hỏi dài nhưng chỉ hỏi 1 ý đơn (như tiền tố In the paper ...), đồng thời ghi đủ telemetry RAG', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        {
+          id: 'chk-qasper-single',
+          documentId: validDocId,
+          fileName: 'Paper.pdf',
+          chunkIndex: 0,
+          pageNumbers: [1],
+          content: 'The model operates on morphological inflection in context.',
+          headings: ['Abstract'],
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assetsJson: [],
+          rrfScore: 0.031,
+          vectorRank: 1,
+          keywordRank: 1,
+        },
+      ]);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 2.45, document: 'doc' }],
+      });
+
+      const longSingleIntentQuery =
+        'In the paper "Copenhagen at CoNLL--SIGMORPHON 2018: Multilingual Inflection in Context with Explicit Morphosyntactic Decoding", what type of inflections are considered?';
+      expect(shouldDecomposeQuery(longSingleIntentQuery)).toBe(false);
+
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      const results = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: longSingleIntentQuery,
+        keywords: ['morphological inflection'],
+        topK: 4,
+        onTelemetry: (metrics) => {
+          capturedTelemetry = metrics;
+        },
+      });
+
+      expect(aiServiceMock.generateObjectForFeature).not.toHaveBeenCalled();
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1);
+      expect(results).toHaveLength(1);
+      expect(capturedTelemetry).toMatchObject({
+        decomposeTriggered: false,
+        decomposeSkippedByFlag: false,
+        subQueriesCount: 1,
+        rerankApplied: true,
+        maxRerankScore: 2.45,
+        scopedFallbackUsed: false,
+        resultCount: 1,
+      });
+    });
+
+    it('bỏ qua QUERY_DECOMPOSE khi skipDecompose=true ngay cả khi câu chứa từ khóa so sánh, vẫn giữ Rerank hoạt động', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([
+        {
+          id: 'chk-skip-flag',
+          documentId: validDocId,
+          fileName: 'OS.pdf',
+          chunkIndex: 1,
+          pageNumbers: [2],
+          content: 'So sánh nhanh.',
+          headings: [],
+          chunkType: 'text',
+          hasImage: false,
+          hasTable: false,
+          bboxes: null,
+          assetsJson: [],
+          rrfScore: 0.02,
+          vectorRank: 1,
+          keywordRank: null,
+        },
+      ]);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 1.2, document: 'doc' }],
+      });
+
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'So sánh ngắn gọn A và B trong bài học',
+        keywords: ['A', 'B'],
+        skipDecompose: true,
+        onTelemetry: (m) => {
+          capturedTelemetry = m;
+        },
+      });
+
+      expect(aiServiceMock.generateObjectForFeature).not.toHaveBeenCalled();
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1);
+      expect(capturedTelemetry?.decomposeSkippedByFlag).toBe(true);
+      expect(capturedTelemetry?.decomposeTriggered).toBe(false);
+    });
+
+    it('tự động fallback sang profile STANDARD khi QUERY_DECOMPOSE trên FAST lỗi JSON 400 và tách thành công >= 2 subQueries', async () => {
+      aiServiceMock.generateObjectForFeature
+        .mockRejectedValueOnce(new Error('[400]: Failed to validate JSON'))
+        .mockResolvedValueOnce({
+          object: {
+            isComplex: true,
+            subQueries: [
+              {
+                semanticQuery: 'Đặc điểm và độ phức tạp Danh sách liên kết đơn',
+                keywords: ['danh sách liên kết đơn', 'Next'],
+              },
+              {
+                semanticQuery: 'Đặc điểm và độ phức tạp Danh sách liên kết kép',
+                keywords: ['danh sách liên kết kép', 'Prev'],
+              },
+            ],
+          },
+        });
+
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([
+          {
+            id: 'chk-sll',
+            documentId: validDocId,
+            fileName: 'SampleMarkdown.md',
+            chunkIndex: 1,
+            pageNumbers: [1],
+            content: 'Danh sách liên kết đơn dùng 1 con trỏ Next.',
+            headings: ['2. Danh sách liên kết đơn'],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.03,
+            vectorRank: 1,
+            keywordRank: 1,
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'chk-dll',
+            documentId: validDocId,
+            fileName: 'SampleMarkdown.md',
+            chunkIndex: 15,
+            pageNumbers: [1],
+            content: 'Danh sách liên kết kép dùng 2 con trỏ Prev và Next.',
+            headings: ['3. Danh sách liên kết kép'],
+            chunkType: 'text',
+            hasImage: false,
+            hasTable: false,
+            bboxes: null,
+            assetsJson: [],
+            rrfScore: 0.03,
+            vectorRank: 1,
+            keywordRank: 1,
+          },
+        ]);
+
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [
+          { originalIndex: 0, score: 4.1, document: 'sll' },
+          { originalIndex: 1, score: 3.9, document: 'dll' },
+        ],
+      });
+
+      let capturedTelemetry: RetrievalTelemetryMetrics | undefined;
+      const results = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery:
+          'So sánh sự khác nhau về bộ nhớ phụ và hướng duyệt giữa Danh sách liên kết đơn và Danh sách liên kết kép?',
+        keywords: ['danh sách liên kết đơn', 'danh sách liên kết kép'],
+        topK: 4,
+        onTelemetry: (m) => {
+          capturedTelemetry = m;
+        },
+      });
+
+      expect(aiServiceMock.generateObjectForFeature).toHaveBeenCalledTimes(2);
+      expect(aiServiceMock.generateObjectForFeature).toHaveBeenNthCalledWith(
+        2,
+        'QUERY_DECOMPOSE',
+        expect.any(Object),
+        expect.objectContaining({ profile: 'STANDARD' }),
+      );
+      expect(results).toHaveLength(2);
+      expect(capturedTelemetry?.decomposeTriggered).toBe(true);
+      expect(capturedTelemetry?.subQueriesCount).toBe(2);
+    });
+
+    it('kích hoạt shouldDecomposeQuery cho câu suy luận đa ràng buộc (multi-constraint) và giữ diversity Top-2 mỗi sub-query kèm topK=10 (6A)', async () => {
+      expect(
+        shouldDecomposeQuery(
+          'Thuật toán sắp xếp nào vừa có độ phức tạp O(n log n) vừa cần thêm bộ nhớ phụ?',
+        ),
+      ).toBe(true);
+      expect(
+        shouldDecomposeQuery(
+          'Which sorting method satisfies both stable ordering and O(n log n) worst-case complexity?',
+        ),
+      ).toBe(true);
+
+      aiServiceMock.generateObjectForFeature.mockResolvedValue({
+        object: {
+          isComplex: true,
+          subQueries: [
+            {
+              semanticQuery: 'Thuật toán sắp xếp có độ phức tạp O(n log n)',
+              keywords: ['sắp xếp', 'O(n log n)'],
+            },
+            {
+              semanticQuery: 'Thuật toán sắp xếp cần thêm bộ nhớ mảng phụ trợ',
+              keywords: ['mảng phụ', 'bộ nhớ phụ'],
+            },
+          ],
+        },
+      });
+
+      const makeChunk = (id: string, chunkIndex: number, rrfScore: number) => ({
+        id,
+        documentId: validDocId,
+        fileName: 'SampleText.txt',
+        chunkIndex,
+        pageNumbers: [1],
+        content: `Nội dung ${id}`,
+        headings: ['Sắp xếp'],
+        chunkType: 'text',
+        hasImage: false,
+        hasTable: false,
+        bboxes: null,
+        assetsJson: [],
+        rrfScore,
+        vectorRank: chunkIndex + 1,
+        keywordRank: null,
+      });
+
+      const q0Chunks = Array.from({ length: 9 }, (_, i) =>
+        makeChunk(`q0-${i}`, i, 0.04 - i * 0.001),
+      );
+      const q1Chunks = [
+        makeChunk('q1-0', 20, 0.02),
+        makeChunk('q1-1', 21, 0.019),
+      ];
+
+      // Rerank pool sẽ chứa cả 11 chunks; gán rerankScore cho q1-* luôn thấp hơn toàn bộ 9 chunk của q0-*
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce(q0Chunks)
+        .mockResolvedValueOnce(q1Chunks);
+
+      const scoreByDoc = ({ documents }: { documents: string[] }) => ({
+        ranking: documents.map((doc, idx) => {
+          const isQ1 = doc.includes('q1-');
+          return {
+            originalIndex: idx,
+            score: isQ1 ? 1.5 - idx * 0.01 : 5.0 - idx * 0.1,
+            document: doc,
+          };
+        }),
+      });
+
+      aiServiceMock.rerankDocuments.mockImplementationOnce(scoreByDoc);
+
+      const diverseResults = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery:
+          'Thuật toán sắp xếp nào vừa có độ phức tạp O(n log n) vừa cần thêm bộ nhớ phụ?',
+        keywords: ['sắp xếp', 'bộ nhớ phụ'],
+        topK: 8,
+      });
+
+      // Phải mở rộng topK lên 10 và giữ lại Top-2 của nhánh q1 dù điểm tuyệt đối thấp hơn toàn bộ 9 chunk của q0
+      expect(diverseResults).toHaveLength(10);
+      expect(diverseResults.map((r) => r.id)).toContain('q1-0');
+      expect(diverseResults.map((r) => r.id)).toContain('q1-1');
+
+      // Kiểm chứng tắt diversity qua flag -> chỉ giữ 8 chunk q0-* cao điểm nhất, loại bỏ q1-*
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce(q0Chunks)
+        .mockResolvedValueOnce(q1Chunks);
+      aiServiceMock.rerankDocuments.mockImplementationOnce(scoreByDoc);
+
+      const plainResults = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery:
+          'Thuật toán sắp xếp nào vừa có độ phức tạp O(n log n) vừa cần thêm bộ nhớ phụ?',
+        keywords: ['sắp xếp', 'bộ nhớ phụ'],
+        topK: 8,
+        enableMultiQueryDiversity: false,
+      });
+
+      expect(plainResults).toHaveLength(8);
+      expect(plainResults.map((r) => r.id)).not.toContain('q1-0');
+    });
+
+    it('giữ nguyên Rerank mặc định (cờ 3A tắt) và chỉ bypass khi bật cờ cho simple_qa tiếng Anh đồng thuận cao hoặc pool nhỏ (3A)', async () => {
+      expect(containsVietnameseDiacritics('Binary search complexity')).toBe(
+        false,
+      );
+      expect(
+        containsVietnameseDiacritics('Độ phức tạp tìm kiếm nhị phân'),
+      ).toBe(true);
+
+      const makeRrfCandidate = (
+        id: string,
+        vectorRank: number | null,
+        keywordRank: number | null,
+      ) => ({
+        id,
+        documentId: validDocId,
+        fileName: 'SamplePDF.pdf',
+        chunkIndex: Number(id.replace(/\D/g, '')) || 1,
+        pageNumbers: [1],
+        content: `Binary search returns -1 in ${id}`,
+        headings: ['Code Listing 1'],
+        chunkType: 'text',
+        hasImage: false,
+        hasTable: false,
+        bboxes: null,
+        assetsJson: [],
+        rrfScore: 0.032,
+        vectorRank,
+        keywordRank,
+      });
+
+      const consensusPool = [
+        makeRrfCandidate('c1', 1, 1),
+        makeRrfCandidate('c2', 2, 2),
+        makeRrfCandidate('c3', 4, null),
+        makeRrfCandidate('c4', 5, null),
+        makeRrfCandidate('c5', 6, null),
+        makeRrfCandidate('c6', 7, null),
+      ];
+
+      // 1. Mặc định (flag tắt): tiếng Anh simple_qa vẫn BẮT BUỘC gọi Rerank
+      prismaMock.$queryRaw.mockResolvedValueOnce(consensusPool);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 4.5, document: 'c1' }],
+      });
+      let telemetryDefault: RetrievalTelemetryMetrics | undefined;
+      await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'What does Code Listing 1 return when missing?',
+        keywords: ['Code Listing 1', 'return'],
+        topK: 5,
+        skipDecompose: true,
+        onTelemetry: (m) => {
+          telemetryDefault = m;
+        },
+      });
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1);
+      expect(telemetryDefault?.rerankApplied).toBe(true);
+      expect(telemetryDefault?.rerankBypassReason).toBeNull();
+
+      // 2. Bật cờ 3A + tiếng Anh + skipDecompose + high_consensus -> bypass Rerank (0ms)
+      prismaMock.$queryRaw.mockResolvedValueOnce(consensusPool);
+      let telemetryBypass: RetrievalTelemetryMetrics | undefined;
+      const bypassedResults = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'What does Code Listing 1 return when missing?',
+        keywords: ['Code Listing 1', 'return'],
+        topK: 5,
+        skipDecompose: true,
+        enableConditionalRerankBypass: true,
+        onTelemetry: (m) => {
+          telemetryBypass = m;
+        },
+      });
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(1); // Không gọi thêm lần nào
+      expect(bypassedResults).toHaveLength(5);
+      expect(telemetryBypass?.rerankApplied).toBe(false);
+      expect(telemetryBypass?.rerankBypassReason).toBe('high_consensus');
+
+      // 3. Bật cờ 3A nhưng câu tiếng Việt -> KHÔNG BAO GIỜ bypass Rerank
+      prismaMock.$queryRaw.mockResolvedValueOnce(consensusPool);
+      aiServiceMock.rerankDocuments.mockResolvedValueOnce({
+        ranking: [{ originalIndex: 0, score: 3.9, document: 'c1' }],
+      });
+      let telemetryVi: RetrievalTelemetryMetrics | undefined;
+      await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery: 'Tìm kiếm nhị phân trả về giá trị gì khi không thấy?',
+        keywords: ['tìm kiếm nhị phân'],
+        topK: 5,
+        skipDecompose: true,
+        enableConditionalRerankBypass: true,
+        onTelemetry: (m) => {
+          telemetryVi = m;
+        },
+      });
+      expect(aiServiceMock.rerankDocuments).toHaveBeenCalledTimes(2);
+      expect(telemetryVi?.rerankApplied).toBe(true);
+      expect(telemetryVi?.rerankBypassReason).toBeNull();
+
+      // 4. Bật cờ 3A nhưng allowGlobalFallbackOnLowRerank=true -> KHÔNG bypass Rerank
+      expect(
+        evaluateConditionalRerankBypass({
+          shouldRunRerank: true,
+          bypassEnabled: true,
+          skipDecompose: true,
+          plannedQueriesCount: 1,
+          allowGlobalFallbackOnLowRerank: true,
+          queryText: 'Binary search complexity',
+          rrfPool: consensusPool.slice(0, 3),
+          effectiveTopK: 5,
+        }),
+      ).toEqual({ bypass: false, reason: null });
+    });
+
+    it('kích hoạt shouldDecomposeQuery cho câu hỏi đa vế đã được Agent viết lại (, và ... là gì) và giữ cân bằng đa tài liệu (max 3/doc) trong multi-query diversity', async () => {
+      expect(
+        shouldDecomposeQuery(
+          'Trong tài liệu, thuật toán sắp xếp nào phân hoạch quanh Pivot, có độ phức tạp trung bình O(n log n), và độ phức tạp xấu nhất là gì?',
+        ),
+      ).toBe(true);
+      expect(
+        shouldDecomposeQuery(
+          'In the Popular Search Algorithms technical reference guide, in Code Listing 1, what index is returned if the target value is not present in the input array?',
+        ),
+      ).toBe(false);
+
+      const docPdfId = '44444444-4444-4444-8444-444444444444';
+      const docDocxId = '55555555-5555-4555-8555-555555555555';
+      const docTextId = '66666666-6666-4666-8666-666666666666';
+      const docMdId = '77777777-7777-4777-8777-777777777777';
+
+      aiServiceMock.generateObjectForFeature.mockResolvedValueOnce({
+        object: {
+          isComplex: true,
+          subQueries: [
+            {
+              semanticQuery: 'Điều kiện và độ phức tạp Binary Search',
+              keywords: ['Binary Search', 'O(log n)'],
+            },
+            {
+              semanticQuery: 'Duyệt cây nhị phân theo mức Level Order dùng Queue',
+              keywords: ['Level Order', 'Queue'],
+            },
+          ],
+        },
+      });
+
+      const makeDocChunk = (
+        id: string,
+        documentId: string,
+        fileName: string,
+        chunkIndex: number,
+        rrfScore: number,
+      ) => ({
+        id,
+        documentId,
+        fileName,
+        chunkIndex,
+        pageNumbers: [1],
+        content: `Chunk ${id} from ${fileName}`,
+        headings: [fileName],
+        chunkType: 'text',
+        hasImage: false,
+        hasTable: false,
+        bboxes: null,
+        assetsJson: [],
+        rrfScore,
+        vectorRank: chunkIndex + 1,
+        keywordRank: null,
+      });
+
+      const sq0 = [
+        makeDocChunk('pdf-1', docPdfId, 'SamplePDF.pdf', 1, 0.045),
+        makeDocChunk('pdf-2', docPdfId, 'SamplePDF.pdf', 2, 0.044),
+        makeDocChunk('pdf-3', docPdfId, 'SamplePDF.pdf', 3, 0.043),
+        makeDocChunk('pdf-4', docPdfId, 'SamplePDF.pdf', 4, 0.042),
+        makeDocChunk('pdf-5', docPdfId, 'SamplePDF.pdf', 5, 0.041),
+        makeDocChunk('docx-1', docDocxId, 'SampleDocx.docx', 1, 0.04),
+        makeDocChunk('docx-2', docDocxId, 'SampleDocx.docx', 2, 0.039),
+        makeDocChunk('docx-3', docDocxId, 'SampleDocx.docx', 3, 0.038),
+        makeDocChunk('docx-4', docDocxId, 'SampleDocx.docx', 4, 0.037),
+      ];
+      const sq1 = [
+        makeDocChunk('txt-1', docTextId, 'SampleText.txt', 6, 0.036),
+        makeDocChunk('txt-2', docTextId, 'SampleText.txt', 7, 0.035),
+        makeDocChunk('md-1', docMdId, 'SampleMarkdown.md', 33, 0.015),
+        makeDocChunk('md-2', docMdId, 'SampleMarkdown.md', 34, 0.014),
+      ];
+
+      prismaMock.$queryRaw.mockResolvedValueOnce(sq0).mockResolvedValueOnce(sq1);
+      aiServiceMock.rerankDocuments.mockImplementationOnce(
+        ({ documents }: { documents: string[] }) => ({
+          ranking: documents.map((doc, idx) => ({
+            originalIndex: idx,
+            score: doc.includes('SampleMarkdown.md')
+              ? 1.1 - idx * 0.01
+              : 5.0 - idx * 0.1,
+            document: doc,
+          })),
+        }),
+      );
+
+      const results = await enhancedService.searchRelevantChunks({
+        userId: validUserId,
+        conversationId: validConversationId,
+        semanticQuery:
+          'So sánh Binary Search và phép duyệt Level Order trên cây nhị phân trong tài liệu?',
+        keywords: ['Binary Search', 'Level Order'],
+        topK: 8,
+      });
+
+      expect(results).toHaveLength(10);
+      expect(results.some((r) => r.fileName === 'SampleMarkdown.md')).toBe(
+        true,
+      );
+      expect(
+        results.filter((r) => r.fileName === 'SamplePDF.pdf').length,
+      ).toBeLessThanOrEqual(3);
+      expect(
+        results.filter((r) => r.fileName === 'SampleDocx.docx').length,
+      ).toBeLessThanOrEqual(3);
     });
   });
 });

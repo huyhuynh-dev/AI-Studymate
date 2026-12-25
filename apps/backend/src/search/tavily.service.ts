@@ -49,7 +49,7 @@ function buildTavilySearchOptions(
     safeSearch: true,
     includeAnswer: false,
     includeRawContent: false as const,
-    includeImages: false,
+    includeImages: Boolean(params.includeImages),
     timeout: 15,
   };
 }
@@ -80,8 +80,15 @@ export interface TavilySearchParams {
   excludeDomains?: string[];
   exactMatch?: boolean;
   maxResults?: number;
+  includeImages?: boolean;
   useCache?: boolean;
   applyDomainFilter?: boolean;
+}
+
+export interface TavilyImageResultItem {
+  url: string;
+  domain: string;
+  description?: string;
 }
 
 export interface TavilySearchResultItem {
@@ -101,6 +108,7 @@ export interface TavilySearchToolOutput {
   query: string;
   totalResults: number;
   results: TavilySearchResultItem[];
+  images?: TavilyImageResultItem[];
   message?: string;
   cached?: boolean;
   error?: boolean;
@@ -201,6 +209,7 @@ export class TavilyService {
       ed: params.excludeDomains ? [...params.excludeDomains].sort() : null,
       ex: Boolean(params.exactMatch),
       mr: params.maxResults ?? 5,
+      img: Boolean(params.includeImages),
       df: params.applyDomainFilter !== false,
     });
     const hash = createHash('sha256').update(normalizedPayload).digest('hex');
@@ -327,10 +336,49 @@ export class TavilyService {
         });
       }
 
+      const mappedImages: TavilyImageResultItem[] = [];
+      if (params.includeImages && Array.isArray(response?.images)) {
+        const seenImageUrls = new Set<string>();
+        for (const rawImg of response.images) {
+          const entry: unknown = rawImg;
+          const imgObj =
+            entry && typeof entry === 'object'
+              ? (entry as { url?: unknown; description?: unknown })
+              : null;
+          const imgUrl =
+            typeof entry === 'string'
+              ? entry.trim()
+              : typeof imgObj?.url === 'string'
+                ? imgObj.url.trim()
+                : '';
+          if (!imgUrl || !/^https:\/\//i.test(imgUrl) || seenImageUrls.has(imgUrl)) {
+            continue;
+          }
+          const imgDomain = extractDomain(imgUrl);
+          if (applyDomainFilter && isBlacklistedDomain(imgDomain)) {
+            continue;
+          }
+          seenImageUrls.add(imgUrl);
+          const rawDesc =
+            typeof imgObj?.description === 'string'
+              ? truncateText(imgObj.description.trim(), 200)
+              : undefined;
+          mappedImages.push({
+            url: imgUrl,
+            domain: imgDomain,
+            ...(rawDesc ? { description: rawDesc } : {}),
+          });
+          if (mappedImages.length >= 6) {
+            break;
+          }
+        }
+      }
+
       const output: TavilySearchToolOutput = {
         query: params.query,
         totalResults: mappedItems.length,
         results: mappedItems,
+        ...(mappedImages.length > 0 ? { images: mappedImages } : {}),
       };
 
       if (cacheKey && this.redisService && mappedItems.length > 0) {

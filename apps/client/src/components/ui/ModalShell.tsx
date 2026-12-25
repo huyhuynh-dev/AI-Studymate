@@ -30,6 +30,7 @@ export interface ModalShellProps {
   size?: "sm" | "md" | "lg" | "xl";
   noPadding?: boolean;
   disableDismiss?: boolean;
+  disableZoomAnimation?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   labelledBy?: string;
   describedBy?: string;
@@ -55,6 +56,7 @@ export function ModalShell({
   size = "md",
   noPadding = false,
   disableDismiss = false,
+  disableZoomAnimation = false,
   initialFocusRef,
   labelledBy,
   describedBy,
@@ -163,7 +165,9 @@ export function ModalShell({
         tabIndex={-1}
         className={`relative z-10 my-auto w-full ${SIZE_CLASSES[size]} max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] rounded-[20px] sm:rounded-[22px] bg-white dark:bg-[#12151C] ${
           noPadding ? "flex flex-col overflow-hidden" : "p-6 overflow-y-auto"
-        } shadow-2xl border border-[#E5EEFF] dark:border-white/[0.12] overscroll-contain outline-none animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none ${className}`.trim()}
+        } shadow-2xl border border-[#E5EEFF] dark:border-white/[0.12] overscroll-contain outline-none animate-in fade-in ${
+          disableZoomAnimation ? "" : "zoom-in-95 "
+        }duration-150 motion-reduce:animate-none ${className}`.trim()}
       >
         {children}
       </div>

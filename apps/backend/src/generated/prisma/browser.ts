@@ -132,3 +132,8 @@ export type UserWorkspaceState = Prisma.UserWorkspaceStateModel
  * 
  */
 export type WebSourceCache = Prisma.WebSourceCacheModel
+/**
+ * Model ChatMediaAsset
+ * 
+ */
+export type ChatMediaAsset = Prisma.ChatMediaAssetModel

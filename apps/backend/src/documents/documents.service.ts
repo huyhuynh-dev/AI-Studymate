@@ -160,6 +160,42 @@ export class DocumentsService {
         return await this.documentsRepo.getAllDocumentsByConversationId(conversationId, userId);
     }
 
+    private resolveImageMimeType(storageKey: string, fallbackMime?: string): string {
+        const lowerKey = storageKey.toLowerCase();
+        if (lowerKey.endsWith('.jpg') || lowerKey.endsWith('.jpeg')) return 'image/jpeg';
+        if (lowerKey.endsWith('.webp')) return 'image/webp';
+        if (lowerKey.endsWith('.gif')) return 'image/gif';
+        if (lowerKey.endsWith('.svg')) return 'image/svg+xml';
+        if (lowerKey.endsWith('.png')) return 'image/png';
+        if (fallbackMime && fallbackMime.toLowerCase().startsWith('image/')) {
+            return fallbackMime.toLowerCase() === 'image/jpg' ? 'image/jpeg' : fallbackMime;
+        }
+        return 'image/png';
+    }
+
+    async getDocumentAssetBinary(
+        userId: string,
+        assetId: string,
+    ): Promise<{ buffer: Buffer; contentType: string; etag: string }> {
+        const asset = await this.documentAssetsRepo.findAssetWithDocumentById(assetId, userId);
+        if (!asset || !asset.storage_key) {
+            throw new NotFoundException('Không tìm thấy hình ảnh tài liệu hoặc bạn không có quyền truy cập');
+        }
+
+        const buffer = await this.storageService.getObjectBuffer(asset.storage_key);
+        const contentType = this.resolveImageMimeType(
+            asset.storage_key,
+            asset.document?.mime_type,
+        );
+        const etag = `"${createHash('sha256').update(buffer).digest('hex').slice(0, 32)}"`;
+
+        return {
+            buffer,
+            contentType,
+            etag,
+        };
+    }
+
     async getDocumentById(userId: string, documentId: string): Promise<DocumentResponse> {
         const doc = await this.documentsRepo.getDocumentById(documentId, userId);
         if (!doc) {

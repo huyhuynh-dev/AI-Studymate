@@ -217,7 +217,7 @@ export function ComposerContextHeader({
       aria-expanded={isSourcesOpen}
       aria-haspopup="dialog"
       title="Xem danh sách nguồn web trong phiên học"
-      className="inline-flex h-6 max-w-full shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-[#5E5C6E] dark:text-[#9DA3AF] transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.07] hover:text-[#0B1C30] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
+      className="inline-flex h-5 max-w-full shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium text-[#5E5C6E] dark:text-[#9DA3AF] transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.07] hover:text-[#0B1C30] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-[#4F46E5]"
     >
       {isWorkingBatch ? (
         <Loader2
@@ -248,9 +248,9 @@ export function ComposerContextHeader({
   ) : null;
 
   return (
-    <div className="rounded-t-[19px] border-b border-[#E5EEFF]/90 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.025] px-3 py-1.5 select-none">
+    <div className="rounded-t-[17px] border-b border-[#E5EEFF]/90 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.025] px-2.5 py-1 select-none">
       {showWordMode && wordDocument && onWordChangeMode ? (
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <div className="flex min-w-[175px] flex-1 items-center gap-1.5 text-[11px]">
               <FileText
@@ -339,8 +339,8 @@ export function ComposerContextHeader({
           )}
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2 min-h-6">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-[#464555] dark:text-[#CBD5E1]">
+        <div className="flex items-center justify-between gap-2 min-h-5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[10.5px] text-[#464555] dark:text-[#CBD5E1]">
             {showWorkspaceContext && badge && (
               <div
                 title={
