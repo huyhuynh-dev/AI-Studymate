@@ -72,7 +72,7 @@ function InnerImageCard({
 
   if (status === "error") {
     return (
-      <figure className="my-3 rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-white/[0.03] p-4 text-xs text-[#5E5C6E] dark:text-[#9DA3AF]">
+      <figure className="my-3 mx-auto max-w-[min(100%,480px)] rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-white/[0.03] p-4 text-xs text-[#5E5C6E] dark:text-[#9DA3AF]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ImageOff
@@ -113,8 +113,12 @@ function InnerImageCard({
 
   return (
     <>
-      <figure className="group/img my-3 overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-[#0D1017]">
-        <div className="relative flex min-h-36 items-center justify-center">
+      <figure className="group/img my-3 mx-auto flex w-fit min-w-[min(100%,clamp(180px,45cqi,240px))] max-w-[min(100%,clamp(220px,68cqi,480px))] flex-col overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-[#0D1017]">
+        <div
+          className={`relative flex items-center justify-center ${
+            status === "loading" ? "min-h-32" : ""
+          }`.trim()}
+        >
           {status === "loading" && (
             <div
               aria-label="Đang tải hình ảnh…"
@@ -135,7 +139,7 @@ function InnerImageCard({
             onLoad={() => setStatus("loaded")}
             onError={() => setStatus("error")}
             onClick={() => status === "loaded" && setIsLightboxOpen(true)}
-            className={`max-h-72 @[640px]/sidebar:max-h-[420px] w-full object-contain transition-opacity duration-200 motion-reduce:transition-none ${
+            className={`max-h-64 @[560px]/sidebar:max-h-80 @[800px]/sidebar:max-h-[380px] w-auto h-auto max-w-full object-contain transition-opacity duration-200 motion-reduce:transition-none ${
               status === "loaded"
                 ? "cursor-zoom-in opacity-100"
                 : "opacity-0"
@@ -167,14 +171,20 @@ function InnerImageCard({
         </div>
 
         {caption || (sourceKind === "web" && sourceUrl) || sourceKind === "generated" ? (
-          <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EEFF]/75 dark:border-white/[0.06] px-3 py-1.5 text-[11px] leading-snug text-[#5E5C6E] dark:text-[#9DA3AF]">
-            <span className="min-w-0 line-clamp-2 break-words">{caption}</span>
+          <figcaption
+            className={`flex w-0 min-w-full gap-1.5 border-t border-[#E5EEFF]/75 dark:border-white/[0.06] px-3 py-1.5 text-[11px] leading-snug text-[#5E5C6E] dark:text-[#9DA3AF] ${
+              sourceKind === "web" && sourceUrl
+                ? "flex-col @[420px]/sidebar:flex-row @[420px]/sidebar:items-center @[420px]/sidebar:justify-between @[420px]/sidebar:gap-2"
+                : "flex-row items-center justify-between gap-2"
+            }`}
+          >
+            <span className="min-w-0 flex-1 line-clamp-2 break-words">{caption}</span>
             {sourceKind === "web" && sourceUrl ? (
               <a
                 href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 font-medium text-[#4F46E5] dark:text-[#A5B4FC] hover:underline"
+                className="inline-flex shrink-0 self-start @[420px]/sidebar:self-auto items-center gap-1 font-medium text-[#4F46E5] dark:text-[#A5B4FC] hover:underline"
               >
                 <ExternalLink aria-hidden="true" className="h-2.5 w-2.5" />
                 <span>{sourceDomain || "Nguồn web"}</span>

@@ -278,10 +278,10 @@ export function MermaidDiagramBlock({
               }
             : undefined
         }
-        className={`overflow-auto overscroll-contain p-4 ${
+        className={`overflow-auto overscroll-contain p-4 flex ${
           inModal
-            ? "min-h-0 flex-1 cursor-grab active:cursor-grabbing flex items-start justify-center"
-            : "max-h-96"
+            ? "min-h-0 flex-1 cursor-grab active:cursor-grabbing items-start"
+            : "max-h-96 items-start"
         }`}
       >
         <div
@@ -291,8 +291,8 @@ export function MermaidDiagramBlock({
           }}
           className={
             inModal
-              ? "inline-block min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:h-auto [&_svg]:max-w-none"
-              : "inline-block min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:max-w-full [&_svg]:h-auto"
+              ? "mx-auto shrink-0 min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-none"
+              : "mx-auto shrink-0 min-w-fit transition-transform duration-150 motion-reduce:transition-none [&_svg]:mx-auto [&_svg]:max-w-full [&_svg]:h-auto"
           }
           dangerouslySetInnerHTML={{
             __html: hasCurrentSvg ? (renderResult.svg ?? "") : effectiveSvg,
@@ -304,7 +304,7 @@ export function MermaidDiagramBlock({
 
   return (
     <>
-      <div className="my-3 overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#12151C]">
+      <div className="my-3 mx-auto w-full overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#12151C]">
         {/* Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EEFF]/80 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.03] px-3 py-1.5 select-none">
           <div className="flex min-w-0 items-center gap-1.5">

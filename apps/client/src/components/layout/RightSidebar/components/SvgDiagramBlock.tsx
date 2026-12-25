@@ -134,7 +134,7 @@ export const SvgDiagramBlock = React.memo(function SvgDiagramBlock({
 
     return (
       <div
-        className={`overflow-auto overscroll-contain p-4 flex items-center justify-center ${
+        className={`overflow-auto overscroll-contain p-4 flex ${
           inModal ? "min-h-0 flex-1" : "max-h-96"
         }`}
       >
@@ -143,7 +143,7 @@ export const SvgDiagramBlock = React.memo(function SvgDiagramBlock({
             transform: `scale(${zoom})`,
             transformOrigin: "center top",
           }}
-          className={`block w-full transition-transform duration-150 motion-reduce:transition-none [&_svg]:block [&_svg]:mx-auto [&_svg]:w-full [&_svg]:h-auto ${
+          className={`m-auto block w-full transition-transform duration-150 motion-reduce:transition-none [&_svg]:block [&_svg]:mx-auto [&_svg]:w-full [&_svg]:h-auto ${
             inModal ? "[&_svg]:max-h-[75dvh]" : "[&_svg]:max-h-88"
           }`}
           dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
@@ -154,7 +154,7 @@ export const SvgDiagramBlock = React.memo(function SvgDiagramBlock({
 
   return (
     <>
-      <div className="my-3 overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#12151C]">
+      <div className="my-3 mx-auto w-full overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#12151C]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EEFF]/80 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.03] px-3 py-1.5 select-none">
           <div className="flex min-w-0 items-center gap-1.5">
             <Shapes

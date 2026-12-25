@@ -132,7 +132,7 @@ export const SandboxedHtmlBlock = React.memo(function SandboxedHtmlBlock({
 
   return (
     <>
-      <div className="my-3 overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#12151C]">
+      <div className="my-3 mx-auto w-full overflow-hidden rounded-2xl border border-[#E5EEFF] dark:border-white/[0.1] bg-white dark:bg-[#12151C]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EEFF]/80 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.03] px-3 py-1.5 select-none">
           <div className="flex min-w-0 items-center gap-1.5">
             <Play
@@ -235,7 +235,7 @@ export const SandboxedHtmlBlock = React.memo(function SandboxedHtmlBlock({
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
             style={{ height: `${frameHeight}px` }}
-            className="w-full border-0 bg-white dark:bg-[#0D1017]"
+            className="mx-auto block w-full border-0 bg-white dark:bg-[#0D1017]"
           />
         )}
       </div>

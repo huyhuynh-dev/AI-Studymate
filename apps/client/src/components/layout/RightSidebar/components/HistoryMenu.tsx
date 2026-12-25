@@ -30,6 +30,8 @@ interface HistoryMenuProps {
   hideTriggerOnNarrow?: boolean;
   /** Ẩn hoàn toàn nút kích hoạt trên header (dùng ở Fullscreen đã có cột lịch sử trái) */
   hideTrigger?: boolean;
+  /** Dùng kích thước nhỏ gọn hơn khi đặt trong Header thu gọn */
+  compact?: boolean;
 }
 
 interface HistoryMenuPosition {
@@ -50,6 +52,7 @@ export function HistoryMenu({
   onDelete,
   hideTriggerOnNarrow = false,
   hideTrigger = false,
+  compact = false,
 }: HistoryMenuProps) {
   const {
     activePopover,
@@ -171,6 +174,7 @@ export function HistoryMenu({
         >
           <IconButton
             label="Lịch sử trò chuyện"
+            size={compact ? "sm" : "md"}
             isActive={isOpen}
             aria-haspopup="menu"
             aria-expanded={isOpen}
@@ -183,7 +187,10 @@ export function HistoryMenu({
               }
             }}
           >
-            <History aria-hidden="true" className="h-4 w-4" />
+            <History
+              aria-hidden="true"
+              className={compact ? "h-3.5 w-3.5" : "h-4 w-4"}
+            />
           </IconButton>
         </span>
       )}
