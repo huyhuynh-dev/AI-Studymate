@@ -89,7 +89,7 @@ export function createSearchInternetTool(
 ) {
   return tool({
     description:
-      'Search the public Internet via Tavily Search API for factual information, academic papers, technical docs, or recent developments not covered in the user’s workspace documents. NEVER use this for private user data, grades, unpublished internal coursework, or searching the student\'s own StudyMate notes/decks/quizzes/past conversations (use searchWorkspaceResources instead). Returns snippets with web citation IDs [wX].',
+      'Search the public Internet via Tavily Search API for factual information, academic papers, technical docs, or recent developments not covered in the user’s workspace documents. Also searches for embeddable public web images, diagrams, flowcharts, and illustrations ([webimgX]) when includeImages is set to true. NEVER use this for private user data, grades, unpublished internal coursework, or searching the student\'s own StudyMate notes/decks/quizzes/past conversations (use searchWorkspaceResources instead). Returns snippets with web citation IDs [wX] and optional [webimgX] image references.',
     inputSchema: searchInternetInputSchema,
     execute: async (input, { toolCallId }): Promise<SearchInternetToolOutput> => {
       console.log(

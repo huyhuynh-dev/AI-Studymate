@@ -258,10 +258,11 @@ const SIMPLE_QA_ALLOWED_TOOLS = new Set([
   'getQuizContent',
   'getDeckCards',
   'searchWorkspaceResources',
+  'searchInternet',
 ]);
 
 const WEB_SEARCH_MEDIA_INTENT_REGEX =
-  /(?:https?:\/\/|tìm\s+(?:kiếm\s+)?(?:thông\s+tin|tài\s+liệu|nội\s+dung|hình(?:\s+ảnh)?|ảnh)(?:\s+[^.?!]{0,40})?\s+(?:trên|từ|ở)\s+(?:mạng|internet|web)|tra\s+cứu\s+(?:trên\s+)?(?:internet|web|mạng)|tìm\s+(?:kiếm\s+)?(?:hình(?:\s+ảnh)?|ảnh)(?:\s+minh\s+họa)?|includeimages|search\s+(?:the\s+)?(?:web|internet)|web\s+images?)/iu;
+  /(?:https?:\/\/|(?:tìm|kiếm|tra|xem)(?:\s+[^.?!]{0,40})?\s+(?:trên|từ|ở|ngoài)\s+(?:mạng|internet|web|google|online)|(?:tìm|kiếm|tra)\s+(?:kiếm\s+)?(?:thêm\s+)?(?:(?:một|vài|các|\d+)\s+)?(?:hình(?:\s+ảnh)?|ảnh|sơ\s+đồ|biểu\s+đồ|lưu\s+đồ|diagram|flowchart)(?:\s+(?:minh\s+họa|trên|từ|ở|online|web|internet|mạng))?|include[\s_]?images?|search\s+(?:the\s+)?(?:web|internet|google)|web\s+(?:images?|diagrams?))/iu;
 
 const AI_IMAGE_GENERATION_INTENT_REGEX =
   /(?:(?:tạo|sinh|vẽ)(?:\s+(?:giúp|cho)(?:\s+(?:mình|tôi|em|bạn))?)?(?:\s+(?:\d+|một|vài))?(?:\s+(?:bức|tấm))?\s+(?:hình(?:\s+ảnh)?|ảnh)(?:\s+(?:minh\s+họa|mới|bằng\s+ai))?|generate\s+(?:an?\s+)?(?:new\s+)?(?:ai\s+)?(?:illustration|image|picture)|create\s+(?:an?\s+)?(?:illustration|image))/iu;
@@ -331,7 +332,7 @@ export function classifyChatTurnIntent(params: {
 
 /**
  * Contextual Tool Scoping (Poka-yoke Tool Budget < 20):
- * - Chế độ thường + `simple_qa`: chỉ giữ 6 read tools Q&A (ẩn `askUserQuestion` & mutation/web tools).
+ * - Chế độ thường + `simple_qa`: giữ 7 read tools Q&A + `searchInternet` (ẩn `askUserQuestion` & mutation tools).
  * - Chế độ thường + `complex_agentic`: giữ tối đa 16 tools (ẩn `askUserQuestion` để không ngắt luồng Q&A).
  * - Chế độ thường mặc định / `artifact_mutation`: giữ tối đa 17 tools (< 20).
  * - Chế độ Word (mở .docx): nếu tin nhắn nhắc Flashcard/Quiz -> giữ nhóm Flashcard/Quiz và ẩn superdoc_api_search/call (<= 19);
