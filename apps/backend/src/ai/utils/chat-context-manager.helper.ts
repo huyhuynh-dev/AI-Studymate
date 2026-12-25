@@ -2,6 +2,7 @@ import type { ModelMessage, UIMessage } from 'ai';
 import { toSearchChunksLightweightOutput } from '../tools/definitions/documents/search-document-chunks.tool.js';
 import { toSectionOrPagesLightweightOutput } from '../tools/definitions/documents/get-document-section-or-pages.tool.js';
 import { toFullContentLightweightOutput } from '../tools/definitions/documents/get-documents-full-content.tool.js';
+import { toInspectDocumentImageLightweightOutput } from '../tools/definitions/documents/inspect-document-image.tool.js';
 import { toNoteContentLightweightOutput } from '../tools/definitions/summaries/get-note-content.tool.js';
 import { toQuizContentLightweightOutput } from '../tools/definitions/quiz/get-quiz-content.tool.js';
 import { toDeckCardsLightweightOutput } from '../tools/definitions/flashcards/get-deck-cards.tool.js';
@@ -26,6 +27,7 @@ export const CLEARABLE_HEAVY_TOOLS = new Set<string>([
   'searchDocumentChunks',
   'getDocumentSectionOrPages',
   'getDocumentsFullContent',
+  'inspectDocumentImage',
   'getNoteContent',
   'getQuizContent',
   'getDeckCards',
@@ -107,6 +109,13 @@ export function formatClearedToolSummary(
       const lw = toFullContentLightweightOutput(rawOutput as any);
       const total = getNumberField(lw, 'totalDocuments') ?? 0;
       return `[Cleared older tool result] getDocumentsFullContent: read ${total} documents. Call document tools again if exact passages are needed.`;
+    }
+
+    case 'inspectDocumentImage': {
+      const lw = toInspectDocumentImageLightweightOutput(rawOutput as any);
+      const imageRef = getStringField(lw, 'imageRef') ?? getStringField(safeInput, 'imageRef') ?? 'image';
+      const summary = getStringField(lw, 'summary') ?? '';
+      return `[Cleared older tool result] inspectDocumentImage(${imageRef}): ${summary.slice(0, 140)}. Call inspectDocumentImage again if pixel-level details are needed.`;
     }
 
     case 'getNoteContent': {

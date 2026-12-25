@@ -61,6 +61,12 @@ export const FEATURE_MAP: Record<AiFeatureKey, FeatureRuntimeConfig> = {
     temperature: 0.1,
     maxRetries: 2,
   },
+  VISION_INSPECT: {
+    profile: 'VISION',
+    temperature: 0.1,
+    maxRetries: 1,
+    maxOutputTokens: 1024,
+  },
   QUERY_DECOMPOSE: {
     profile: 'FAST',
     temperature: 0.1,

@@ -8,7 +8,10 @@ import {
 import { createIdGenerator, type UIMessage } from 'ai';
 import { ChatAgentRepoService } from '../repo/chat-agent-repo/chat-agent-repo.service.js';
 import { DocumentsRepoService } from '../repo/documents-repo/documents-repo.service.js';
+import { DocumentAssetsRepoService } from '../repo/document-assets-repo/document-assets-repo.service.js';
 import { ChatAgentAiService } from '../ai/chat-agent-ai.service.js';
+import { VisionService } from '../ai/vision.service.js';
+import { DocumentsService } from '../documents/documents.service.js';
 import { RetrievalService } from '../documents/services/retrieval.service.js';
 import {
   SuperDocRuntimeService,
@@ -32,7 +35,12 @@ import {
   type ServerStreamUpdateBuffer,
 } from '../documents/services/superdoc-server-text-stream.js';
 import { SuperDocCollaborationService } from '../documents/collaboration/superdoc-collaboration.service.js';
-import type { SuperDocStreamTextLiveHandlers } from '../ai/tools/types.js';
+import type {
+  DocumentImageAssetItem,
+  InspectDocumentImageToolInput,
+  InspectDocumentImageToolOutput,
+  SuperDocStreamTextLiveHandlers,
+} from '../ai/tools/types.js';
 import { SummariesService } from '../summaries/summaries.service.js';
 import { FlashcardAiManageService } from '../deck-flashcard/flashcard-ai-manage.service.js';
 import { QuizService } from '../quiz/quiz.service.js';
@@ -128,6 +136,10 @@ export function resolveChatConfig(
   };
 }
 
+const MAX_INSPECT_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class ChatAgentService {
   constructor(
@@ -146,7 +158,114 @@ export class ChatAgentService {
     @Optional() private readonly agentActionAuditService?: AgentActionAuditService,
     @Optional() private readonly workspaceMutationService?: WorkspaceMutationService,
     @Optional() private readonly transcriptionAiService?: TranscriptionAiService,
+    @Optional() private readonly documentAssetsRepo?: DocumentAssetsRepoService,
+    @Optional() private readonly documentsService?: DocumentsService,
+    @Optional() private readonly visionService?: VisionService,
   ) {}
+
+  private async handleInspectDocumentImage(
+    userId: string,
+    conversationId: string,
+    input: InspectDocumentImageToolInput,
+    resolvedAsset: DocumentImageAssetItem | undefined,
+    abortSignal?: AbortSignal,
+  ): Promise<InspectDocumentImageToolOutput> {
+    if (
+      !this.documentAssetsRepo ||
+      !this.documentsService ||
+      !this.visionService
+    ) {
+      return {
+        found: false,
+        imageRef: input.imageRef,
+        question: input.question,
+        message: 'Tính năng đọc trực tiếp hình ảnh chưa được kích hoạt.',
+      };
+    }
+
+    const candidateAssetId =
+      resolvedAsset?.assetId ||
+      (UUID_REGEX.test(input.imageRef.trim()) ? input.imageRef.trim() : '');
+    if (!candidateAssetId) {
+      return {
+        found: false,
+        imageRef: input.imageRef,
+        question: input.question,
+        message: `Không tìm thấy mã hình ảnh "${input.imageRef}" trong ngữ cảnh lượt này. Hãy tra cứu tài liệu trước để lấy mã [imgX].`,
+      };
+    }
+
+    const assetRecord = await this.documentAssetsRepo.findAssetWithDocumentById(
+      candidateAssetId,
+      userId,
+    );
+    if (
+      !assetRecord ||
+      assetRecord.document.conversation_id !== conversationId
+    ) {
+      return {
+        found: false,
+        imageRef: input.imageRef,
+        question: input.question,
+        message:
+          'Không tìm thấy hình ảnh trong phiên học hiện tại hoặc bạn không có quyền truy cập.',
+      };
+    }
+
+    const { buffer, contentType } =
+      await this.documentsService.getDocumentAssetBinary(
+        userId,
+        assetRecord.id,
+      );
+
+    if (buffer.byteLength > MAX_INSPECT_IMAGE_BYTES) {
+      return {
+        found: false,
+        imageRef: input.imageRef,
+        assetId: assetRecord.id,
+        question: input.question,
+        message:
+          'Hình ảnh vượt quá giới hạn 10 MB để đọc trực tiếp bằng Vision AI. Vui lòng dựa trên mô tả văn bản sẵn có.',
+      };
+    }
+
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      return {
+        found: false,
+        imageRef: input.imageRef,
+        assetId: assetRecord.id,
+        question: input.question,
+        message: `Định dạng tệp (${contentType}) không phải hình ảnh hợp lệ.`,
+      };
+    }
+
+    const visionRes = await this.visionService.inspectImageForQuestion({
+      imageBuffer: buffer,
+      mimeType: contentType,
+      question: input.question,
+      caption: assetRecord.caption,
+      existingDescription: assetRecord.vlm_description,
+      fileName: assetRecord.document.file_name,
+      pageNo: assetRecord.page_no,
+      assetType: assetRecord.asset_type,
+      abortSignal,
+      timeoutMs: 25_000,
+    });
+
+    return {
+      found: true,
+      imageRef: resolvedAsset?.imageRef || input.imageRef,
+      assetId: assetRecord.id,
+      documentId: assetRecord.document_id,
+      fileName: assetRecord.document.file_name,
+      pageNo: assetRecord.page_no,
+      assetType: assetRecord.asset_type,
+      caption: assetRecord.caption,
+      question: input.question,
+      answer: visionRes.answer,
+      previewUrl: `/api/proxy/documents/assets/${assetRecord.id}`,
+    };
+  }
 
   async transcribeAudio(
     _userId: string,
@@ -358,6 +477,10 @@ export class ChatAgentService {
             tracker && typeof tracker.getAllCitations === 'function'
               ? tracker.getAllCitations()
               : [];
+          const assets =
+            tracker && typeof tracker.getAllImageAssets === 'function'
+              ? tracker.getAllImageAssets()
+              : [];
           const rawUsage = part?.totalUsage ?? part?.usage;
           const promptTokens = Number(
             rawUsage?.inputTokens ?? rawUsage?.promptTokens ?? 0,
@@ -372,9 +495,10 @@ export class ChatAgentService {
               ? { promptTokens, completionTokens }
               : undefined;
 
-          if (citations.length > 0 || usage) {
+          if (citations.length > 0 || assets.length > 0 || usage) {
             return {
               ...(citations.length > 0 ? { citations } : {}),
+              ...(assets.length > 0 ? { assets } : {}),
               ...(usage ? { usage } : {}),
             };
           }
@@ -405,16 +529,21 @@ export class ChatAgentService {
             tracker && typeof tracker.getAllCitations === 'function'
               ? tracker.getAllCitations()
               : [];
+          const assets =
+            tracker && typeof tracker.getAllImageAssets === 'function'
+              ? tracker.getAllImageAssets()
+              : [];
 
-          if (citations.length > 0) {
+          if (citations.length > 0 || assets.length > 0) {
             (responseMessage as any).metadata = {
               ...((responseMessage as any).metadata),
-              citations,
+              ...(citations.length > 0 ? { citations } : {}),
+              ...(assets.length > 0 ? { assets } : {}),
             };
           }
 
           console.log(
-            `[ChatAgentService] toUIMessageStream onFinish -> Lưu tin nhắn AI: id=${responseMessage.id}, partsCount=${responseMessage.parts.length}, sourceChunks=${sourceChunkIds.length}, citations=${citations.length}`,
+            `[ChatAgentService] toUIMessageStream onFinish -> Lưu tin nhắn AI: id=${responseMessage.id}, partsCount=${responseMessage.parts.length}, sourceChunks=${sourceChunkIds.length}, citations=${citations.length}, assets=${assets.length}`,
           );
           await this.saveUIMessage(
             chatSessionId,
@@ -487,12 +616,23 @@ export class ChatAgentService {
       `[ChatAgentService] executeAiChatStream: session=${chatSessionId}, model=${config.modelName}, temp=${config.temperature}, maxTokens=${config.maxOutputTokens}, topK=${config.topK}`,
     );
 
-    const availableDocuments = ragContext
-      ? await this.retrievalService.getAvailableDocumentsCatalog(
-          ragContext.userId,
-          ragContext.conversationId,
-        )
-      : undefined;
+    const [availableDocuments, hasDocumentAssets] = ragContext
+      ? await Promise.all([
+          this.retrievalService.getAvailableDocumentsCatalog(
+            ragContext.userId,
+            ragContext.conversationId,
+          ),
+          this.documentAssetsRepo &&
+          typeof this.documentAssetsRepo.hasAssetsInConversation === 'function'
+            ? this.documentAssetsRepo
+                .hasAssetsInConversation(
+                  ragContext.conversationId,
+                  ragContext.userId,
+                )
+                .catch(() => false)
+            : Promise.resolve(false),
+        ])
+      : [undefined, false];
 
     const workspaceContext =
       ragContext && this.workspaceContextHydrator
@@ -1282,6 +1422,21 @@ export class ChatAgentService {
                 headingKeyword: input.headingKeyword,
               });
             },
+            ...(hasDocumentAssets &&
+            this.documentAssetsRepo &&
+            this.documentsService &&
+            this.visionService
+              ? {
+                  onInspectDocumentImage: (input, resolvedAsset, signal) =>
+                    this.handleInspectDocumentImage(
+                      ragContext.userId,
+                      ragContext.conversationId,
+                      input,
+                      resolvedAsset,
+                      signal,
+                    ),
+                }
+              : {}),
             onGetDocumentsFullContent: async ({
               documentIds,
               fetchAllDocuments,

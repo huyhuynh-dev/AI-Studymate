@@ -6,6 +6,10 @@ import type {
   GetDocumentSectionOrPagesToolOutput,
   ToolCallTracker,
 } from '../../types.js';
+import {
+  allocateChunkImages,
+  formatChunkImagesForModel,
+} from './format-chunk-images.helper.js';
 
 export const getDocumentSectionOrPagesInputSchema = z.object({
   documentId: z
@@ -90,6 +94,14 @@ export function createGetDocumentSectionOrPagesTool(
           });
         }
 
+        const imageAssets = allocateChunkImages({
+          assets: chunk.assets,
+          documentId: chunk.documentId,
+          fileName: chunk.fileName,
+          citationId,
+          tracker,
+        });
+
         return {
           citationId,
           chunkId: chunk.id,
@@ -100,6 +112,7 @@ export function createGetDocumentSectionOrPagesTool(
           content: chunk.content,
           previewSnippet: chunk.content ? chunk.content.slice(0, 200) : '',
           ...(chunk.textAnchor ? { textAnchor: chunk.textAnchor } : {}),
+          ...(imageAssets.length > 0 ? { imageAssets } : {}),
         };
       });
 
@@ -160,7 +173,7 @@ export function createGetDocumentSectionOrPagesTool(
             output.isWebHtml && output.sourceDomain
               ? ` | Nguồn Web: ${output.sourceDomain}${output.sourceUrl ? ` (${output.sourceUrl})` : ''}`
               : '';
-          return `[Dẫn chứng [${chunk.citationId}] | Tài liệu: "${output.fileName}"${webSourceLabel} | ${locationLabel}${headingLabel}]\n${chunk.content}`;
+          return `[Dẫn chứng [${chunk.citationId}] | Tài liệu: "${output.fileName}"${webSourceLabel} | ${locationLabel}${headingLabel}]\n${chunk.content}${formatChunkImagesForModel(chunk.imageAssets)}`;
         })
         .join('\n\n---\n\n');
 

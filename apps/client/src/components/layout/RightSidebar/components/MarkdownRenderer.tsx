@@ -10,6 +10,10 @@ import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import { Check, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
 import type { CitationItem } from "@/lib/citation-parser";
+import {
+  formatAssetCaptionWithPage,
+  type DocumentImageAssetMeta,
+} from "../utils/chat-asset.helper";
 import { ChatImageViewer } from "./ChatImageViewer";
 import { CitationBadge } from "./CitationBadge";
 import { ExpandableTableBlock } from "./ExpandableTableBlock";
@@ -83,10 +87,12 @@ function CodeBlock({ language, value }: CodeBlockProps) {
 export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   content,
   citationMap,
+  assetsByUrl,
   isStreaming = false,
 }: {
   content: string;
   citationMap?: Map<string, CitationItem>;
+  assetsByUrl?: Map<string, DocumentImageAssetMeta>;
   isStreaming?: boolean;
 }) {
   return (
@@ -111,13 +117,21 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
               {children}
             </td>
           ),
-          img: ({ src, alt, title }) => (
-            <ChatImageViewer
-              src={typeof src === "string" ? src : ""}
-              alt={alt}
-              title={title}
-            />
-          ),
+          img: ({ src, alt, title }) => {
+            const safeSrc = typeof src === "string" ? src : "";
+            const matchedAsset = safeSrc ? assetsByUrl?.get(safeSrc) : undefined;
+            const resolvedCaption = matchedAsset
+              ? formatAssetCaptionWithPage(title || alt, matchedAsset)
+              : title || alt;
+            return (
+              <ChatImageViewer
+                src={safeSrc}
+                alt={alt || matchedAsset?.caption || undefined}
+                title={title}
+                caption={resolvedCaption || undefined}
+              />
+            );
+          },
           code: ({ className, children, ...props }) => {
             const match = /language-([^\s]+)/.exec(className || "");
             const lang = match?.[1]?.toLowerCase();

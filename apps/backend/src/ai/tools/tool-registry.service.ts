@@ -8,6 +8,7 @@ import type {
   ChatSessionToolCallbacks,
   CitationItem,
   DocumentCitationItem,
+  DocumentImageAssetItem,
   ToolCallTracker,
   WebCitationItem,
 } from './types.js';
@@ -24,6 +25,8 @@ import {
   createGetDocumentsFullContentTool,
   getDocumentsFullContentInputSchema,
   getConversationDocumentsMetadataInputSchema,
+  createInspectDocumentImageTool,
+  inspectDocumentImageInputSchema,
 } from './definitions/documents/index.js';
 import {
   createCreateDocumentSummaryTool,
@@ -97,6 +100,12 @@ export class ChatSessionToolTracker implements ToolCallTracker {
   // Turn-scoped citation counter & registry cho Web (w1, w2...)
   private webCitationCounter = 0;
   private readonly webCitationsByUrl = new Map<string, WebCitationItem>();
+
+  // Turn-scoped image asset counter & registry (img1, img2...)
+  private imageAssetCounter = 0;
+  private readonly imageAssetsByAssetId = new Map<string, DocumentImageAssetItem>();
+  private readonly imageAssetsByRef = new Map<string, DocumentImageAssetItem>();
+  private imageInspectionCount = 0;
 
   recordChunkId(chunkId: string): void {
     if (chunkId) {
@@ -229,6 +238,61 @@ export class ChatSessionToolTracker implements ToolCallTracker {
   getCollectedChunkIds(): Set<string> {
     return this.collectedChunkIds;
   }
+
+  allocateImageAsset(
+    asset: Omit<DocumentImageAssetItem, 'imageRef' | 'previewUrl'> & {
+      previewUrl?: string;
+    },
+  ): DocumentImageAssetItem {
+    const existing = this.imageAssetsByAssetId.get(asset.assetId);
+    if (existing) {
+      if (!existing.caption && asset.caption) {
+        existing.caption = asset.caption;
+      }
+      if (!existing.citationId && asset.citationId) {
+        existing.citationId = asset.citationId;
+      }
+      if (!existing.hasVlmDescription && asset.hasVlmDescription) {
+        existing.hasVlmDescription = true;
+      }
+      return existing;
+    }
+
+    this.imageAssetCounter += 1;
+    const imageRef = `img${this.imageAssetCounter}`;
+    const item: DocumentImageAssetItem = {
+      ...asset,
+      imageRef,
+      previewUrl:
+        asset.previewUrl || `/api/proxy/documents/assets/${asset.assetId}`,
+    };
+
+    this.imageAssetsByAssetId.set(asset.assetId, item);
+    this.imageAssetsByRef.set(imageRef.toLowerCase(), item);
+    return item;
+  }
+
+  getImageAsset(imageRefOrAssetId: string): DocumentImageAssetItem | undefined {
+    const trimmed = imageRefOrAssetId.trim();
+    if (!trimmed) return undefined;
+    return (
+      this.imageAssetsByRef.get(trimmed.toLowerCase()) ??
+      this.imageAssetsByAssetId.get(trimmed)
+    );
+  }
+
+  getAllImageAssets(): DocumentImageAssetItem[] {
+    return Array.from(this.imageAssetsByRef.values());
+  }
+
+  recordImageInspection(): number {
+    this.imageInspectionCount += 1;
+    return this.imageInspectionCount;
+  }
+
+  getImageInspectionCount(): number {
+    return this.imageInspectionCount;
+  }
 }
 
 export type BlocknoteToolDefinitions = Parameters<
@@ -262,6 +326,11 @@ export class ToolRegistryService {
       getConversationDocumentsMetadata: tool({
         description: 'Lấy thông tin metadata tài liệu trong cuộc trò chuyện',
         inputSchema: getConversationDocumentsMetadataInputSchema,
+      }),
+      inspectDocumentImage: tool({
+        description:
+          'Đọc trực tiếp hình ảnh trong tài liệu bằng Vision AI khi mô tả văn bản chưa đủ chi tiết',
+        inputSchema: inspectDocumentImageInputSchema,
       }),
       createDocumentSummary: tool({
         description: 'Khởi tạo bản tóm tắt tài liệu',
@@ -384,6 +453,13 @@ export class ToolRegistryService {
     } else if (callbacks?.onGetDocumentsFullContent) {
       tools.getDocumentsFullContent = createGetDocumentsFullContentTool(
         callbacks.onGetDocumentsFullContent,
+        tracker,
+      );
+    }
+
+    if (callbacks?.onInspectDocumentImage) {
+      tools.inspectDocumentImage = createInspectDocumentImageTool(
+        callbacks.onInspectDocumentImage,
         tracker,
       );
     }

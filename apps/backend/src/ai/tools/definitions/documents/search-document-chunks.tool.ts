@@ -11,6 +11,10 @@ import type {
   SearchDocumentChunksToolOutput,
   ToolCallTracker,
 } from '../../types.js';
+import {
+  allocateChunkImages,
+  formatChunkImagesForModel,
+} from './format-chunk-images.helper.js';
 
 export const searchDocumentChunksInputSchema = z.object({
   semanticQuery: z
@@ -227,6 +231,14 @@ export function createSearchDocumentChunksTool(
           });
         }
 
+        const imageAssets = allocateChunkImages({
+          assets: c.assets,
+          documentId: c.documentId,
+          fileName: c.fileName,
+          citationId,
+          tracker,
+        });
+
         return {
           citationId,
           rank: idx + 1,
@@ -240,6 +252,7 @@ export function createSearchDocumentChunksTool(
           content: c.content,
           previewSnippet: c.content ? c.content.slice(0, 200) : '',
           ...(c.textAnchor ? { textAnchor: c.textAnchor } : {}),
+          ...(imageAssets.length > 0 ? { imageAssets } : {}),
           neighbors: c.neighbors,
           rrfScore: roundedRrfScore,
           rerankScore,
@@ -347,6 +360,8 @@ export function createSearchDocumentChunksTool(
               : '';
             textBlock += `\n<<< [Ngữ cảnh sau liền kề #${nextNeighbor.chunkIndex}${nextScope}]:\n${nextNeighbor.content}\n>>>`;
           }
+
+          textBlock += formatChunkImagesForModel(chunk.imageAssets);
 
           return textBlock;
         })

@@ -47,6 +47,46 @@ export interface WebCitationItem {
 
 export type CitationItem = DocumentCitationItem | WebCitationItem;
 
+export interface DocumentImageAssetItem {
+  imageRef: string; // "img1", "img2", ...
+  assetId: string;
+  documentId: string;
+  fileName: string;
+  assetType: string;
+  pageNo?: number | null;
+  caption?: string | null;
+  hasVlmDescription: boolean;
+  citationId?: string;
+  previewUrl: string; // "/api/proxy/documents/assets/<assetId>"
+}
+
+export interface InspectDocumentImageToolInput {
+  imageRef: string;
+  question: string;
+}
+
+export interface InspectDocumentImageToolOutput {
+  found: boolean;
+  imageRef: string;
+  assetId?: string;
+  documentId?: string;
+  fileName?: string;
+  pageNo?: number | null;
+  assetType?: string;
+  caption?: string | null;
+  question: string;
+  answer?: string;
+  previewUrl?: string;
+  message?: string;
+  limitReached?: boolean;
+}
+
+export type InspectDocumentImageCallback = (
+  input: InspectDocumentImageToolInput,
+  resolvedAsset: DocumentImageAssetItem | undefined,
+  abortSignal?: AbortSignal,
+) => Promise<InspectDocumentImageToolOutput>;
+
 // ── Tool 1: searchDocumentChunks ──
 export interface SearchDocumentChunksToolInput {
   semanticQuery: string;
@@ -92,6 +132,7 @@ export interface SearchDocumentChunksToolOutput {
     bboxes?: unknown;
     textAnchor?: TextCitationAnchor;
     assets?: unknown[];
+    imageAssets?: DocumentImageAssetItem[];
     neighbors?: {
       prev?: { chunkIndex: number; content: string; pageNumbers: number[] } | null;
       next?: { chunkIndex: number; content: string; pageNumbers: number[] } | null;
@@ -146,6 +187,7 @@ export interface GetDocumentSectionOrPagesToolOutput {
     bboxes?: unknown;
     textAnchor?: TextCitationAnchor;
     assets?: unknown[];
+    imageAssets?: DocumentImageAssetItem[];
   }>;
 }
 
@@ -946,6 +988,7 @@ export type ChatAgentToolName =
   | 'getDocumentSectionOrPages'
   | 'getDocumentsFullContent'
   | 'getConversationDocumentsMetadata'
+  | 'inspectDocumentImage'
   | 'askUserQuestion'
   | 'createDocumentSummary'
   | 'createFlashcards'
@@ -979,6 +1022,15 @@ export interface ToolCallTracker {
   ): string;
   getAllCitations(): CitationItem[];
   getCitation(citationId: string): CitationItem | undefined;
+  allocateImageAsset?(
+    asset: Omit<DocumentImageAssetItem, 'imageRef' | 'previewUrl'> & {
+      previewUrl?: string;
+    },
+  ): DocumentImageAssetItem;
+  getImageAsset?(imageRefOrAssetId: string): DocumentImageAssetItem | undefined;
+  getAllImageAssets?(): DocumentImageAssetItem[];
+  recordImageInspection?(imageRefOrAssetId: string): number;
+  getImageInspectionCount?(): number;
   recordOutput(
     toolCallId: string,
     toolName: ChatAgentToolName,
@@ -999,6 +1051,7 @@ export interface ChatSessionToolCallbacks {
   onGetDocumentSectionOrPages?: GetDocumentSectionOrPagesCallback;
   onGetDocumentsFullContent?: GetDocumentsFullContentCallback;
   onGetDocumentsMetadata?: GetConversationDocumentsMetadataCallback;
+  onInspectDocumentImage?: InspectDocumentImageCallback;
   onCreateDocumentSummary?: CreateDocumentSummaryCallback;
   onCreateFlashcards?: CreateFlashcardsCallback;
   onCreateQuiz?: CreateQuizCallback;

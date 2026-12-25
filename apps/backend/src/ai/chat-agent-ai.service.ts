@@ -60,6 +60,7 @@ import {
   type DocumentMetadataItem,
   type GetConversationDocumentsMetadataToolOutput,
   type GetConversationDocumentsMetadataCallback,
+  type InspectDocumentImageCallback,
   type AskUserQuestionItem,
   type AskUserQuestionToolInput,
   type CreateDocumentSummaryToolInput,
@@ -126,6 +127,7 @@ export {
   type DocumentMetadataItem,
   type GetConversationDocumentsMetadataToolOutput,
   type GetConversationDocumentsMetadataCallback,
+  type InspectDocumentImageCallback,
   type AskUserQuestionItem,
   type AskUserQuestionToolInput,
   type CreateDocumentSummaryToolInput,
@@ -350,6 +352,7 @@ export class ChatAgentAiService {
       onGetDocumentSectionOrPages?: GetDocumentSectionOrPagesCallback;
       onGetDocumentsFullContent?: GetDocumentsFullContentCallback;
       onGetDocumentsMetadata?: GetConversationDocumentsMetadataCallback;
+      onInspectDocumentImage?: InspectDocumentImageCallback;
       onCreateDocumentSummary?: CreateDocumentSummaryCallback;
       onCreateFlashcards?: CreateFlashcardsCallback;
       onCreateQuiz?: CreateQuizCallback;

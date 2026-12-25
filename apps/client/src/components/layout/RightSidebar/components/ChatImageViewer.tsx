@@ -121,6 +121,8 @@ function InnerImageCard({
           <img
             src={src}
             alt={alt || caption || "Hình minh họa từ StudyMate AI"}
+            loading="lazy"
+            decoding="async"
             onLoad={() => setStatus("loaded")}
             onError={() => setStatus("error")}
             onClick={() => status === "loaded" && setIsLightboxOpen(true)}

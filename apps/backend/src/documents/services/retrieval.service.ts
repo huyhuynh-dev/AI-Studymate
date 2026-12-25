@@ -233,6 +233,8 @@ export interface RetrievedChunkAsset {
   assetType: string;
   storageKey: string;
   caption?: string | null;
+  vlmDescription?: string | null;
+  selfRef?: string | null;
   pageNo?: number | null;
 }
 
@@ -659,6 +661,8 @@ export class RetrievalService {
             asset_type: true,
             storage_key: true,
             caption: true,
+            vlm_description: true,
+            self_ref: true,
             page_no: true,
           },
         },
@@ -708,6 +712,8 @@ export class RetrievalService {
           assetType: a.asset_type,
           storageKey: a.storage_key,
           caption: a.caption,
+          vlmDescription: a.vlm_description,
+          selfRef: a.self_ref,
           pageNo: a.page_no,
         })),
       };
@@ -1930,6 +1936,8 @@ export class RetrievalService {
           'assetType', da."asset_type",
           'storageKey', da."storage_key",
           'caption', da."caption",
+          'vlmDescription', da."vlm_description",
+          'selfRef', da."self_ref",
           'pageNo', da."page_no"
         )) AS assets_json
         FROM "document_assets" da
@@ -1949,6 +1957,8 @@ export class RetrievalService {
               assetType: String(a.assetType || 'image'),
               storageKey: String(a.storageKey || ''),
               caption: a.caption ? String(a.caption) : null,
+              vlmDescription: a.vlmDescription ? String(a.vlmDescription) : null,
+              selfRef: a.selfRef ? String(a.selfRef) : null,
               pageNo: a.pageNo ? Number(a.pageNo) : null,
             }))
         : [];

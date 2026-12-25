@@ -309,6 +309,85 @@ export class VisionService {
   }
 
   /**
+   * Đọc trực tiếp hình ảnh theo yêu cầu cụ thể của Chat Agent (On-Demand Vision).
+   * Tái sử dụng profile VISION qua AiService, đặt timeout mặc định 25s và không log base64.
+   */
+  async inspectImageForQuestion(params: {
+    imageBuffer: Buffer;
+    mimeType: string;
+    question: string;
+    caption?: string | null;
+    existingDescription?: string | null;
+    fileName?: string;
+    pageNo?: number | null;
+    assetType?: string;
+    abortSignal?: AbortSignal;
+    timeoutMs?: number;
+  }): Promise<{ answer: string; inspected: true }> {
+    const payload = {
+      question: params.question.trim(),
+      caption: params.caption ?? null,
+      existingDescription: params.existingDescription ?? null,
+      fileName: params.fileName,
+      pageNo: params.pageNo ?? null,
+      assetType: params.assetType,
+    };
+
+    const prepared = this.aiService.prepare('VISION_INSPECT', payload);
+    const normalizedMimeType = normalizeImageMimeType(params.mimeType);
+
+    const timeoutController = new AbortController();
+    const timeoutMs = params.timeoutMs ?? 25_000;
+    const timeoutId = setTimeout(() => timeoutController.abort(), timeoutMs);
+    const effectiveSignal = params.abortSignal
+      ? AbortSignal.any([params.abortSignal, timeoutController.signal])
+      : timeoutController.signal;
+
+    try {
+      const result = await this.aiService.generateTextForFeature(
+        'VISION_INSPECT',
+        payload,
+        {
+          abortSignal: effectiveSignal,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prepared.prompt },
+                {
+                  type: 'image',
+                  image: params.imageBuffer,
+                  mediaType: normalizedMimeType,
+                },
+              ],
+            },
+          ],
+        },
+      );
+
+      const answer = (result.text ?? '').trim();
+      if (!answer) {
+        throw new Error('Mô hình Vision trả về nội dung rỗng.');
+      }
+
+      return { answer, inspected: true };
+    } catch (error: unknown) {
+      if (timeoutController.signal.aborted && !params.abortSignal?.aborted) {
+        throw new Error(
+          `Quá thời gian đọc trực tiếp hình ảnh (${Math.round(timeoutMs / 1000)}s).`,
+        );
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Vision inspect [${params.fileName ?? 'image'}#p${params.pageNo ?? '?'}] thất bại: ${message}`,
+      );
+      throw new Error(`Không thể phân tích trực tiếp hình ảnh: ${message}`);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  /**
    * Giữ tương thích ngược cho các lời gọi chỉ cần lấy chuỗi Markdown từ ảnh.
    */
   async extractTextFromImage(

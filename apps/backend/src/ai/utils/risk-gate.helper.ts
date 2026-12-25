@@ -1,6 +1,6 @@
 export type ToolRiskTier = 'tier_0' | 'tier_1' | 'tier_2';
 
-export const MAX_ACTIVE_TOOLS_BUDGET = 19;
+export const MAX_ACTIVE_TOOLS_BUDGET = 20;
 
 const TIER_2_NOTE_ACTIONS = new Set([
   'replace_content',
@@ -253,6 +253,7 @@ export type ChatTurnIntent =
 const SIMPLE_QA_ALLOWED_TOOLS = new Set([
   'searchDocumentChunks',
   'getDocumentSectionOrPages',
+  'inspectDocumentImage',
   'getNoteContent',
   'getQuizContent',
   'getDeckCards',

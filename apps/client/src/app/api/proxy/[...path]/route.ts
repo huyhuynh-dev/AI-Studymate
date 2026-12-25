@@ -29,6 +29,10 @@ async function handleProxy(
     const headers: Record<string, string> = {
       'Content-Type': req.headers.get('Content-Type') || 'application/json',
     };
+    const ifNoneMatch = req.headers.get('If-None-Match');
+    if (ifNoneMatch) {
+      headers['If-None-Match'] = ifNoneMatch;
+    }
 
     const searchParams = req.nextUrl.searchParams.toString();
     const queryString = searchParams ? `?${searchParams}` : '';
@@ -100,12 +104,25 @@ async function handleProxy(
     }
 
     const responseBytes = await backendResponse.arrayBuffer();
+    const binaryHeaders: Record<string, string> = {
+      'Content-Type': contentType || 'application/octet-stream',
+    };
+    const passthroughHeaders = [
+      'cache-control',
+      'etag',
+      'content-disposition',
+      'x-content-type-options',
+    ];
+    for (const headerName of passthroughHeaders) {
+      const value = backendResponse.headers.get(headerName);
+      if (value) {
+        binaryHeaders[headerName] = value;
+      }
+    }
     return attachCookies(
       new NextResponse(responseBytes, {
         status: backendResponse.status,
-        headers: {
-          'Content-Type': contentType || 'application/octet-stream',
-        },
+        headers: binaryHeaders,
       })
     );
   } catch (error: unknown) {

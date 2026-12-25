@@ -13,6 +13,7 @@ const COLLAPSIBLE_ACTIVITY_TOOLS = new Set([
   "searchDocumentChunks",
   "searchDocuments",
   "getDocumentSectionOrPages",
+  "inspectDocumentImage",
   "getNoteContent",
   "getQuizContent",
   "getDeckCards",
@@ -208,6 +209,21 @@ export function getSingleActivityHeadline(part: ActivityPartLike): {
             : `Đã kiểm tra "${fileName}"`,
       };
     }
+    case "inspectDocumentImage": {
+      const ref = part.output?.imageRef || part.input?.imageRef || "ảnh";
+      if (status === "running") {
+        return { status, title: "Đang xem trực tiếp hình ảnh trong tài liệu…" };
+      }
+      if (status === "error") {
+        return { status, title: "Lỗi khi kiểm tra trực tiếp hình ảnh" };
+      }
+      return {
+        status,
+        title: part.output?.found
+          ? `Đã kiểm tra trực tiếp hình ảnh (${ref})`
+          : `Không thể xem trực tiếp hình ảnh (${ref})`,
+      };
+    }
     case "getNoteContent": {
       const found = Boolean(part.output?.found);
       const noteTitle = part.output?.title || part.input?.titleQuery || "ghi chú";
@@ -337,6 +353,7 @@ export function summarizeActivityGroup(parts: ActivityPartLike[]): ActivitySumma
       name === "searchDocumentChunks" ||
       name === "searchDocuments" ||
       name === "getDocumentSectionOrPages" ||
+      name === "inspectDocumentImage" ||
       name === "getDocumentsFullContent" ||
       name === "getConversationDocumentsMetadata"
     );
