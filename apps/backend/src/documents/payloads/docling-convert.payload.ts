@@ -3,6 +3,9 @@ export interface DoclingVlmApiConfig {
   apiKey: string;
   model: string;
   timeoutSec?: number;
+  maxTokens?: number;
+  concurrency?: number;
+  disableThinking?: boolean;
   prompt?: string;
 }
 
@@ -110,6 +113,11 @@ export function buildDoclingConvertPayload(
     const rawVlmTimeout = params.vlmApi.timeoutSec ?? 60;
     const safeVlmTimeout = Math.min(Math.max(rawVlmTimeout, 15), 90);
 
+    const rawMaxTokens = params.vlmApi.maxTokens ?? 768;
+    const safeMaxTokens = Math.min(Math.max(Math.floor(rawMaxTokens), 128), 2048);
+    const rawConcurrency = params.vlmApi.concurrency ?? 2;
+    const safeConcurrency = Math.min(Math.max(Math.floor(rawConcurrency), 1), 4);
+
     options.picture_description_api = {
       url: params.vlmApi.url.trim(),
       headers: {
@@ -119,11 +127,14 @@ export function buildDoclingConvertPayload(
       params: {
         model: params.vlmApi.model.trim() || 'gpt-4.1-mini',
         temperature: 0.2,
-        max_tokens: 1024,
+        max_tokens: safeMaxTokens,
         stream: false,
+        ...(params.vlmApi.disableThinking
+          ? { thinking: { type: 'disabled' } }
+          : {}),
       },
       timeout: safeVlmTimeout,
-      concurrency: 2,
+      concurrency: safeConcurrency,
       prompt: params.vlmApi.prompt ?? DEFAULT_DOCLING_VLM_PROMPT,
     };
   }

@@ -33,6 +33,18 @@ async function handleProxy(
     if (ifNoneMatch) {
       headers['If-None-Match'] = ifNoneMatch;
     }
+    for (const forwardedName of [
+      'cf-connecting-ip',
+      'x-forwarded-for',
+      'x-real-ip',
+      'x-forwarded-host',
+      'x-forwarded-proto',
+    ]) {
+      const forwardedValue = req.headers.get(forwardedName);
+      if (forwardedValue) {
+        headers[forwardedName] = forwardedValue;
+      }
+    }
 
     const searchParams = req.nextUrl.searchParams.toString();
     const queryString = searchParams ? `?${searchParams}` : '';

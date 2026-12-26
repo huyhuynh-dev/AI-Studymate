@@ -49,6 +49,33 @@ describe('DoclingService', () => {
         DEFAULT_PICTURE_DESCRIPTION_AREA_THRESHOLD,
       );
       expect(options.picture_description_area_threshold).toBe(0.01);
+      const picApi = options.picture_description_api as Record<string, unknown>;
+      const picParams = picApi.params as Record<string, unknown>;
+      expect(picParams.max_tokens).toBe(768);
+      expect(picParams.thinking).toBeUndefined();
+    });
+
+    it('includes thinking disabled param when disableThinking is true (DeepSeek Flash cost optimization)', () => {
+      const payload = buildDoclingConvertPayload({
+        fileName: 'sample.pdf',
+        base64String: 'dGVzdA==',
+        vlmApi: {
+          url: 'https://api.deepseek.com/v1/chat/completions',
+          apiKey: 'ds-test',
+          model: 'deepseek-flash',
+          maxTokens: 512,
+          concurrency: 3,
+          disableThinking: true,
+        },
+      });
+      const picApi = (payload.options as Record<string, unknown>)
+        .picture_description_api as Record<string, unknown>;
+      expect(picApi.concurrency).toBe(3);
+      expect(picApi.params).toMatchObject({
+        model: 'deepseek-flash',
+        max_tokens: 512,
+        thinking: { type: 'disabled' },
+      });
     });
   });
 
@@ -448,6 +475,282 @@ describe('DoclingService', () => {
           expect.objectContaining({ self_ref: '#/pictures/1', page_no: 3 }),
         ]),
       );
+    });
+  });
+
+  describe('Primary -> Fallback (Colab -> Localhost)', () => {
+    const createFallbackService = (overrides: Record<string, string> = {}) => {
+      const env: Record<string, string> = {
+        DOCLING_SERVER_URL: 'https://colab-demo.trycloudflare.com',
+        DOCLING_SERVE_API_KEY: 'colab-secret',
+        DOCLING_VLM_API_URL: 'https://api.groq.com/openai/v1/chat/completions',
+        DOCLING_VLM_API_KEY: 'groq-secret',
+        DOCLING_VLM_MODEL: 'qwen/qwen3.8-27b',
+        DOCLING_FALLBACK_SERVER_URL: 'http://127.0.0.1:5001',
+        DOCLING_FALLBACK_VLM_API_URL:
+          'http://host.docker.internal:20128/v1/chat/completions',
+        DOCLING_FALLBACK_VLM_API_KEY: 'local-secret',
+        DOCLING_FALLBACK_VLM_MODEL: 'groq/qwen/qwen3.8-27b',
+        DOCLING_FALLBACK_COOLDOWN_SECONDS: '60',
+        DOCLING_TIMEOUT_SECONDS: '10',
+        ...overrides,
+      };
+      const cfg = {
+        get: vi.fn((key: string) => env[key]),
+      } as unknown as ConfigService;
+      return new DoclingService(cfg);
+    };
+
+    it('falls back to localhost with local VLM config when primary returns HTTP 530 (Cloudflare Tunnel error)', async () => {
+      const fbService = createFallbackService();
+      const calledUrls: string[] = [];
+      const calledBodies: Record<string, unknown>[] = [];
+      const calledApiKeys: (string | undefined)[] = [];
+
+      global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        calledUrls.push(String(url));
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        calledApiKeys.push(headers['X-Api-Key']);
+        if (init?.body && typeof init.body === 'string') {
+          calledBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+        }
+
+        if (String(url).startsWith('https://colab-demo.trycloudflare.com')) {
+          return {
+            ok: false,
+            status: 530,
+            text: async () => 'Cloudflare Tunnel error 1033',
+          } as Response;
+        }
+        if (String(url).endsWith('/v1/convert/source/async')) {
+          return {
+            ok: true,
+            json: async () => ({ task_id: 'local-task-1' }),
+          } as Response;
+        }
+        if (String(url).includes('/v1/status/poll/local-task-1')) {
+          return {
+            ok: true,
+            json: async () => ({ task_id: 'local-task-1', task_status: 'success' }),
+          } as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            processing_time: 1.5,
+            document: { md_content: '# Fallback OK', json_content: { pages: { '1': {} }, texts: [], tables: [], pictures: [] } },
+          }),
+        } as Response;
+      });
+
+      const res = await fbService.convertDocument(
+        Buffer.from('pdf-bytes'),
+        'demo.pdf',
+      );
+
+      expect(res.mdContent).toBe('# Fallback OK');
+      expect(calledUrls[0]).toBe(
+        'https://colab-demo.trycloudflare.com/v1/convert/source/async',
+      );
+      expect(calledUrls[1]).toBe(
+        'http://127.0.0.1:5001/v1/convert/source/async',
+      );
+      expect(calledApiKeys[0]).toBe('colab-secret');
+      expect(calledApiKeys[1]).toBeUndefined();
+
+      const primaryVlm = (
+        (calledBodies[0].options as Record<string, unknown>)
+          .picture_description_api as Record<string, unknown>
+      );
+      const fallbackVlm = (
+        (calledBodies[1].options as Record<string, unknown>)
+          .picture_description_api as Record<string, unknown>
+      );
+      expect(primaryVlm.url).toBe(
+        'https://api.groq.com/openai/v1/chat/completions',
+      );
+      expect(fallbackVlm.url).toBe(
+        'http://host.docker.internal:20128/v1/chat/completions',
+      );
+    });
+
+    it('uses cooldown to route subsequent chunk request directly to fallback without retrying dead primary', async () => {
+      const fbService = createFallbackService({
+        DOCLING_FALLBACK_COOLDOWN_SECONDS: '120',
+      });
+      const hitUrls: string[] = [];
+
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        const u = String(url);
+        hitUrls.push(u);
+        if (u.startsWith('https://colab-demo.trycloudflare.com')) {
+          throw new TypeError('fetch failed');
+        }
+        if (u.endsWith('/v1/chunk/hybrid/source/async')) {
+          return {
+            ok: true,
+            json: async () => ({ task_id: 'chunk-local-1' }),
+          } as Response;
+        }
+        if (u.includes('/v1/status/poll/chunk-local-1')) {
+          return {
+            ok: true,
+            json: async () => ({ task_id: 'chunk-local-1', task_status: 'success' }),
+          } as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({ chunks: [{ chunk_index: 0, text: 'hello' }] }),
+        } as Response;
+      });
+
+      const first = await fbService.chunkMarkdownHybrid('# Hello', 'a.md');
+      expect(first).toHaveLength(1);
+      expect(hitUrls[0]).toContain('colab-demo.trycloudflare.com');
+
+      hitUrls.length = 0;
+      const second = await fbService.chunkMarkdownHybrid('# World', 'b.md');
+      expect(second).toHaveLength(1);
+      expect(hitUrls[0]).toBe(
+        'http://127.0.0.1:5001/v1/chunk/hybrid/source/async',
+      );
+      expect(
+        hitUrls.some((u) => u.includes('colab-demo.trycloudflare.com')),
+      ).toBe(false);
+    });
+
+    it('does NOT fail over on DoclingTaskError (corrupted file reported by reachable primary)', async () => {
+      const fbService = createFallbackService();
+      const hitUrls: string[] = [];
+
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        const u = String(url);
+        hitUrls.push(u);
+        if (u.endsWith('/v1/convert/source/async')) {
+          return {
+            ok: true,
+            json: async () => ({ task_id: 'bad-pdf-task' }),
+          } as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            task_id: 'bad-pdf-task',
+            task_status: 'failure',
+            error_message: 'Invalid PDF header',
+          }),
+        } as Response;
+      });
+
+      await expect(
+        fbService.convertDocument(Buffer.from('corrupt'), 'bad.pdf', {
+          doPictureDescription: false,
+        }),
+      ).rejects.toThrow('Invalid PDF header');
+      expect(hitUrls.some((u) => u.includes('127.0.0.1:5001'))).toBe(false);
+    });
+
+    it('isHealthy returns true when primary fails but fallback responds ok', async () => {
+      const fbService = createFallbackService();
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        if (String(url).startsWith('https://colab-demo.trycloudflare.com')) {
+          return { ok: false, status: 530 } as Response;
+        }
+        return { ok: true, json: async () => ({ status: 'ok' }) } as Response;
+      });
+
+      expect(await fbService.isHealthy()).toBe(true);
+      const summary = await fbService.getHealthSummary();
+      expect(summary).toMatchObject({
+        primary: false,
+        fallback: true,
+        activeTarget: 'fallback',
+      });
+    });
+
+    it('fails over when polling receives consecutive HTTP 502 errors', async () => {
+      const fbService = createFallbackService({
+        DOCLING_MAX_CONSECUTIVE_POLL_ERRORS: '2',
+      });
+
+      global.fetch = vi.fn().mockImplementation(async (url: string) => {
+        const u = String(url);
+        if (u === 'https://colab-demo.trycloudflare.com/v1/convert/source/async') {
+          return { ok: true, json: async () => ({ task_id: 'colab-t1' }) } as Response;
+        }
+        if (u.startsWith('https://colab-demo.trycloudflare.com/v1/status/poll/')) {
+          return { ok: false, status: 502, text: async () => 'Bad Gateway' } as Response;
+        }
+        if (u === 'http://127.0.0.1:5001/v1/convert/source/async') {
+          return { ok: true, json: async () => ({ task_id: 'local-t2' }) } as Response;
+        }
+        if (u.startsWith('http://127.0.0.1:5001/v1/status/poll/')) {
+          return { ok: true, json: async () => ({ task_status: 'success' }) } as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            processing_time: 1.0,
+            document: { md_content: '# Local Recovery', json_content: null },
+          }),
+        } as Response;
+      });
+
+      const res = await fbService.convertDocument(
+        Buffer.from('pdf'),
+        'poll-drop.pdf',
+        { doPictureDescription: false },
+      );
+      expect(res.mdContent).toBe('# Local Recovery');
+    });
+
+    it('retries on healthy primary with VLM disabled instead of failing over when VLM causes poll timeout', async () => {
+      const fbService = createFallbackService({
+        DOCLING_TIMEOUT_SECONDS: '1',
+        DOCLING_VLM_TIMEOUT_SEC: '15',
+      });
+      // Force short timeout for test without waiting 210s
+      (fbService as unknown as { timeoutMs: number }).timeoutMs = 50;
+
+      const submitBodies: Record<string, unknown>[] = [];
+      let submitCount = 0;
+
+      global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        const u = String(url);
+        if (u.endsWith('/health')) {
+          return { ok: true, json: async () => ({ status: 'ok' }) } as Response;
+        }
+        if (u === 'https://colab-demo.trycloudflare.com/v1/convert/source/async') {
+          submitCount += 1;
+          submitBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return { ok: true, json: async () => ({ task_id: `t-${submitCount}` }) } as Response;
+        }
+        if (u.includes('/v1/status/poll/t-1')) {
+          return { ok: true, json: async () => ({ task_status: 'started' }) } as Response;
+        }
+        if (u.includes('/v1/status/poll/t-2')) {
+          return { ok: true, json: async () => ({ task_status: 'success' }) } as Response;
+        }
+        if (u.includes('/v1/result/t-2')) {
+          return {
+            ok: true,
+            json: async () => ({
+              processing_time: 2.0,
+              document: { md_content: '# Primary No-VLM Retry OK', json_content: null },
+            }),
+          } as Response;
+        }
+        throw new Error(`Unexpected URL: ${u}`);
+      });
+
+      const res = await fbService.convertDocument(
+        Buffer.from('pdf'),
+        'large-vlm.pdf',
+      );
+      expect(res.mdContent).toBe('# Primary No-VLM Retry OK');
+      expect(submitCount).toBe(2);
+      expect((submitBodies[0].options as Record<string, unknown>).do_picture_description).toBe(true);
+      expect((submitBodies[1].options as Record<string, unknown>).do_picture_description).toBe(false);
     });
   });
 });

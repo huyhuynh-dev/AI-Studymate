@@ -83,6 +83,37 @@ export class DoclingTaskError extends Error {
   }
 }
 
+export class DoclingTaskTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DoclingTaskTimeoutError';
+  }
+}
+
+export class DoclingEndpointUnavailableError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode?: number,
+  ) {
+    super(message);
+    this.name = 'DoclingEndpointUnavailableError';
+  }
+}
+
+export interface DoclingEndpointConfig {
+  name: 'primary' | 'fallback';
+  baseUrl: string;
+  apiKey?: string;
+  vlmApi: DoclingVlmApiConfig | null;
+}
+
+export interface DoclingHealthSummary {
+  primary: boolean;
+  fallback: boolean | null;
+  activeTarget: 'primary' | 'fallback' | 'none';
+  primaryCooldownRemainingSec: number;
+}
+
 interface DomProvEntry {
   page_no: number | null;
   bbox: Record<string, unknown> | null;
@@ -129,12 +160,19 @@ export class DoclingService {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly timeoutMs: number;
+  private readonly submitTimeoutMs: number;
+  private readonly pollRequestTimeoutMs: number;
+  private readonly maxConsecutivePollErrors: number;
+  private readonly fallbackCooldownMs: number;
   private readonly pollWaitSeconds = 2;
   private readonly pollIntervalMs = 1000;
   private readonly tokenizer: string;
   private readonly maxTokens: number;
   private readonly vlmApiConfig: DoclingVlmApiConfig | null;
+  private readonly primaryEndpoint: DoclingEndpointConfig;
+  private readonly fallbackEndpoint: DoclingEndpointConfig | null;
   private readonly doChartExtraction: boolean;
+  private primaryRetryAfterMs = 0;
   private conversionMutex: Promise<void> = Promise.resolve();
 
   constructor(private readonly configService: ConfigService) {
@@ -164,6 +202,22 @@ export class DoclingService {
     const rawVlmTimeoutSec =
       Number(this.configService.get<string>('DOCLING_VLM_TIMEOUT_SEC')) || 60;
     const safeVlmTimeoutSec = Math.min(Math.max(rawVlmTimeoutSec, 15), 90);
+    const rawVlmMaxTokens = Number(
+      this.configService.get<string>('DOCLING_VLM_MAX_TOKENS'),
+    );
+    const safeVlmMaxTokens =
+      Number.isFinite(rawVlmMaxTokens) && rawVlmMaxTokens > 0
+        ? Math.min(Math.max(Math.floor(rawVlmMaxTokens), 128), 2048)
+        : 768;
+    const rawVlmConcurrency = Number(
+      this.configService.get<string>('DOCLING_VLM_CONCURRENCY'),
+    );
+    const safeVlmConcurrency =
+      Number.isFinite(rawVlmConcurrency) && rawVlmConcurrency >= 1
+        ? Math.min(Math.floor(rawVlmConcurrency), 4)
+        : 2;
+    const disableVlmThinking =
+      this.configService.get<string>('DOCLING_VLM_DISABLE_THINKING') === 'true';
 
     this.vlmApiConfig =
       vlmUrl && vlmKey
@@ -172,21 +226,214 @@ export class DoclingService {
             apiKey: vlmKey,
             model: vlmModel,
             timeoutSec: safeVlmTimeoutSec,
+            maxTokens: safeVlmMaxTokens,
+            concurrency: safeVlmConcurrency,
+            disableThinking: disableVlmThinking,
           }
         : null;
 
+    this.primaryEndpoint = {
+      name: 'primary',
+      baseUrl: this.baseUrl,
+      apiKey: this.apiKey,
+      vlmApi: this.vlmApiConfig,
+    };
+
+    const rawFallbackUrl = this.configService
+      .get<string>('DOCLING_FALLBACK_SERVER_URL')
+      ?.trim()
+      .replace(/\/+$/, '');
+
+    if (rawFallbackUrl && rawFallbackUrl !== this.baseUrl) {
+      const fallbackApiKey =
+        this.configService.get<string>('DOCLING_FALLBACK_API_KEY')?.trim() ||
+        undefined;
+      const fallbackVlmUrl = this.configService
+        .get<string>('DOCLING_FALLBACK_VLM_API_URL')
+        ?.trim();
+      const fallbackVlmKey = this.configService
+        .get<string>('DOCLING_FALLBACK_VLM_API_KEY')
+        ?.trim();
+      const fallbackVlmModel =
+        this.configService.get<string>('DOCLING_FALLBACK_VLM_MODEL')?.trim() ||
+        vlmModel;
+      const fallbackVlmConfig: DoclingVlmApiConfig | null =
+        fallbackVlmUrl && fallbackVlmKey
+          ? {
+              url: fallbackVlmUrl,
+              apiKey: fallbackVlmKey,
+              model: fallbackVlmModel,
+              timeoutSec: safeVlmTimeoutSec,
+            }
+          : null;
+
+      this.fallbackEndpoint = {
+        name: 'fallback',
+        baseUrl: rawFallbackUrl,
+        apiKey: fallbackApiKey,
+        vlmApi: fallbackVlmConfig,
+      };
+    } else {
+      this.fallbackEndpoint = null;
+    }
+
+    const rawSubmitTimeoutSec =
+      Number(this.configService.get<string>('DOCLING_SUBMIT_TIMEOUT_SECONDS')) ||
+      60;
+    this.submitTimeoutMs = Math.max(5, rawSubmitTimeoutSec) * 1000;
+
+    const rawPollReqTimeoutSec =
+      Number(
+        this.configService.get<string>('DOCLING_POLL_REQUEST_TIMEOUT_SECONDS'),
+      ) || 20;
+    this.pollRequestTimeoutMs = Math.max(5, rawPollReqTimeoutSec) * 1000;
+
+    const rawMaxConsecutivePollErrors = Number(
+      this.configService.get<string>('DOCLING_MAX_CONSECUTIVE_POLL_ERRORS'),
+    );
+    this.maxConsecutivePollErrors =
+      Number.isFinite(rawMaxConsecutivePollErrors) &&
+      rawMaxConsecutivePollErrors >= 1
+        ? Math.floor(rawMaxConsecutivePollErrors)
+        : 5;
+
+    const rawCooldownSec = Number(
+      this.configService.get<string>('DOCLING_FALLBACK_COOLDOWN_SECONDS'),
+    );
+    this.fallbackCooldownMs =
+      (Number.isFinite(rawCooldownSec) && rawCooldownSec >= 0
+        ? rawCooldownSec
+        : 60) * 1000;
+
     // Đảm bảo tổng thời gian chờ Convert luôn đủ lớn hơn thời gian OCR + CodeFormulaV2 + VLM API
-    const effectiveTimeoutSec = this.vlmApiConfig
-      ? Math.max(configuredTimeoutSec, safeVlmTimeoutSec * 2 + 180, 360)
-      : configuredTimeoutSec;
+    const effectiveTimeoutSec =
+      this.vlmApiConfig || this.fallbackEndpoint?.vlmApi
+        ? Math.max(configuredTimeoutSec, safeVlmTimeoutSec * 2 + 180, 360)
+        : configuredTimeoutSec;
     this.timeoutMs = effectiveTimeoutSec * 1000;
 
     this.doChartExtraction =
       this.configService.get<string>('DOCLING_DO_CHART_EXTRACTION') === 'true';
 
     this.logger.log(
-      `DoclingService khởi tạo thành công [URL: ${this.baseUrl}, Timeout: ${effectiveTimeoutSec}s, Tokenizer: ${this.tokenizer}, VLM API: ${this.vlmApiConfig ? `Enabled (timeout=${safeVlmTimeoutSec}s)` : 'Disabled'}]`,
+      `DoclingService khởi tạo thành công [Primary: ${this.baseUrl}, Fallback: ${this.fallbackEndpoint ? this.fallbackEndpoint.baseUrl : 'Disabled'}, Timeout: ${effectiveTimeoutSec}s, Tokenizer: ${this.tokenizer}, Primary VLM API: ${this.vlmApiConfig ? `Enabled (model=${vlmModel}, timeout=${safeVlmTimeoutSec}s)` : 'Disabled'}, Fallback VLM API: ${this.fallbackEndpoint?.vlmApi ? `Enabled (model=${this.fallbackEndpoint.vlmApi.model})` : 'Disabled'}]`,
     );
+  }
+
+  private getOrderedEndpoints(): DoclingEndpointConfig[] {
+    if (!this.fallbackEndpoint) {
+      return [this.primaryEndpoint];
+    }
+    if (Date.now() < this.primaryRetryAfterMs) {
+      return [this.fallbackEndpoint, this.primaryEndpoint];
+    }
+    return [this.primaryEndpoint, this.fallbackEndpoint];
+  }
+
+  private isEndpointUnavailableError(error: unknown): boolean {
+    if (
+      error instanceof DoclingTaskError ||
+      error instanceof DoclingTaskTimeoutError
+    ) {
+      return false;
+    }
+    if (error instanceof DoclingEndpointUnavailableError) {
+      return true;
+    }
+    if (error instanceof TypeError) {
+      return true;
+    }
+    if (error instanceof Error) {
+      const name = error.name;
+      if (name === 'AbortError' || name === 'TimeoutError') {
+        return true;
+      }
+      const msg = error.message.toLowerCase();
+      if (
+        msg.includes('fetch failed') ||
+        msg.includes('econnrefused') ||
+        msg.includes('econnreset') ||
+        msg.includes('etimedout') ||
+        msg.includes('enotfound') ||
+        msg.includes('socket hang up') ||
+        msg.includes('network')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isUnavailableHttpStatus(status: number, isSubmit: boolean): boolean {
+    if (status >= 500) {
+      return true;
+    }
+    // Cloudflare Tunnel chết đôi khi trả 404 tại edge hoặc route gốc sai
+    if (isSubmit && status === 404) {
+      return true;
+    }
+    return false;
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit,
+    timeoutMs: number,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: controller.signal,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new DoclingEndpointUnavailableError(
+        `Không kết nối được tới Docling (${url}): ${message}`,
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async executeWithFallback<T>(
+    actionDesc: string,
+    runner: (endpoint: DoclingEndpointConfig) => Promise<T>,
+  ): Promise<T> {
+    const endpoints = this.getOrderedEndpoints();
+    let lastError: unknown;
+
+    for (let i = 0; i < endpoints.length; i++) {
+      const endpoint = endpoints[i];
+      const hasNext = i < endpoints.length - 1;
+      try {
+        const result = await runner(endpoint);
+        if (endpoint.name === 'primary' && this.primaryRetryAfterMs > 0) {
+          this.primaryRetryAfterMs = 0;
+          this.logger.log(
+            `[DoclingFallback] Primary (${endpoint.baseUrl}) đã hoạt động trở lại cho ${actionDesc}.`,
+          );
+        }
+        return result;
+      } catch (err: unknown) {
+        lastError = err;
+        const canFailover = hasNext && this.isEndpointUnavailableError(err);
+        if (!canFailover) {
+          throw err;
+        }
+        const nextEndpoint = endpoints[i + 1];
+        const reason = err instanceof Error ? err.message : String(err);
+        if (endpoint.name === 'primary' && this.fallbackCooldownMs > 0) {
+          this.primaryRetryAfterMs = Date.now() + this.fallbackCooldownMs;
+        }
+        this.logger.warn(
+          `[DoclingFallback] ${endpoint.name} (${endpoint.baseUrl}) không khả dụng khi ${actionDesc}: ${reason}. Tự động chuyển sang ${nextEndpoint.name} (${nextEndpoint.baseUrl}) [cooldown=${Math.round(this.fallbackCooldownMs / 1000)}s].`,
+        );
+      }
+    }
+
+    throw lastError;
   }
 
   /**
@@ -207,27 +454,30 @@ export class DoclingService {
     }
   }
 
-  private buildHeaders(includeJsonContentType = false): Record<string, string> {
+  private buildHeaders(
+    includeJsonContentType = false,
+    apiKey?: string,
+  ): Record<string, string> {
     const headers: Record<string, string> = {};
     if (includeJsonContentType) {
       headers['Content-Type'] = 'application/json';
     }
-    if (this.apiKey) {
-      headers['X-Api-Key'] = this.apiKey;
+    if (apiKey) {
+      headers['X-Api-Key'] = apiKey;
     }
     return headers;
   }
 
-  /**
-   * Kiểm tra trạng thái hoạt động của Docling Server
-   */
-  async isHealthy(): Promise<boolean> {
+  private async checkEndpointHealth(
+    endpoint: DoclingEndpointConfig,
+    timeoutMs = 3000,
+  ): Promise<boolean> {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3000);
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-      const res = await fetch(`${this.baseUrl}/health`, {
-        headers: this.buildHeaders(),
+      const res = await fetch(`${endpoint.baseUrl}/health`, {
+        headers: this.buildHeaders(false, endpoint.apiKey),
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
@@ -238,6 +488,41 @@ export class DoclingService {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Kiểm tra trạng thái hoạt động của Docling Server (ưu tiên Primary, có xét Fallback nếu cấu hình)
+   */
+  async isHealthy(): Promise<boolean> {
+    if (await this.checkEndpointHealth(this.primaryEndpoint)) {
+      return true;
+    }
+    if (this.fallbackEndpoint) {
+      return this.checkEndpointHealth(this.fallbackEndpoint);
+    }
+    return false;
+  }
+
+  async getHealthSummary(): Promise<DoclingHealthSummary> {
+    const primary = await this.checkEndpointHealth(this.primaryEndpoint, 5000);
+    const fallback = this.fallbackEndpoint
+      ? await this.checkEndpointHealth(this.fallbackEndpoint, 3000)
+      : null;
+    const remainingMs = Math.max(0, this.primaryRetryAfterMs - Date.now());
+    const activeTarget: DoclingHealthSummary['activeTarget'] =
+      primary && remainingMs === 0
+        ? 'primary'
+        : fallback
+          ? 'fallback'
+          : primary
+            ? 'primary'
+            : 'none';
+    return {
+      primary,
+      fallback,
+      activeTarget,
+      primaryCooldownRemainingSec: Math.ceil(remainingMs / 1000),
+    };
   }
 
   /**
@@ -267,36 +552,42 @@ export class DoclingService {
 
     const normalizedName = this.normalizeConvertFileName(fileName);
     const base64String = fileBuffer.toString('base64');
-    const effectiveVlmApi =
-      convertOptions?.doPictureDescription === false ? null : this.vlmApiConfig;
 
-    return this.runWithConversionLock(async () => {
-      try {
-        return await this.executeConvertRequest(
-          normalizedName,
-          base64String,
-          effectiveVlmApi,
-          convertOptions,
-        );
-      } catch (err: unknown) {
-        if (!effectiveVlmApi) {
-          throw err;
+    return this.runWithConversionLock(async () =>
+      this.executeWithFallback(`convert [${normalizedName}]`, async (endpoint) => {
+        const effectiveVlmApi =
+          convertOptions?.doPictureDescription === false ? null : endpoint.vlmApi;
+        try {
+          return await this.executeConvertRequest(
+            endpoint,
+            normalizedName,
+            base64String,
+            effectiveVlmApi,
+            convertOptions,
+          );
+        } catch (err: unknown) {
+          // Nếu lỗi do chính endpoint không khả dụng (5xx/530/524/network/timeout), chuyển ngay sang Fallback thay vì retry không VLM trên endpoint chết
+          if (!effectiveVlmApi || this.isEndpointUnavailableError(err)) {
+            throw err;
+          }
+          const message = err instanceof Error ? err.message : String(err);
+          this.logger.warn(
+            `Convert [${normalizedName}] trên ${endpoint.name} kèm VLM nội bộ của Docling gặp lỗi/timeout (${message}). Tự động chuyển sang Convert không chờ VLM từ xa (Backend VisionService sẽ bổ sung mô tả ảnh)...`,
+          );
+          return await this.executeConvertRequest(
+            endpoint,
+            normalizedName,
+            base64String,
+            null,
+            convertOptions,
+          );
         }
-        const message = err instanceof Error ? err.message : String(err);
-        this.logger.warn(
-          `Convert [${normalizedName}] kèm VLM nội bộ của Docling gặp lỗi/timeout (${message}). Tự động chuyển sang Convert không chờ VLM từ xa (Backend VisionService sẽ bổ sung mô tả ảnh)...`,
-        );
-        return await this.executeConvertRequest(
-          normalizedName,
-          base64String,
-          null,
-          convertOptions,
-        );
-      }
-    });
+      }),
+    );
   }
 
   private async executeConvertRequest(
+    endpoint: DoclingEndpointConfig,
     normalizedName: string,
     base64String: string,
     vlmApi: DoclingVlmApiConfig | null,
@@ -315,19 +606,25 @@ export class DoclingService {
     });
 
     this.logger.debug(
-      `Gửi request convert async tới Docling Server cho [${normalizedName}] (VLM: ${vlmApi ? 'on' : 'off'})`,
+      `Gửi request convert async tới Docling [${endpoint.name}: ${endpoint.baseUrl}] cho [${normalizedName}] (VLM: ${vlmApi ? `on/${vlmApi.model}` : 'off'})`,
     );
-    const submitRes = await fetch(`${this.baseUrl}/v1/convert/source/async`, {
-      method: 'POST',
-      headers: this.buildHeaders(true),
-      body: JSON.stringify(reqBody),
-    });
+    const submitRes = await this.fetchWithTimeout(
+      `${endpoint.baseUrl}/v1/convert/source/async`,
+      {
+        method: 'POST',
+        headers: this.buildHeaders(true, endpoint.apiKey),
+        body: JSON.stringify(reqBody),
+      },
+      this.submitTimeoutMs,
+    );
 
     if (!submitRes.ok) {
       const errText = await submitRes.text().catch(() => '');
-      throw new Error(
-        `Docling convert request thất bại (HTTP ${submitRes.status}): ${errText}`,
-      );
+      const msg = `Docling convert request thất bại (HTTP ${submitRes.status}): ${errText}`;
+      if (this.isUnavailableHttpStatus(submitRes.status, true)) {
+        throw new DoclingEndpointUnavailableError(msg, submitRes.status);
+      }
+      throw new Error(msg);
     }
 
     const submitData = (await submitRes.json()) as { task_id?: string };
@@ -338,16 +635,26 @@ export class DoclingService {
       );
     }
 
-    await this.pollTaskStatus(taskId, `convert [${normalizedName}]`);
+    await this.pollTaskStatus(
+      endpoint,
+      taskId,
+      `convert [${normalizedName}]`,
+    );
 
-    const resultRes = await fetch(`${this.baseUrl}/v1/result/${taskId}`, {
-      headers: this.buildHeaders(),
-    });
+    const resultRes = await this.fetchWithTimeout(
+      `${endpoint.baseUrl}/v1/result/${taskId}`,
+      {
+        headers: this.buildHeaders(false, endpoint.apiKey),
+      },
+      this.submitTimeoutMs,
+    );
     if (!resultRes.ok) {
       const errText = await resultRes.text().catch(() => '');
-      throw new Error(
-        `Docling get convert result thất bại (HTTP ${resultRes.status}): ${errText}`,
-      );
+      const msg = `Docling get convert result thất bại (HTTP ${resultRes.status}): ${errText}`;
+      if (this.isUnavailableHttpStatus(resultRes.status, false)) {
+        throw new DoclingEndpointUnavailableError(msg, resultRes.status);
+      }
+      throw new Error(msg);
     }
 
     const resultData = (await resultRes.json()) as {
@@ -827,59 +1134,70 @@ export class DoclingService {
       maxTokens: this.maxTokens,
     });
 
-    this.logger.debug(
-      `Gửi request chunk hybrid async tới Docling Server cho [${params.fileName}] (mode: ${params.mode})`,
-    );
-    const submitRes = await fetch(
-      `${this.baseUrl}/v1/chunk/hybrid/source/async`,
-      {
-        method: 'POST',
-        headers: this.buildHeaders(true),
-        body: JSON.stringify(reqBody),
-      },
-    );
-
-    if (!submitRes.ok) {
-      const errText = await submitRes.text().catch(() => '');
-      throw new Error(
-        `Docling chunk request thất bại (HTTP ${submitRes.status}): ${errText}`,
+    return this.executeWithFallback(params.actionDesc, async (endpoint) => {
+      this.logger.debug(
+        `Gửi request chunk hybrid async tới Docling [${endpoint.name}: ${endpoint.baseUrl}] cho [${params.fileName}] (mode: ${params.mode})`,
       );
-    }
+      const submitRes = await this.fetchWithTimeout(
+        `${endpoint.baseUrl}/v1/chunk/hybrid/source/async`,
+        {
+          method: 'POST',
+          headers: this.buildHeaders(true, endpoint.apiKey),
+          body: JSON.stringify(reqBody),
+        },
+        this.submitTimeoutMs,
+      );
 
-    const submitData = (await submitRes.json()) as { task_id?: string };
-    const taskId = submitData.task_id;
-    if (!taskId) {
-      throw new Error('Docling không trả về task_id hợp lệ cho tác vụ chunk');
-    }
+      if (!submitRes.ok) {
+        const errText = await submitRes.text().catch(() => '');
+        const msg = `Docling chunk request thất bại (HTTP ${submitRes.status}): ${errText}`;
+        if (this.isUnavailableHttpStatus(submitRes.status, true)) {
+          throw new DoclingEndpointUnavailableError(msg, submitRes.status);
+        }
+        throw new Error(msg);
+      }
 
-    await this.pollTaskStatus(taskId, params.actionDesc);
+      const submitData = (await submitRes.json()) as { task_id?: string };
+      const taskId = submitData.task_id;
+      if (!taskId) {
+        throw new Error('Docling không trả về task_id hợp lệ cho tác vụ chunk');
+      }
 
-    const resultRes = await fetch(`${this.baseUrl}/v1/result/${taskId}`, {
-      headers: this.buildHeaders(),
+      await this.pollTaskStatus(endpoint, taskId, params.actionDesc);
+
+      const resultRes = await this.fetchWithTimeout(
+        `${endpoint.baseUrl}/v1/result/${taskId}`,
+        {
+          headers: this.buildHeaders(false, endpoint.apiKey),
+        },
+        this.submitTimeoutMs,
+      );
+      if (!resultRes.ok) {
+        const errText = await resultRes.text().catch(() => '');
+        const msg = `Docling get chunk result thất bại (HTTP ${resultRes.status}): ${errText}`;
+        if (this.isUnavailableHttpStatus(resultRes.status, false)) {
+          throw new DoclingEndpointUnavailableError(msg, resultRes.status);
+        }
+        throw new Error(msg);
+      }
+
+      const resultData = (await resultRes.json()) as { chunks?: unknown[] };
+      const rawChunks = resultData.chunks;
+
+      if (!Array.isArray(rawChunks)) {
+        return [];
+      }
+
+      return rawChunks
+        .filter(
+          (c): c is Record<string, unknown> =>
+            Boolean(c) &&
+            typeof c === 'object' &&
+            typeof (c as Record<string, unknown>).text === 'string' &&
+            ((c as Record<string, unknown>).text as string).trim().length > 0,
+        )
+        .map((c, defaultIdx) => this.normalizeChunkItem(c, defaultIdx));
     });
-    if (!resultRes.ok) {
-      const errText = await resultRes.text().catch(() => '');
-      throw new Error(
-        `Docling get chunk result thất bại (HTTP ${resultRes.status}): ${errText}`,
-      );
-    }
-
-    const resultData = (await resultRes.json()) as { chunks?: unknown[] };
-    const rawChunks = resultData.chunks;
-
-    if (!Array.isArray(rawChunks)) {
-      return [];
-    }
-
-    return rawChunks
-      .filter(
-        (c): c is Record<string, unknown> =>
-          Boolean(c) &&
-          typeof c === 'object' &&
-          typeof (c as Record<string, unknown>).text === 'string' &&
-          ((c as Record<string, unknown>).text as string).trim().length > 0,
-      )
-      .map((c, defaultIdx) => this.normalizeChunkItem(c, defaultIdx));
   }
 
   private normalizeChunkItem(
@@ -1800,24 +2118,36 @@ export class DoclingService {
    * Polling trạng thái tác vụ bất đồng bộ trên Docling Server
    */
   private async pollTaskStatus(
+    endpoint: DoclingEndpointConfig,
     taskId: string,
     actionName: string,
   ): Promise<void> {
     const startTime = Date.now();
     let lastProgressLogTime = startTime;
+    let consecutiveUnavailableErrors = 0;
     const totalTimeoutSec = Math.round(this.timeoutMs / 1000);
 
     while (Date.now() - startTime < this.timeoutMs) {
       try {
-        const pollUrl = `${this.baseUrl}/v1/status/poll/${taskId}?wait=${this.pollWaitSeconds}`;
-        const res = await fetch(pollUrl, {
-          headers: this.buildHeaders(),
-        });
+        const pollUrl = `${endpoint.baseUrl}/v1/status/poll/${taskId}?wait=${this.pollWaitSeconds}`;
+        const res = await this.fetchWithTimeout(
+          pollUrl,
+          {
+            headers: this.buildHeaders(false, endpoint.apiKey),
+          },
+          this.pollRequestTimeoutMs,
+        );
 
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
-          throw new Error(`Docling poll status HTTP ${res.status}: ${errText}`);
+          const msg = `Docling poll status HTTP ${res.status}: ${errText}`;
+          if (res.status >= 500 || res.status === 404) {
+            throw new DoclingEndpointUnavailableError(msg, res.status);
+          }
+          throw new Error(msg);
         }
+
+        consecutiveUnavailableErrors = 0;
 
         const data = (await res.json()) as {
           task_status?: string;
@@ -1839,7 +2169,7 @@ export class DoclingService {
         if (now - lastProgressLogTime >= 15_000) {
           const elapsedSec = Math.round((now - startTime) / 1000);
           this.logger.debug(
-            `Đang chờ Docling xử lý ${actionName} [task=${taskId}, status=${status ?? 'unknown'}, elapsed=${elapsedSec}s/${totalTimeoutSec}s]...`,
+            `Đang chờ Docling [${endpoint.name}] xử lý ${actionName} [task=${taskId}, status=${status ?? 'unknown'}, elapsed=${elapsedSec}s/${totalTimeoutSec}s]...`,
           );
           lastProgressLogTime = now;
         }
@@ -1852,8 +2182,16 @@ export class DoclingService {
           throw err;
         }
         const message = err instanceof Error ? err.message : String(err);
+        if (this.isEndpointUnavailableError(err)) {
+          consecutiveUnavailableErrors += 1;
+          if (consecutiveUnavailableErrors >= this.maxConsecutivePollErrors) {
+            throw new DoclingEndpointUnavailableError(
+              `Docling [${endpoint.name}] mất kết nối liên tiếp ${consecutiveUnavailableErrors} lần khi polling [${taskId}] (${actionName}): ${message}`,
+            );
+          }
+        }
         this.logger.warn(
-          `Lỗi tạm thời khi polling task [${taskId}] (${actionName}): ${message}`,
+          `Lỗi tạm thời khi polling task [${taskId}] (${actionName}) trên [${endpoint.name}]: ${message}`,
         );
         await new Promise((resolve) =>
           setTimeout(resolve, this.pollIntervalMs),
@@ -1861,8 +2199,11 @@ export class DoclingService {
       }
     }
 
-    throw new Error(
-      `Quá thời gian chờ (${totalTimeoutSec}s) khi xử lý Docling task [${taskId}] cho ${actionName}`,
-    );
+    const stillHealthy = await this.checkEndpointHealth(endpoint, 3000);
+    const timeoutMsg = `Quá thời gian chờ (${totalTimeoutSec}s) khi xử lý Docling task [${taskId}] cho ${actionName} trên [${endpoint.name}]`;
+    if (stillHealthy) {
+      throw new DoclingTaskTimeoutError(timeoutMsg);
+    }
+    throw new DoclingEndpointUnavailableError(timeoutMsg);
   }
 }
